@@ -3,6 +3,7 @@ import { Loader2, Save, Truck } from 'lucide-react';
 import { adminApi } from '@/features/admin/api';
 import { useCepAddress } from '@/features/polos_escolas/useCepAddress';
 import { EnderecoCompleto } from '@/types/polos';
+import { useMarca } from '@/stores/instalacaoStore';
 
 /** Chave em `configuracoes` lida pelo backend ao gerar a etiqueta 10×15. */
 export const CHAVE_REMETENTE = 'remetente_etiqueta';
@@ -45,16 +46,20 @@ export const RemetenteEtiquetaCard: React.FC<{ valorAtual?: unknown; onSalvo: (m
   const [endereco, setEndereco] = useState<EnderecoCompleto>({});
   const [salvando, setSalvando] = useState(false);
   const { changeAddress, lookup } = useCepAddress(setEndereco, 'remetente');
+  const instituicao = useMarca().instituicao;
+  // O endereço padrão é o da ETADEMP; outra instituição começa só com o nome e cadastra o endereço.
+  const padraoOriginal = instituicao === REMETENTE_PADRAO.nome;
 
   useEffect(() => {
     const configurado = valorAtual && typeof valorAtual === 'object' && (valorAtual as Remetente).nome;
-    const atual = (configurado ? valorAtual : REMETENTE_PADRAO) as Remetente;
+    const padrao: Remetente = padraoOriginal ? REMETENTE_PADRAO : { nome: instituicao };
+    const atual = (configurado ? valorAtual : padrao) as Remetente;
     setDados({ nome: atual.nome, documento: atual.documento, telefone: atual.telefone });
     setEndereco({
       cep: atual.cep, logradouro: atual.logradouro, numero: atual.numero, complemento: atual.complemento,
       bairro: atual.bairro, cidade: atual.cidade, estado: atual.uf,
     });
-  }, [valorAtual]);
+  }, [valorAtual, padraoOriginal, instituicao]);
 
   const salvar = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -89,7 +94,8 @@ export const RemetenteEtiquetaCard: React.FC<{ valorAtual?: unknown; onSalvo: (m
         <div>
           <h2 className="flex items-center gap-2 text-sm font-bold text-white"><Truck className="h-4 w-4 text-indigo-300" /> Remetente das etiquetas</h2>
           <p className="text-xs text-slate-500">
-            Impresso na etiqueta 10×15 dos pedidos de livros. Padrão: ETADEMP, Rua Crispim do Amaral, 33 – Perus – São Paulo/SP.
+            Impresso na etiqueta 10×15 dos pedidos de livros.
+            {padraoOriginal ? ' Padrão: ETADEMP, Rua Crispim do Amaral, 33 – Perus – São Paulo/SP.' : ' Cadastre o endereço antes de imprimir etiquetas.'}
             O destinatário é sempre o endereço cadastrado no Polo.
           </p>
         </div>

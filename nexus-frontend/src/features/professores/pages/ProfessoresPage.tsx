@@ -19,6 +19,7 @@ import { ProfessorDetalheModal } from '@/features/professores/components/Profess
 import { LotacoesChips } from '@/features/professores/components/LotacoesChips';
 import { Professor, UnidadeOption } from '@/types/professor';
 import { UserAvatar } from '@/components/avatar/UserAvatar';
+import { NomePlataforma } from '@/components/brand/NomeMarca';
 
 const PAGE_SIZE = 20;
 
@@ -323,7 +324,7 @@ export const ProfessoresPage: React.FC = () => {
                 <tr>
                   <td colSpan={6} className="py-12 text-center text-slate-500">
                     <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2 text-nexus-yellow" />
-                    Carregando professores do NEXUS 2.0...
+                    Carregando professores do <NomePlataforma />...
                   </td>
                 </tr>
               ) : !searchTriggered ? (

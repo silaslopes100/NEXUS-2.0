@@ -9,7 +9,7 @@ from datetime import date, datetime, timezone
 from threading import RLock
 from typing import Any, ContextManager, Dict, Iterator, List, Optional, Protocol, Tuple
 
-from app.core.codigos import gerar_numero_licenca
+from app.core.codigos import gerar_numero_licenca, prefixo_codigos, sql_nova_matricula
 from app.core.busca import like_matricula, matricula_contem, sql_matricula
 from app.core.database import get_db_cursor
 from app.modules.auth.roles import nomes_equivalentes
@@ -1223,11 +1223,11 @@ class PostgresPolosEscolasRepository:
     def create_aluno_de_usuario(self, data: Dict[str, Any]) -> str:
         aluno_id = str(uuid.uuid4())
         with self._cursor() as cur:
-            cur.execute("""
+            cur.execute(f"""
                 INSERT INTO alunos (id, usuario_id, polo_id, escola_id, modalidade, numero_matricula,
                                     data_nascimento, status, ultima_movimentacao_em, criado_em, atualizado_em)
                 VALUES (%s, %s, %s, %s, %s,
-                        'NX-' || to_char(now(), 'YYYY') || '-' || lpad(nextval('seq_matricula_aluno')::text, 7, '0'),
+                        {sql_nova_matricula()},
                         %s, 'ativo', now(), now(), now())
             """, (aluno_id, data["usuario_id"], data["polo_id"], data.get("escola_id"), data["modalidade"], data["data_nascimento"]))
         return aluno_id
@@ -1326,13 +1326,13 @@ class PostgresPolosEscolasRepository:
                 ),
             )
             cur.execute(
-                """
+                f"""
                 INSERT INTO alunos (
                     id, usuario_id, polo_id, escola_id, modalidade, numero_matricula,
                     data_nascimento, status, ultima_movimentacao_em, criado_em, atualizado_em
                 ) VALUES (
                     %s, %s, %s, %s, %s,
-                    'NX-' || to_char(now(), 'YYYY') || '-' || lpad(nextval('seq_matricula_aluno')::text, 7, '0'),
+                    {sql_nova_matricula()},
                     %s, 'ativo', now(), now(), now()
                 )
                 """,
@@ -2459,7 +2459,7 @@ class InMemoryPolosEscolasRepository:
         self._seq_matricula = getattr(self, "_seq_matricula", 0) + 1
         aluno_id = str(uuid.uuid4())
         self.alunos[aluno_id] = {
-            "id": aluno_id, **data, "numero_matricula": f"NX-{_now().year}-{self._seq_matricula:07d}", "status": "ativo"
+            "id": aluno_id, **data, "numero_matricula": f"{prefixo_codigos()}-{_now().year}-{self._seq_matricula:07d}", "status": "ativo"
         }
         return aluno_id
 
@@ -2512,7 +2512,7 @@ class InMemoryPolosEscolasRepository:
 
     def create_aluno(self, data: Dict[str, Any]) -> str:
         self._seq_matricula = getattr(self, "_seq_matricula", 0) + 1
-        matricula = f"NX-{_now().year}-{self._seq_matricula:07d}"
+        matricula = f"{prefixo_codigos()}-{_now().year}-{self._seq_matricula:07d}"
         usuario_id = self.create_usuario(
             {k: v for k, v in data.items() if k not in ("modalidade", "data_nascimento")}
         )

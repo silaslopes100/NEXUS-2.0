@@ -7,6 +7,7 @@ from typing import Any, Callable, Dict, List, Optional
 from fastapi import HTTPException, status
 
 from app.modules.admin.schemas import UsuarioFichaResponse
+from app.modules.instalacao.acesso import exigir_modalidade_disponivel
 
 from app.modules.alunos_gestao.repository import (
     LICENCAS_REINGRESSO,
@@ -213,6 +214,7 @@ class AlunosGestaoService:
         if not dados.taxa_confirmada:
             raise _erro(status.HTTP_400_BAD_REQUEST, "Confirme o pagamento da taxa de R$ 100,00")
 
+        exigir_modalidade_disponivel(dados.modalidade)
         polo_id = _texto(dados.polo_destino_id)
         escola_id = _texto(dados.escola_destino_id)
         if dados.modalidade == "ead":

@@ -6,6 +6,7 @@ from typing import Any, Dict
 
 from fpdf import FPDF
 
+from app.core.marca import cabecalho_institucional, marca
 from app.modules.financeiro.exportacao import latin1
 
 _MESES = ["", "janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto",
@@ -35,7 +36,7 @@ def gerar_comprovante(submissao: Dict[str, Any], etapa_titulo: str) -> bytes:
     pdf.set_y(32)
     pdf.set_font("Helvetica", "B", 11)
     pdf.set_text_color(30, 58, 138)
-    pdf.cell(largura, 6, latin1("ETADEMP - NEXUS 2.0"), align="C", new_x="LMARGIN", new_y="NEXT")
+    pdf.cell(largura, 6, latin1(cabecalho_institucional()), align="C", new_x="LMARGIN", new_y="NEXT")
     pdf.set_font("Helvetica", "", 9)
     pdf.set_text_color(90, 90, 90)
     pdf.cell(largura, 5, latin1("Central de Estágio"), align="C", new_x="LMARGIN", new_y="NEXT")
@@ -74,7 +75,7 @@ def gerar_comprovante(submissao: Dict[str, Any], etapa_titulo: str) -> bytes:
     pdf.set_font("Helvetica", "B", 10)
     pdf.cell(largura, 5, latin1("Coordenação de Estágio"), align="C", new_x="LMARGIN", new_y="NEXT")
     pdf.set_font("Helvetica", "", 9)
-    pdf.cell(largura, 5, latin1("ETADEMP"), align="C", new_x="LMARGIN", new_y="NEXT")
+    pdf.cell(largura, 5, latin1(marca().instituicao or marca().nome), align="C", new_x="LMARGIN", new_y="NEXT")
 
     pdf.set_y(pdf.h - 42)
     pdf.set_font("Helvetica", "", 8)

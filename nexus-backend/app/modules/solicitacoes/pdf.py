@@ -4,6 +4,7 @@ from __future__ import annotations
 from datetime import date, datetime
 from typing import Any, Dict
 
+from app.core.marca import marca
 from app.modules.financeiro.exportacao import RelatorioPDF, latin1
 
 
@@ -66,7 +67,7 @@ def gerar_nota_prestacao(s: Dict[str, Any], nota: Dict[str, Any], polo: Dict[str
     pdf.ln(3)
     pdf.set_font("Helvetica", "B", 10)
     pdf.multi_cell(0, 6, latin1("Repasse o valor total ao Polo até o vencimento. Após o recebimento, o Polo confirma "
-                                "o repasse no NEXUS e esta Nota fica quitada."), new_x="LMARGIN", new_y="NEXT")
+                                f"o repasse no {marca().nome_curto} e esta Nota fica quitada."), new_x="LMARGIN", new_y="NEXT")
     if s.get("observacao"):
         pdf.set_font("Helvetica", "", 9)
         pdf.multi_cell(0, 5, latin1(f"Observação da Escola: {s['observacao']}"), new_x="LMARGIN", new_y="NEXT")

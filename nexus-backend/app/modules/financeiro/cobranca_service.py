@@ -13,6 +13,7 @@ from typing import Any, Callable, Dict, List, Mapping, Optional, Tuple
 
 from fastapi import HTTPException, status
 
+from app.core.marca import nome_plataforma
 from app.core.config import settings
 from app.core.crypto import SecretCryptoError, decrypt_secret, encrypt_secret, mask_secret, validar_chave
 from app.modules.auth.schemas import UserResponse
@@ -365,7 +366,7 @@ class CobrancaService:
                 valor=float(pedido.valor_total),
                 vencimento=vencimento,
                 meio=meio,
-                descricao=f"Pedido {pedido.numero} - NEXUS 2.0",
+                descricao=f"Pedido {pedido.numero} - {nome_plataforma()}",
                 referencia=pedido.numero,
                 notification_url=webhook_url(nome_gateway, ambiente),
                 idempotency_key=f"{pedido.id}-{meio}-{int(datetime.now(timezone.utc).timestamp())}",

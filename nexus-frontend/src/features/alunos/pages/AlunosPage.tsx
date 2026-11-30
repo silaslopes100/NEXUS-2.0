@@ -16,6 +16,7 @@ import { GerarMatriculaModal } from '@/features/alunos/components/GerarMatricula
 import { observacaoInfo, TagsAluno } from '@/features/alunos/components/TagsAluno';
 import { cliqueEmControle, estadoVoltar, rotaFichaAluno } from '@/features/alunos/fichaAluno';
 import { useAuthStore } from '@/stores/authStore';
+import { useModuloAtivo } from '@/stores/instalacaoStore';
 
 const PAGE_SIZE = 20;
 const FILTRO_EAD = '__ead';
@@ -67,16 +68,17 @@ export const AlunosPage: React.FC = () => {
   const [enviandoChurnId, setEnviandoChurnId] = useState<string | null>(null);
 
   const somenteEad = poloId === FILTRO_EAD;
+  const presencial = useModuloAtivo('presencial');
   const poloSelecionado = poloId && !somenteEad ? poloId : '';
 
   useEffect(() => {
-    if (isAdmin) {
+    if (isAdmin && presencial) {
       alunosApi
         .listarPolos()
         .then(setPolos)
         .catch((e) => setErro(apiErrorMessage(e, 'Erro ao carregar polos.')));
     }
-  }, [isAdmin]);
+  }, [isAdmin, presencial]);
 
   useEffect(() => {
     if (!poloSelecionado) {
@@ -190,7 +192,7 @@ export const AlunosPage: React.FC = () => {
       {erro && <div className="rounded-lg border border-red-500/40 bg-red-500/10 p-3 text-sm text-red-300">{erro}</div>}
 
       <div className="flex flex-wrap items-center gap-3">
-        {isAdmin && (
+        {isAdmin && presencial && (
           <select
             aria-label="Filtrar por Polo"
             className={selectCls}
@@ -210,7 +212,7 @@ export const AlunosPage: React.FC = () => {
             ))}
           </select>
         )}
-        {!escolaFixaId && (
+        {!escolaFixaId && presencial && (
           <select
             aria-label="Filtrar por escola"
             className={selectCls}

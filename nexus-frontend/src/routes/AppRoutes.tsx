@@ -4,6 +4,7 @@ import { LoginPage } from '@/features/auth/pages/LoginPage';
 import { EsqueciSenhaPage } from '@/features/auth/pages/EsqueciSenhaPage';
 import { RedefinirSenhaPage } from '@/features/auth/pages/RedefinirSenhaPage';
 import { RequireRole } from '@/components/guards/RequireRole';
+import { RequireModulo } from '@/components/guards/RequireModulo';
 import { RequireAlunoEad, SemAlunoEad } from '@/components/guards/RequireAlunoEad';
 import { AvaConteudoPage } from '@/features/ava/pages/admin/AvaConteudoPage';
 import { AvaDisciplinaEditorPage } from '@/features/ava/pages/admin/AvaDisciplinaEditorPage';
@@ -110,8 +111,8 @@ export const AppRoutes: React.FC = () => {
       <Route path="/certificados/validar/:codigo" element={<ValidarCertificadoPage />} />
 
       {/* Página pública de vendas do EAD: Turmas EAD abertas e inscrição gratuita */}
-      <Route path="/matricula-ead" element={<VitrineEadPage />} />
-      <Route path="/matricula-ead/:turmaId" element={<TurmaEadPage />} />
+      <Route path="/matricula-ead" element={<RequireModulo modulo="ead_vendas"><VitrineEadPage /></RequireModulo>} />
+      <Route path="/matricula-ead/:turmaId" element={<RequireModulo modulo="ead_vendas"><TurmaEadPage /></RequireModulo>} />
 
       {/* Rotas Protegidas - Layout Principal */}
       <Route element={<AppLayout />}>

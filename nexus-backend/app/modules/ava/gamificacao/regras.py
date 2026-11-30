@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import math
 from typing import Dict, Tuple
+from app.core.marca import marca
 
 XP_AULA = 10
 XP_CAPITULO = 50
@@ -40,7 +41,7 @@ def xp_inicio_nivel(nivel: int) -> int:
 
 
 def nome_nivel(nivel: int) -> str:
-    return _NOMES_NIVEL[nivel - 1] if nivel <= len(_NOMES_NIVEL) else f"Lenda Nexus {nivel - len(_NOMES_NIVEL)}"
+    return _NOMES_NIVEL[nivel - 1] if nivel <= len(_NOMES_NIVEL) else f"Lenda {marca().nome_curto} {nivel - len(_NOMES_NIVEL)}"
 
 
 def faixa(xp: int) -> Tuple[int, str, int, int, int]:

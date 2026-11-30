@@ -6,6 +6,7 @@ from typing import Any, Dict
 
 from fpdf import FPDF
 
+from app.core.marca import cabecalho_institucional, marca, nome_plataforma
 from app.modules.financeiro.exportacao import latin1
 
 _MESES = ["", "janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto",
@@ -39,7 +40,7 @@ def gerar_certificado(*, nome: str, treinamento: str, categoria: str, carga_hora
     pdf.set_y(36)
     pdf.set_font("Helvetica", "B", 11)
     pdf.set_text_color(30, 58, 138)
-    pdf.cell(largura, 6, latin1("ETADEMP - NEXUS 2.0"), align="C", new_x="LMARGIN", new_y="NEXT")
+    pdf.cell(largura, 6, latin1(cabecalho_institucional()), align="C", new_x="LMARGIN", new_y="NEXT")
 
     pdf.ln(8)
     pdf.set_font("Helvetica", "B", 34)
@@ -62,7 +63,7 @@ def gerar_certificado(*, nome: str, treinamento: str, categoria: str, carga_hora
     carga = f", com carga horária de {carga_horaria} hora(s)" if carga_horaria else ""
     artigo = "a" if categoria.lower().startswith("capacita") else "o"
     texto = (f"concluiu {artigo} {categoria.lower()} \"{treinamento}\"{carga}, "
-             f"em {_data_extenso(concluido_em)}, na plataforma NEXUS 2.0.")
+             f"em {_data_extenso(concluido_em)}, na plataforma {nome_plataforma()}.")
     pdf.set_font("Helvetica", "", 13)
     pdf.set_text_color(60, 60, 60)
     pdf.multi_cell(largura, 8, latin1(texto), align="C", new_x="LMARGIN", new_y="NEXT")
@@ -78,7 +79,7 @@ def gerar_certificado(*, nome: str, treinamento: str, categoria: str, carga_hora
     pdf.set_text_color(15, 23, 42)
     pdf.cell(largura, 5, latin1("Coordenação Pedagógica"), align="C", new_x="LMARGIN", new_y="NEXT")
     pdf.set_font("Helvetica", "", 9)
-    pdf.cell(largura, 5, latin1("ETADEMP"), align="C", new_x="LMARGIN", new_y="NEXT")
+    pdf.cell(largura, 5, latin1(marca().instituicao or marca().nome), align="C", new_x="LMARGIN", new_y="NEXT")
 
     # Validação
     pdf.set_y(pdf.h - 38)

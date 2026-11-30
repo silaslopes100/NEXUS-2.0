@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Protocol, Tuple
 
+from app.core.codigos import prefixo_codigos, sql_nova_matricula
 from app.core.busca import like_matricula, sql_matricula
 from app.core.database import get_db_cursor
 
@@ -384,12 +385,10 @@ class PostgresAlunosGestaoRepository:
                 self._debitar_licencas(cur, aluno_id, dados.polo_id, dados.licencas, ator_id, dados.disciplina_id)
 
             cur.execute(
-                """
+                f"""
                 UPDATE alunos
                 SET status = 'ativo', polo_id = %s, escola_id = %s, modalidade = %s,
-                    numero_matricula =
-                        'NX-' || to_char(now(), 'YYYY') || '-'
-                        || lpad(nextval('seq_matricula_aluno')::text, 7, '0'),
+                    numero_matricula = {sql_nova_matricula()},
                     revalidado_em = now(), ultima_movimentacao_em = now(), atualizado_em = now()
                 WHERE id = %s
                 RETURNING numero_matricula
@@ -626,7 +625,7 @@ class InMemoryAlunosGestaoRepository:
                                        "materia_id": dados.disciplina_id})
         self._seq_matricula += 1
         anterior = aluno.get("numero_matricula")
-        nova = f"NX-2026-{self._seq_matricula:07d}"
+        nova = f"{prefixo_codigos()}-2026-{self._seq_matricula:07d}"
         aluno.update(
             status="ativo",
             polo_id=dados.polo_id,

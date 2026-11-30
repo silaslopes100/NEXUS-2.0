@@ -10,6 +10,9 @@ import { AppBackdrop } from '@/components/layout/AppBackdrop';
 import { UsuarioAvatarProprio } from '@/components/layout/UsuarioAvatarProprio';
 import { BarraInferiorAluno } from '@/components/layout/BarraInferiorAluno';
 import { NexusLogo } from '@/components/brand/NexusLogo';
+import { RecursoIndisponivel } from '@/components/guards/RequireModulo';
+import { rotaDisponivel } from '@/lib/modulos';
+import { useMarca, useModuloAtivoFn } from '@/stores/instalacaoStore';
 import { AvisosPopupHost } from '@/features/comunicacao/components/AvisosPopupHost';
 
 const CHAVE_RECOLHIDO = 'nexus:menu-recolhido';
@@ -27,6 +30,8 @@ export const AppLayout: React.FC = () => {
   const [recolhido, setRecolhido] = useState(lerRecolhido);
   const { user, perfil, viaLicenca } = useAuthStore();
   const location = useLocation();
+  const marca = useMarca();
+  const moduloAtivo = useModuloAtivoFn();
 
   const roleName = perfil?.nome || user?.perfil?.nome || 'aluno';
   const ehAluno = normalizeUserRole(perfil?.nome || user?.perfil?.nome) === 'aluno';
@@ -84,7 +89,7 @@ export const AppLayout: React.FC = () => {
               )}
 
               <div className="hidden sm:flex items-center gap-2 text-xs text-slate-400">
-                <span className="font-semibold text-slate-300">NEXUS 2.0</span>
+                <span className="font-semibold text-slate-300">{marca.nome}</span>
                 <span>/</span>
                 <span className="text-nexus-yellow font-medium capitalize">{roleName}</span>
               </div>
@@ -130,7 +135,7 @@ export const AppLayout: React.FC = () => {
         {/* Page Content */}
         <main className={`flex-1 min-w-0 overflow-x-hidden ${
           telaCheia ? 'overflow-y-hidden p-0' : `px-3 py-4 sm:p-6 lg:p-8 overflow-y-auto ${barraAluno ? 'pb-28 lg:pb-8' : ''}`}`}>
-          <Outlet />
+          {rotaDisponivel(location.pathname, moduloAtivo) ? <Outlet /> : <RecursoIndisponivel />}
         </main>
       </div>
       {barraAluno && <BarraInferiorAluno ead={alunoEad} onAbrirMenu={() => setMobileMenuOpen(true)} />}
