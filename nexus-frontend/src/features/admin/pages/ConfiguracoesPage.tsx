@@ -11,7 +11,9 @@ import {
 import { adminApi } from '@/features/admin/api';
 import { CHAVE_REMETENTE, RemetenteEtiquetaCard } from '@/features/admin/components/RemetenteEtiquetaCard';
 import { SegurancaSistemaCard } from '@/features/admin/components/SegurancaSistemaCard';
+import { PlanoContratadoCard } from '@/features/admin/components/PlanoContratadoCard';
 import { Configuracao } from '@/types/admin';
+import { NomePlataforma } from '@/components/brand/NomeMarca';
 
 export const ConfiguracoesPage: React.FC = () => {
   const [configuracoes, setConfiguracoes] = useState<Configuracao[]>([]);
@@ -109,7 +111,7 @@ export const ConfiguracoesPage: React.FC = () => {
             Configurações Gerais (Chave / Valor JSONB)
           </h1>
           <p className="text-sm text-slate-400 mt-1 max-w-xl leading-relaxed">
-            Ajuste parâmetros globais do NEXUS 2.0. Todas as alterações gravam automaticamente o estado anterior e posterior em auditoria.
+            Ajuste parâmetros globais do <NomePlataforma />. Todas as alterações gravam automaticamente o estado anterior e posterior em auditoria.
           </p>
         </div>
 
@@ -147,6 +149,8 @@ export const ConfiguracoesPage: React.FC = () => {
           </button>
         </div>
       )}
+
+      <PlanoContratadoCard />
 
       <RemetenteEtiquetaCard
         valorAtual={configuracoes.find((c) => c.chave === CHAVE_REMETENTE)?.valor}

@@ -4,6 +4,7 @@ from __future__ import annotations
 import uuid
 from typing import Any, Dict, List, Optional
 
+from app.core.codigos import sql_nova_matricula
 from app.core.database import get_db_cursor
 from app.modules.ava.repository import VALOR_EAD_PADRAO, VALOR_LIVRO_EAD_PADRAO, _limpar, uuid_valido
 
@@ -172,10 +173,10 @@ class PostgresVendasEadRepository:
                  dados["data_nascimento"], dados["senha_hash"], dados["perfil_id"]),
             )
             cur.execute(
-                """INSERT INTO alunos (id, usuario_id, polo_id, escola_id, modalidade, numero_matricula, data_nascimento,
+                f"""INSERT INTO alunos (id, usuario_id, polo_id, escola_id, modalidade, numero_matricula, data_nascimento,
                                        status, ultima_movimentacao_em, criado_em, atualizado_em)
                    VALUES (%s, %s, NULL, NULL, 'ead',
-                           'NX-' || to_char(now(), 'YYYY') || '-' || lpad(nextval('seq_matricula_aluno')::text, 7, '0'),
+                           {sql_nova_matricula()},
                            %s, 'ativo', now(), now(), now())""",
                 (aluno_id, usuario_id, dados["data_nascimento"]),
             )

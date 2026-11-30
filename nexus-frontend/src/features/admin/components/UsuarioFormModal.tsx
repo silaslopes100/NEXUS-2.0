@@ -15,6 +15,7 @@ import { adminApi } from '@/features/admin/api';
 import { polosEscolasApi } from '@/features/polos_escolas/api';
 import { UsuarioAdmin } from '@/types/admin';
 import { PoloItem, EscolaItem } from '@/types/polos';
+import { useModuloAtivo, usePerfilAtivoFn } from '@/stores/instalacaoStore';
 
 const inputCls =
   'w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-nexus-yellow transition-colors';
@@ -89,7 +90,11 @@ export const UsuarioFormModal: React.FC<UsuarioFormModalProps> = ({
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const [perfis, setPerfis] = useState<{ value: string; label: string }[]>(PERFIS_FALLBACK);
+  const perfilAtivo = usePerfilAtivoFn();
+  const presencial = useModuloAtivo('presencial');
+  const [perfisCarregados, setPerfis] = useState<{ value: string; label: string }[]>(PERFIS_FALLBACK);
+  // Só os perfis contratados nesta instalação (a API também só lista e aceita esses).
+  const perfis = perfisCarregados.filter((p) => perfilAtivo(p.value));
   const [permissoesDisponiveis, setPermissoesDisponiveis] = useState<string[]>(
     Object.keys(PERMISSOES_LABELS)
   );
@@ -143,7 +148,7 @@ export const UsuarioFormModal: React.FC<UsuarioFormModalProps> = ({
         const [perfisRes, permsRes, polosRes] = await Promise.all([
           adminApi.listPerfis().catch(() => null),
           adminApi.listPermissoes().catch(() => null),
-          polosEscolasApi.listarPolos({ limit: 200 }).catch(() => null),
+          presencial ? polosEscolasApi.listarPolos({ limit: 200 }).catch(() => null) : Promise.resolve(null),
         ]);
         if (!mounted) return;
         if (perfisRes && perfisRes.length > 0) {
@@ -389,6 +394,7 @@ export const UsuarioFormModal: React.FC<UsuarioFormModalProps> = ({
                     <option value="bloqueado">Bloqueado</option>
                   </select>
                 </div>
+                {presencial && (<>
                 <div className="space-y-1">
                   <label className="text-xs font-semibold text-slate-300 flex items-center gap-1">
                     <Link2 className="w-3 h-3 text-slate-500" />
@@ -431,6 +437,7 @@ export const UsuarioFormModal: React.FC<UsuarioFormModalProps> = ({
                     ))}
                   </select>
                 </div>
+                </>)}
               </div>
             </section>
 

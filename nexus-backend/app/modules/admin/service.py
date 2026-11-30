@@ -8,6 +8,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from fastapi import HTTPException, Response, status
 
 from app.core.security import hash_password
+from app.modules.instalacao.acesso import exigir_perfil_disponivel, perfil_disponivel
 from app.modules.admin.dashboard_repository import ORDENACOES_RANKING
 from app.modules.admin.repository import AdminRepositoryInterface, get_admin_repository
 from app.modules.financeiro import exportacao as exp
@@ -586,6 +587,7 @@ class AdminService(FichaServiceMixin):
                     status_code=status.HTTP_400_BAD_REQUEST,
                     detail=f"Perfil '{dados.perfil_nome}' não encontrado no sistema",
                 )
+        self._exigir_perfil_contratado(perfil_id)
 
         # 4. Gera hash Argon2id da senha inicial
         senha_hash = hash_password(dados.senha)
@@ -672,6 +674,8 @@ class AdminService(FichaServiceMixin):
             p = self.repo.get_perfil_by_nome(dados.perfil_nome)
             if p:
                 perfil_id = p["id"]
+        if perfil_id:
+            self._exigir_perfil_contratado(perfil_id)
 
         update_dict: Dict[str, Any] = {}
         if dados.nome is not None:
@@ -880,8 +884,14 @@ class AdminService(FichaServiceMixin):
     # ---------- Perfis & Permissões ----------
 
     def list_perfis(self) -> List[PerfilItemResponse]:
-        rows = self.repo.list_perfis()
+        # Só os perfis contratados nesta instalação podem ser atribuídos.
+        rows = [r for r in self.repo.list_perfis() if perfil_disponivel(r.get("nome"))]
         return [PerfilItemResponse(id=str(r["id"]), nome=r["nome"], descricao=r.get("descricao")) for r in rows]
+
+    def _exigir_perfil_contratado(self, perfil_id: Optional[str]) -> None:
+        perfil = self.repo.get_perfil_by_id(str(perfil_id)) if perfil_id else None
+        if perfil:
+            exigir_perfil_disponivel(perfil.get("nome"), status_code=status.HTTP_400_BAD_REQUEST)
 
     def list_permissoes(self) -> List[PermissaoItemResponse]:
         rows = self.repo.list_permissoes()

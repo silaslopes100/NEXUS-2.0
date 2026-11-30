@@ -13,6 +13,7 @@ from typing import Any, Dict, List, Optional
 
 from fastapi import HTTPException, status
 
+from app.core.marca import marca
 from app.core.security import hash_password
 from app.modules.auth.repository import get_auth_repository
 from app.modules.auth.schemas import LoginResponse, UserResponse
@@ -131,7 +132,7 @@ class VendasEadService:
         email = dados.email.strip().lower()
         if self.repo.email_em_uso(email) or self.repo.cpf_em_uso(cpf):
             raise HTTPException(status.HTTP_409_CONFLICT,
-                                detail="Você já tem cadastro no NEXUS. Entre com o seu e-mail e senha para se matricular.")
+                                detail=f"Você já tem cadastro no {marca().nome_curto}. Entre com o seu e-mail e senha para se matricular.")
         turma = self._turma_aberta(dados.turma_id)
         if _vagas_restantes(turma) == 0:
             raise HTTPException(status.HTTP_409_CONFLICT, detail="As vagas desta turma esgotaram.")

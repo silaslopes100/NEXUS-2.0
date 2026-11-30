@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   AlertCircle,
   CheckCircle2,
@@ -18,6 +19,7 @@ import { ProfessorDetalheModal } from '@/features/professores/components/Profess
 import { LotacoesChips } from '@/features/professores/components/LotacoesChips';
 import { Professor, UnidadeOption } from '@/types/professor';
 import { UserAvatar } from '@/components/avatar/UserAvatar';
+import { NomePlataforma } from '@/components/brand/NomeMarca';
 
 const PAGE_SIZE = 20;
 
@@ -41,20 +43,26 @@ export const ProfessoresPage: React.FC = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [offset, setOffset] = useState(0);
 
+  // ?polo_id / ?escola_id chegam dos indicadores da tela de Polos e já disparam a busca.
+  const [searchParams] = useSearchParams();
+  const poloDaUrl = searchParams.get('polo_id') || '';
+  const escolaDaUrl = searchParams.get('escola_id') || '';
+  const filtroDaUrl = Boolean(poloDaUrl || escolaDaUrl);
+
   // Indica se o usuário já acionou a busca (nenhum dado é carregado antes disso)
-  const [searchTriggered, setSearchTriggered] = useState(false);
-  const searchTriggeredRef = useRef(false);
+  const [searchTriggered, setSearchTriggered] = useState(filtroDaUrl);
+  const searchTriggeredRef = useRef(filtroDaUrl);
 
   // Filtros digitados (staged) e filtros efetivamente aplicados (após Buscar/Enter)
   const [searchTerm, setSearchTerm] = useState('');
-  const [selectedPolo, setSelectedPolo] = useState('');
-  const [selectedEscola, setSelectedEscola] = useState('');
+  const [selectedPolo, setSelectedPolo] = useState(poloDaUrl);
+  const [selectedEscola, setSelectedEscola] = useState(escolaDaUrl);
   const [disciplina, setDisciplina] = useState('');
   const [selectedStatus, setSelectedStatus] = useState('');
   const [applied, setApplied] = useState({
     search: '',
-    polo_id: '',
-    escola_id: '',
+    polo_id: poloDaUrl,
+    escola_id: escolaDaUrl,
     disciplina: '',
     status: '',
   });
@@ -316,7 +324,7 @@ export const ProfessoresPage: React.FC = () => {
                 <tr>
                   <td colSpan={6} className="py-12 text-center text-slate-500">
                     <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2 text-nexus-yellow" />
-                    Carregando professores do NEXUS 2.0...
+                    Carregando professores do <NomePlataforma />...
                   </td>
                 </tr>
               ) : !searchTriggered ? (

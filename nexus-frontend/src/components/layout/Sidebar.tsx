@@ -2,7 +2,9 @@ import React, { useEffect, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { normalizeUserRole, useAuthStore } from '@/stores/authStore';
 import { menuByRole, MenuItem, MenuGroup } from '@/components/navigation/menuConfig';
-import { NexusLogo } from '@/components/brand/NexusLogo';
+import { NexusLogo, useIconeDaMarca } from '@/components/brand/NexusLogo';
+import { rotaDisponivel } from '@/lib/modulos';
+import { useMarca, useModuloAtivoFn } from '@/stores/instalacaoStore';
 import { UserRole } from '@/types/auth';
 import {
   LogOut,
@@ -104,10 +106,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const ROTAS_LICENCA = ['/aluno/disciplinas', '/aluno/historico'];
   // Itens do AVA (somenteEad) só aparecem para o aluno EAD.
   const alunoEad = !!user?.aluno_ead && !user?.tambem_aluno;
+  // Itens de módulos não contratados nesta instalação somem do menu.
+  const moduloAtivo = useModuloAtivoFn();
+  const marca = useMarca();
+  const iconeMarca = useIconeDaMarca();
   const menuBase: MenuGroup[] = (menuByRole[activeRole] || menuByRole.aluno)
     .map((group) => ({
       ...group,
-      items: group.items.filter((item) => (!item.somenteEad || alunoEad) && !(item.ocultarEad && alunoEad)),
+      items: group.items.filter(
+        (item) =>
+          (!item.somenteEad || alunoEad) && !(item.ocultarEad && alunoEad) && rotaDisponivel(item.path, moduloAtivo),
+      ),
     }))
     .filter((group) => group.items.length > 0);
   const menuGroups: MenuGroup[] = viaLicenca
@@ -118,7 +127,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   // Chat e Mural já existem nos menus de Polo e Escola; aqui entram só as telas próprias do aluno.
   const itensAreaAluno: MenuItem[] = user?.tambem_aluno
-    ? menuByRole.aluno.flatMap((group) => group.items).filter((item) => item.path.startsWith('/aluno/') && !item.somenteEad)
+    ? menuByRole.aluno.flatMap((group) => group.items).filter((item) => item.path.startsWith('/aluno/') && !item.somenteEad && rotaDisponivel(item.path, moduloAtivo))
     : [];
 
   const contadores = useContadoresMenu(activeRole, !!user?.tambem_aluno, !!user && !viaLicenca);
@@ -234,7 +243,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             </div>
           ) : (
             <div className="w-full flex justify-center">
-              <img src="/icons/favicon-64.png" alt="NEXUS" draggable={false} className="h-9 w-9 rounded-lg" />
+              <img src={iconeMarca} alt={marca.nome_curto} draggable={false} className="h-9 w-9 rounded-lg" />
             </div>
           )}
 
@@ -306,7 +315,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             {!collapsed && (
               <div className="flex-1 min-w-0">
                 <p className="text-xs font-semibold text-white truncate">
-                  {user ? `${user.nome} ${user.sobrenome || ''}`.trim() : 'Usuário NEXUS'}
+                  {user ? `${user.nome} ${user.sobrenome || ''}`.trim() : `Usuário ${marca.nome_curto}`}
                 </p>
                 <p className="text-[11px] text-slate-400 truncate">
                   {user?.email || 'conectado'}

@@ -72,8 +72,9 @@ criptografadas na tabela `gateways_config`.
 
 O arquivo `nexus-backend/vercel.json` agenda `GET /financeiro/cron/reconciliar`
 uma vez por dia (limite do plano Hobby). No plano Pro, reduza o intervalo (por
-exemplo `*/30 * * * *`). O cron reprocessa webhooks com erro e consulta nos
-gateways as cobranças pendentes.
+exemplo `*/30 * * * *`). O cron reprocessa webhooks com erro, consulta nos
+gateways as cobranças pendentes e conclui os pedidos pagos que ficaram incompletos
+(pedido não avançou ou licenças não creditadas, nos últimos 30 dias).
 
 ## Banco e dados existentes
 
@@ -122,6 +123,14 @@ aplique-a antes de publicar a API, ou Turmas, Disciplinas e o AVA falharão.
 - **Muda o início e o fim** das turmas abertas para a vigência do calendário do curso. Depois de
   aplicar, regere o cronograma das turmas na tela da turma.
 
+O crédito de licenças de pedidos pagos depende de [`039_pedidos_licencas_creditadas.sql`](./nexus-backend/scripts/migrations/039_pedidos_licencas_creditadas.sql):
+aplique-a **antes** de publicar a API, ou todo pagamento de licença/kit falhará ao creditar o estoque.
+- Ela acrescenta `pedidos.licencas_creditadas_em`, que garante um único crédito por pedido. Assim o
+  webhook repetido e o cron podem refazer um crédito que falhou sem duplicá-lo.
+- Marca como já creditados os pedidos de licença/kit pagos até aquele momento.
+- **Reaplique-a logo depois do deploy** (é idempotente): ela marca também os pedidos pagos no
+  intervalo, que a versão antiga creditou sem marcar.
+
 O gateway **Simulador** (`fake`) existe só no sandbox, para testes sem chaves reais.
 Ele é recusado em `producao`, e só o admin pode simular pagamentos.
 
@@ -133,6 +142,69 @@ API nova.
 As rotinas em `nexus-backend/batch/` são scripts de execução separada e não
 viram processos persistentes ao publicar a API como função Vercel. Planeje sua
 execução fora do ciclo de requisição.
+
+## Escola nova: banco do zero e migrações rastreadas
+
+Uma escola nova começa num banco PostgreSQL **vazio**:
+
+```
+python scripts/migrar.py novo --dsn <DSN do banco vazio> --admin-email admin@escola.com.br     --admin-nome "Nome Sobrenome" --url-frontend https://app.escola.com.br
+```
+
+Em uma transação, o comando aplica [`db/base.sql`](./nexus-backend/db/base.sql) (estrutura final,
+sem dados nem tabelas do legado), [`db/seed.sql`](./nexus-backend/db/seed.sql) (perfis,
+permissões, gateways, regra de pagamento padrão, calendário padrão e conquistas) e cria o primeiro
+administrador **sem senha**: o comando imprime o link de convite (válido por 72 h) para ele definir
+a própria senha. Se algo falhar, o banco continua vazio. Em seguida aplica as migrações posteriores
+à base.
+
+O controle fica na tabela `schema_migrations`. Depois de publicar código com migrações novas:
+
+```
+python scripts/migrar.py status  --dsn <DSN>
+python scripts/migrar.py aplicar --dsn <DSN>
+```
+
+Regras para migrações novas (número maior que o indicado em `-- inclui-migracoes-ate:` no topo
+de `db/base.sql`): **sem `BEGIN`/`COMMIT`** (o `migrar.py` abre a transação e grava o registro
+junto; uma migração que falha não deixa nada para trás) e, de preferência, idempotentes. O
+`migrar.py` recusa bancos que existiam antes deste controle: a migração de clientes existentes é
+tratada caso a caso.
+
+A base é regenerada a partir de um banco atualizado com
+`python scripts/gerar_base.py --pg-dump <pg_dump 18> --ultima-migracao <última aplicada>`
+(conexão somente leitura). `--verificar` só compara e acusa se o banco divergiu de `db/base.sql`.
+
+Testes de integração com PostgreSQL real: defina `NEXUS_TEST_POSTGRES_DSN` com um servidor de
+**teste** em que o usuário possa criar bancos. `tests/test_escola_nova_postgres.py` cria uma escola
+do zero, testa o controle de migrações e chama todas as rotas GET da API como admin.
+
+## Marca, tema e módulos da instalação (white-label)
+
+A marca (nome, logo, ícones, cores), a edição (Completo ou Só EAD) e os perfis e módulos
+contratados ficam na tabela `instalacao_config`, criada por
+[`040_instalacao_config.sql`](./nexus-backend/scripts/migrations/040_instalacao_config.sql).
+Sem configuração gravada (ou antes de aplicar a 040), a API usa o padrão embutido, idêntico
+ao comportamento anterior: NEXUS 2.0, edição completa, tudo ligado.
+
+A configuração só é alterada por requisições assinadas pelo Console (Ed25519). Na API do cliente:
+
+| Variável | Descrição |
+| --- | --- |
+| `INSTALACAO_ID` | Identificador do cliente no Console. Entra na assinatura: uma requisição para um cliente não vale para outro. |
+| `CONSOLE_PUBLIC_KEY` | Chave **pública** do Console. A privada nunca vai para a API do cliente. |
+
+No frontend do cliente, o build lê `${VITE_API_BASE_URL}/instalacao/config` e grava título,
+favicon, ícones do app, `manifest.webmanifest` e página offline com a marca. Defina
+`MARCA_OBRIGATORIA=1` nos projetos de clientes para que o build falhe se não conseguir ler a
+marca, em vez de publicar com a marca padrão. Depois de trocar nome, logo ou cores, gere um novo
+deploy do frontend; o restante da marca (logo nas telas, cores, menus) é aplicado em até 1 minuto,
+sem deploy.
+
+O Console (ferramenta interna da equipe, em [`nexus-console/`](./nexus-console/README.md)) cadastra os
+clientes e publica essa configuração com prévia, versões e auditoria. Sem ele, publique com
+`python scripts/publicar_config.py publicar --api <URL da API> --instalacao <INSTALACAO_ID> --config <arquivo.json>`
+(opções `--logo`, `--logo-negativo` e `--icone`), com a chave privada em `CONSOLE_PRIVATE_KEY`.
 
 ## Verificação
 

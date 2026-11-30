@@ -5,6 +5,7 @@ from typing import Any, Dict, List
 
 from fpdf import FPDF
 
+from app.core.marca import marca, nome_plataforma
 from app.modules.financeiro.exportacao import latin1, truncar
 
 _LARGURA, _ALTURA = 92.0, 64.0
@@ -32,7 +33,7 @@ def gerar_cartoes_acesso(cartoes: List[Dict[str, Any]]) -> bytes:
         pdf.set_text_color(255, 255, 255)
         pdf.set_font("Helvetica", "B", 10)
         pdf.set_xy(x + 3, y + 1.5)
-        pdf.cell(_LARGURA - 6, 6, latin1("NEXUS 2.0 - Cartão de acesso à avaliação"))
+        pdf.cell(_LARGURA - 6, 6, latin1(f"{nome_plataforma()} - Cartão de acesso à avaliação"))
         pdf.set_text_color(0, 0, 0)
 
         pdf.set_xy(x + 3, y + 11)
@@ -51,7 +52,7 @@ def gerar_cartoes_acesso(cartoes: List[Dict[str, Any]]) -> bytes:
         pdf.set_xy(x + 4, y + 40)
         pdf.set_font("Helvetica", "", 7.5)
         passos = [
-            "1. Abra o site do Nexus.",
+            f"1. Abra o site do {marca().nome_curto}.",
             '2. Toque em "Entrar com número da licença".',
             "3. Digite o número acima e faça a sua avaliação.",
         ]

@@ -19,6 +19,7 @@ from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 
+from app.core.marca import nome_plataforma
 from app.modules.financeiro.gateways.base import (
     CobrancaCriada,
     Encargos,
@@ -103,7 +104,7 @@ class PagBankGateway(HttpGatewayBase):
                 "type": "BOLETO",
                 "boleto": {
                     "due_date": vencimento.isoformat(),
-                    "instruction_lines": {"line_1": f"Pedido {referencia}", "line_2": "NEXUS 2.0"},
+                    "instruction_lines": {"line_1": f"Pedido {referencia}", "line_2": nome_plataforma()},
                     "holder": {
                         "name": pagador.nome,
                         "tax_id": pagador.documento,

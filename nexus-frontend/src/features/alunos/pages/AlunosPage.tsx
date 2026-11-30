@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { CheckCircle2, ChevronDown, FileText, Loader2, Plus, Search } from 'lucide-react';
 import {
   alunosApi,
@@ -14,7 +14,9 @@ import { BoletimModal } from '@/features/alunos/components/BoletimModal';
 import { DisciplinasExpandidas } from '@/features/alunos/components/DisciplinasExpandidas';
 import { GerarMatriculaModal } from '@/features/alunos/components/GerarMatriculaModal';
 import { observacaoInfo, TagsAluno } from '@/features/alunos/components/TagsAluno';
+import { cliqueEmControle, estadoVoltar, rotaFichaAluno } from '@/features/alunos/fichaAluno';
 import { useAuthStore } from '@/stores/authStore';
+import { useModuloAtivo } from '@/stores/instalacaoStore';
 
 const PAGE_SIZE = 20;
 const FILTRO_EAD = '__ead';
@@ -32,15 +34,22 @@ const observacaoDaUrl = (valor: string | null): Observacao | '' =>
 
 export const AlunosPage: React.FC = () => {
   const { user } = useAuthStore();
+  const navigate = useNavigate();
+  const location = useLocation();
   const [searchParams] = useSearchParams();
   const isAdmin = user?.perfil?.nome === 'admin';
   const escolaFixaId = !isAdmin && user?.escola_id ? user.escola_id : null;
 
   const [polos, setPolos] = useState<EscolaOption[]>([]);
   // Admin vê toda a base por padrão: alunos EAD e em Churn não têm Polo.
-  const [poloId, setPoloId] = useState<string>(isAdmin ? '' : user?.polo_id || '');
+  // ?polo_id / ?escola_id chegam dos indicadores da tela de Polos.
+  const [poloId, setPoloId] = useState<string>(
+    isAdmin ? searchParams.get('polo_id') || '' : user?.polo_id || ''
+  );
   const [escolas, setEscolas] = useState<EscolaOption[]>([]);
-  const [escolaFiltro, setEscolaFiltro] = useState<string>(escolaFixaId || '');
+  const [escolaFiltro, setEscolaFiltro] = useState<string>(
+    escolaFixaId || searchParams.get('escola_id') || ''
+  );
   const [observacao, setObservacao] = useState<Observacao | ''>(
     observacaoDaUrl(searchParams.get('observacao'))
   );
@@ -59,16 +68,17 @@ export const AlunosPage: React.FC = () => {
   const [enviandoChurnId, setEnviandoChurnId] = useState<string | null>(null);
 
   const somenteEad = poloId === FILTRO_EAD;
+  const presencial = useModuloAtivo('presencial');
   const poloSelecionado = poloId && !somenteEad ? poloId : '';
 
   useEffect(() => {
-    if (isAdmin) {
+    if (isAdmin && presencial) {
       alunosApi
         .listarPolos()
         .then(setPolos)
         .catch((e) => setErro(apiErrorMessage(e, 'Erro ao carregar polos.')));
     }
-  }, [isAdmin]);
+  }, [isAdmin, presencial]);
 
   useEffect(() => {
     if (!poloSelecionado) {
@@ -141,6 +151,20 @@ export const AlunosPage: React.FC = () => {
     }
   };
 
+  // Admin abre a ficha completa (editável); Polo e Escola, a ficha somente leitura da própria área.
+  const rotaFicha = (aluno: AlunoGestao) => rotaFichaAluno(user?.perfil?.nome, aluno);
+
+  // Volta da ficha para esta lista com os mesmos filtros (a página os lê da URL).
+  const estadoFicha = useMemo(() => {
+    const filtros = new URLSearchParams();
+    if (isAdmin && poloId) filtros.set('polo_id', poloId);
+    if (escolaFiltro && !escolaFixaId) filtros.set('escola_id', escolaFiltro);
+    if (observacao) filtros.set('observacao', observacao);
+    if (buscaAplicada) filtros.set('q', buscaAplicada);
+    const query = filtros.toString();
+    return estadoVoltar(`${location.pathname}${query ? `?${query}` : ''}`, 'Voltar para alunos');
+  }, [isAdmin, poloId, escolaFiltro, escolaFixaId, observacao, buscaAplicada, location.pathname]);
+
   const colunas = isAdmin ? 11 : 10;
 
   return (
@@ -168,7 +192,7 @@ export const AlunosPage: React.FC = () => {
       {erro && <div className="rounded-lg border border-red-500/40 bg-red-500/10 p-3 text-sm text-red-300">{erro}</div>}
 
       <div className="flex flex-wrap items-center gap-3">
-        {isAdmin && (
+        {isAdmin && presencial && (
           <select
             aria-label="Filtrar por Polo"
             className={selectCls}
@@ -188,7 +212,7 @@ export const AlunosPage: React.FC = () => {
             ))}
           </select>
         )}
-        {!escolaFixaId && (
+        {!escolaFixaId && presencial && (
           <select
             aria-label="Filtrar por escola"
             className={selectCls}
@@ -277,12 +301,36 @@ export const AlunosPage: React.FC = () => {
             {!loading &&
               alunos.map((a) => {
                 const expandido = expandidos.has(a.id);
+                const ficha = rotaFicha(a);
                 return (
                   <React.Fragment key={a.id}>
-                    <tr className="border-b border-slate-800/60 last:border-0">
+                    <tr
+                      className={`border-b border-slate-800/60 last:border-0 ${
+                        ficha ? 'cursor-pointer transition-colors hover:bg-slate-800/40' : ''
+                      }`}
+                      title={ficha ? 'Ver ficha cadastral' : undefined}
+                      onClick={
+                        ficha
+                          ? (event) => {
+                              if (cliqueEmControle(event)) return;
+                              navigate(ficha, { state: estadoFicha });
+                            }
+                          : undefined
+                      }
+                    >
                       <td className="p-4 font-mono text-xs text-slate-400">{a.numero_matricula || '—'}</td>
                       <td className="p-4">
-                        <p className="font-semibold text-white">{a.nome}</p>
+                        {ficha ? (
+                          <Link
+                            to={ficha}
+                            state={estadoFicha}
+                            className="font-semibold text-white hover:text-blue-300 hover:underline"
+                          >
+                            {a.nome}
+                          </Link>
+                        ) : (
+                          <p className="font-semibold text-white">{a.nome}</p>
+                        )}
                         <p className="break-all text-xs text-slate-500">{a.email || '—'}</p>
                       </td>
                       <td className="p-4">

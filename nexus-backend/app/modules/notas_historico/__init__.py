@@ -11,6 +11,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response,
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.core.config import settings
+from app.core.busca import like_matricula, matricula_contem, sql_matricula
 from app.core.database import get_db_cursor
 from app.modules.alunos_gestao.pdf import gerar_boletim_pdf
 from app.modules.alunos_gestao.schemas import (
@@ -383,6 +384,7 @@ def _listar_notas_admin(
                     bool(cpf_busca)
                     and cpf_busca in re.sub(r"\D", "", str(nota.get("aluno_cpf") or ""))
                 )
+                or matricula_contem(nota.get("aluno_matricula"), termo)
             ]
         notas.sort(key=_ordenacao_atualizacao, reverse=True)
         total = len(notas)
@@ -409,9 +411,9 @@ def _listar_notas_admin(
         busca_conds = [
             "concat_ws(' ', usuario.nome, usuario.sobrenome) ILIKE %s",
             "usuario.email ILIKE %s",
-            "aluno.numero_matricula ILIKE %s",
+            sql_matricula("aluno.numero_matricula"),
         ]
-        params.extend([busca, busca, busca])
+        params.extend([busca, busca, like_matricula(termo)])
         cpf_busca = re.sub(r"\D", "", termo)
         if cpf_busca:
             busca_conds.append(

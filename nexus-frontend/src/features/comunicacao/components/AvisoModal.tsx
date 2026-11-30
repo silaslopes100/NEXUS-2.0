@@ -3,6 +3,7 @@ import { BellRing, CheckCircle2, X } from 'lucide-react';
 import { LarguraAviso, Midia } from '../api';
 import { ConteudoHtml } from './ConteudoHtml';
 import { GaleriaMidias } from './GaleriaMidias';
+import { useInstalacaoStore } from '@/stores/instalacaoStore';
 
 export const LARGURAS: Record<LarguraAviso, { classe: string; rotulo: string }> = {
   pequena: { classe: 'max-w-md', rotulo: 'Pequena' },
@@ -37,7 +38,8 @@ export const AvisoConteudo: React.FC<ConteudoProps> = ({
   ocupado,
   contador,
 }) => {
-  const cor = corDestaque || '#FFB800';
+  const corMarca = useInstalacaoStore((s) => s.config.tema.cor_destaque);
+  const cor = corDestaque || corMarca;
   return (
     <div className="flex max-h-[calc(100dvh-1.5rem)] flex-col overflow-hidden rounded-2xl sm:max-h-[88dvh] border border-slate-700 bg-slate-900 shadow-2xl">
       <div className="h-1.5 w-full shrink-0" style={{ background: cor }} />

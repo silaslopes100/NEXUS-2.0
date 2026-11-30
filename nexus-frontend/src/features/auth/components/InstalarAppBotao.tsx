@@ -1,6 +1,9 @@
 import React, { useState } from 'react';
 import { Download, MoreVertical, PlusSquare, Share, Smartphone, X } from 'lucide-react';
 import { useInstalarApp } from '@/lib/useInstalarApp';
+import { NomeCurto } from '@/components/brand/NomeMarca';
+import { urlArquivo } from '@/lib/uploadDireto';
+import { useInstalacaoStore } from '@/stores/instalacaoStore';
 
 /** Passo a passo para iPhone/iPad (o Safari não tem diálogo de instalação). */
 const PassoAPassoIos: React.FC<{ onFechar: () => void }> = ({ onFechar }) => (
@@ -9,9 +12,9 @@ const PassoAPassoIos: React.FC<{ onFechar: () => void }> = ({ onFechar }) => (
       className="max-h-[90dvh] w-full max-w-sm space-y-4 overflow-y-auto rounded-t-3xl border border-slate-700 bg-slate-900 p-6 pb-safe-4 text-left shadow-2xl sm:rounded-3xl">
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-3">
-          <img src="/icons/icon-192.png" alt="" className="h-12 w-12 rounded-xl" />
+          <img src={useIconeApp()} alt="" className="h-12 w-12 rounded-xl" />
           <div>
-            <h2 id="instalar-titulo" className="font-bold text-white">Instalar o NEXUS</h2>
+            <h2 id="instalar-titulo" className="font-bold text-white">Instalar o <NomeCurto /></h2>
             <p className="text-xs text-slate-400">Abre em tela cheia, direto da tela inicial.</p>
           </div>
         </div>
@@ -28,7 +31,7 @@ const PassoAPassoIos: React.FC<{ onFechar: () => void }> = ({ onFechar }) => (
         </li>
         <li className="flex items-center gap-3">
           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-blue-500/15 font-bold text-blue-300">3</span>
-          <span>Toque em <b>Adicionar</b>. O ícone do NEXUS aparece na sua tela inicial.</span>
+          <span>Toque em <b>Adicionar</b>. O ícone do <NomeCurto /> aparece na sua tela inicial.</span>
         </li>
       </ol>
       <p className="text-[11px] text-slate-500">Use o Safari: em outros navegadores do iPhone a opção pode não aparecer.</p>
@@ -42,7 +45,7 @@ const PassoAPassoAndroid: React.FC<{ onFechar: () => void }> = ({ onFechar }) =>
   <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 sm:items-center sm:p-4" onClick={onFechar}>
     <div role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}
       className="max-h-[90dvh] w-full max-w-sm space-y-4 overflow-y-auto rounded-t-3xl border border-slate-700 bg-slate-900 p-6 pb-safe-4 text-left shadow-2xl sm:rounded-3xl">
-      <h2 className="font-bold text-white">Instalar o NEXUS</h2>
+      <h2 className="font-bold text-white">Instalar o <NomeCurto /></h2>
       <p className="text-sm text-slate-300">
         No Chrome, toque em <MoreVertical size={15} className="mx-0.5 inline" /> <b>(menu)</b> e escolha <b>Instalar app</b> ou
         <b> Adicionar à tela inicial</b>.
@@ -51,6 +54,12 @@ const PassoAPassoAndroid: React.FC<{ onFechar: () => void }> = ({ onFechar }) =>
     </div>
   </div>
 );
+
+/** Ícone do app da instalação (enviado pelo Console) ou o padrão. */
+const useIconeApp = () => {
+  const icone = useInstalacaoStore((s) => s.config.icones['icon-192']);
+  return icone ? urlArquivo(icone) : '/icons/icon-192.png';
+};
 
 const ehCelular = () => typeof navigator !== 'undefined' && /android|iphone|ipad|ipod|mobile/i.test(navigator.userAgent);
 
@@ -77,7 +86,7 @@ export const InstalarAppBotao: React.FC = () => {
           <Smartphone size={20} />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block text-sm font-bold text-white">Instalar o app NEXUS</span>
+          <span className="block text-sm font-bold text-white">Instalar o app <NomeCurto /></span>
           <span className="block text-[11px] text-slate-400">Acesse o AVA direto da tela inicial do celular.</span>
         </span>
         <Download size={18} className="shrink-0 text-nexus-yellow" />

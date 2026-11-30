@@ -1,0 +1,145 @@
+-- Banco do Console (ferramenta interna que gerencia as instalações do NEXUS de cada cliente).
+-- Idempotente: `python -m console.cli preparar-banco` pode rodar a cada deploy.
+
+CREATE TABLE IF NOT EXISTS operadores (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    nome VARCHAR(120) NOT NULL,
+    email VARCHAR(255) NOT NULL UNIQUE,
+    senha_hash TEXT NOT NULL,
+    totp_segredo_cripto TEXT NOT NULL,
+    -- Último passo TOTP aceito: o mesmo código não serve duas vezes.
+    totp_ultimo_passo BIGINT NOT NULL DEFAULT 0,
+    -- Incrementado ao sair de todas as sessões: tokens antigos param de valer.
+    sessao_versao INTEGER NOT NULL DEFAULT 1,
+    ativo BOOLEAN NOT NULL DEFAULT true,
+    ultimo_login_em TIMESTAMPTZ,
+    criado_em TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS tentativas_login (
+    id BIGSERIAL PRIMARY KEY,
+    email VARCHAR(255) NOT NULL,
+    ip VARCHAR(64),
+    sucesso BOOLEAN NOT NULL,
+    criado_em TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_tentativas_login_email ON tentativas_login (email, criado_em DESC);
+
+CREATE TABLE IF NOT EXISTS clientes (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    nome VARCHAR(160) NOT NULL,
+    slug VARCHAR(60) NOT NULL UNIQUE,
+    status VARCHAR(16) NOT NULL DEFAULT 'ativo' CHECK (status IN ('ativo', 'suspenso')),
+    observacoes TEXT,
+    criado_em TIMESTAMPTZ NOT NULL DEFAULT now(),
+    atualizado_em TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Onde roda a instalação do cliente (uma por cliente).
+CREATE TABLE IF NOT EXISTS instalacoes (
+    cliente_id UUID PRIMARY KEY REFERENCES clientes(id) ON DELETE CASCADE,
+    instalacao_id VARCHAR(80) NOT NULL UNIQUE,
+    api_url VARCHAR(300) NOT NULL,
+    front_url VARCHAR(300),
+    -- URL secreta do Deploy Hook da Vercel do frontend (gera novo build com a marca).
+    deploy_hook_cripto TEXT,
+    ultimo_status JSONB,
+    ultimo_status_em TIMESTAMPTZ,
+    atualizado_em TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Arquivos de marca enviados pelo operador (guardados para poder republicar).
+CREATE TABLE IF NOT EXISTS assets (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    cliente_id UUID NOT NULL REFERENCES clientes(id) ON DELETE CASCADE,
+    tipo VARCHAR(20) NOT NULL CHECK (tipo IN ('logo', 'logo_negativo', 'icone')),
+    conteudo BYTEA NOT NULL,
+    mime VARCHAR(60) NOT NULL,
+    sha256 CHAR(64) NOT NULL,
+    nome_original VARCHAR(255),
+    criado_por UUID REFERENCES operadores(id),
+    criado_em TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_assets_cliente ON assets (cliente_id, criado_em DESC);
+
+-- Versões da configuração (marca, tema, logos, edição, módulos, perfis).
+CREATE TABLE IF NOT EXISTS configuracoes (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    cliente_id UUID NOT NULL REFERENCES clientes(id) ON DELETE CASCADE,
+    versao INTEGER NOT NULL,
+    dados JSONB NOT NULL,
+    status VARCHAR(16) NOT NULL DEFAULT 'rascunho' CHECK (status IN ('rascunho', 'publicada', 'falhou')),
+    -- Versão gravada na instalação (pode ser maior que `versao` se alguém publicou por fora).
+    versao_instalacao INTEGER,
+    erro TEXT,
+    redeploy_disparado BOOLEAN NOT NULL DEFAULT false,
+    criado_por UUID REFERENCES operadores(id),
+    criado_em TIMESTAMPTZ NOT NULL DEFAULT now(),
+    publicada_em TIMESTAMPTZ,
+    publicada_por UUID REFERENCES operadores(id),
+    UNIQUE (cliente_id, versao)
+);
+
+CREATE TABLE IF NOT EXISTS auditoria (
+    id BIGSERIAL PRIMARY KEY,
+    operador_id UUID REFERENCES operadores(id),
+    acao VARCHAR(60) NOT NULL,
+    cliente_id UUID REFERENCES clientes(id) ON DELETE SET NULL,
+    detalhes JSONB,
+    ip VARCHAR(64),
+    criado_em TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_auditoria_criado ON auditoria (criado_em DESC);
+CREATE INDEX IF NOT EXISTS idx_auditoria_cliente ON auditoria (cliente_id, criado_em DESC);
+
+-- ---------------------------------------------------------------- Fase 4: provisionamento e atualizações
+
+-- Recursos criados automaticamente para o cliente (vazios quando a instalação foi feita à mão).
+ALTER TABLE instalacoes ADD COLUMN IF NOT EXISTS neon_projeto_id VARCHAR(80);
+ALTER TABLE instalacoes ADD COLUMN IF NOT EXISTS vercel_api_projeto_id VARCHAR(80);
+ALTER TABLE instalacoes ADD COLUMN IF NOT EXISTS vercel_front_projeto_id VARCHAR(80);
+ALTER TABLE instalacoes ADD COLUMN IF NOT EXISTS vercel_api_nome VARCHAR(100);
+ALTER TABLE instalacoes ADD COLUMN IF NOT EXISTS vercel_front_nome VARCHAR(100);
+-- DSN direto do banco do cliente (cifrado): o Console aplica as migrações nas atualizações.
+ALTER TABLE instalacoes ADD COLUMN IF NOT EXISTS dsn_cripto TEXT;
+ALTER TABLE instalacoes ADD COLUMN IF NOT EXISTS versao_publicada VARCHAR(40);
+
+-- Tarefas em passos (provisionamento de um cliente ou atualização de versão), retomáveis.
+CREATE TABLE IF NOT EXISTS jobs (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    tipo VARCHAR(20) NOT NULL CHECK (tipo IN ('provisionamento', 'atualizacao')),
+    cliente_id UUID NOT NULL REFERENCES clientes(id) ON DELETE CASCADE,
+    -- Atualizações em lote: um cliente por vez, na ordem, parando no primeiro erro.
+    lote_id UUID,
+    ordem INTEGER NOT NULL DEFAULT 0,
+    status VARCHAR(20) NOT NULL DEFAULT 'pendente'
+        CHECK (status IN ('pendente', 'em_andamento', 'aguardando_acao', 'concluido', 'falhou', 'cancelado')),
+    passo VARCHAR(40),
+    -- Parâmetros e ids criados a cada passo (permitem retomar sem recriar nada).
+    dados JSONB NOT NULL DEFAULT '{}'::jsonb,
+    -- Segredos gerados no caminho (DSN, token do convite do admin), cifrados com CONSOLE_SECRETS_KEY.
+    segredos_cripto TEXT,
+    erro TEXT,
+    tentativas INTEGER NOT NULL DEFAULT 0,
+    bloqueado_ate TIMESTAMPTZ,
+    criado_por UUID REFERENCES operadores(id),
+    criado_em TIMESTAMPTZ NOT NULL DEFAULT now(),
+    atualizado_em TIMESTAMPTZ NOT NULL DEFAULT now(),
+    concluido_em TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS idx_jobs_cliente ON jobs (cliente_id, criado_em DESC);
+CREATE INDEX IF NOT EXISTS idx_jobs_lote ON jobs (lote_id, ordem) WHERE lote_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_jobs_ativos ON jobs (status) WHERE status IN ('pendente', 'em_andamento');
+-- Um provisionamento ativo por cliente (cancelado/desfeito libera um novo).
+CREATE UNIQUE INDEX IF NOT EXISTS uq_jobs_provisionamento_cliente ON jobs (cliente_id)
+    WHERE tipo = 'provisionamento' AND status <> 'cancelado';
+
+CREATE TABLE IF NOT EXISTS job_eventos (
+    id BIGSERIAL PRIMARY KEY,
+    job_id UUID NOT NULL REFERENCES jobs(id) ON DELETE CASCADE,
+    passo VARCHAR(40),
+    nivel VARCHAR(10) NOT NULL DEFAULT 'info' CHECK (nivel IN ('info', 'aviso', 'erro')),
+    mensagem TEXT NOT NULL,
+    criado_em TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_job_eventos_job ON job_eventos (job_id, id);

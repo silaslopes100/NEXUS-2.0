@@ -17,7 +17,15 @@
     <meta name="apple-mobile-web-app-title" content="NEXUS" />
     <title>NEXUS 2.0 - Plataforma Educacional Integrada</title>
     <script>
-      try { if (localStorage.getItem("nexus-theme") === "light") document.documentElement.dataset.theme = "light"; } catch (e) {}
+      // Tema antes do primeiro paint: preferência salva ou o padrão da instalação (config em cache).
+      try {
+        var t = localStorage.getItem("nexus-theme");
+        var cfg = JSON.parse(localStorage.getItem("nexus-instalacao") || "null");
+        var tema = cfg && cfg.tema;
+        if (tema && tema.permitir_alternar === false) t = tema.padrao === "claro" ? "light" : "dark";
+        else if (t !== "light" && t !== "dark") t = tema && tema.padrao === "claro" ? "light" : "dark";
+        if (t === "light") document.documentElement.dataset.theme = "light";
+      } catch (e) {}
     </script>
     <!-- Google Fonts: Inter & Montserrat -->
     <link rel="preconnect" href="https://fonts.googleapis.com">

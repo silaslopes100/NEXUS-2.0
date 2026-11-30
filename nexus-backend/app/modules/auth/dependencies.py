@@ -11,6 +11,7 @@ from app.modules.auth.repository import AuthRepositoryInterface, get_auth_reposi
 from app.modules.auth.roles import perfil_canonico, perfil_do_usuario
 from app.modules.auth.schemas import PerfilResponse, UserResponse
 from app.modules.auth.service import AuthService
+from app.modules.instalacao.acesso import exigir_perfil_disponivel
 
 security_bearer = HTTPBearer(auto_error=False)
 
@@ -59,6 +60,9 @@ async def get_current_user(
             detail="Usuário inativo ou não encontrado",
             headers={"WWW-Authenticate": "Bearer"},
         )
+
+    # Perfil desligado nesta instalação: tokens já emitidos param de valer na hora.
+    exigir_perfil_disponivel(user.get("perfil_nome"))
 
     permissoes = service.repo.get_usuario_permissoes(user_id)
     return service._build_user_response(user, permissoes)

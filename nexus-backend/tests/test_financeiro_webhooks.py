@@ -226,6 +226,65 @@ def test_webhook_com_erro_responde_e_cron_reprocessa(repo, cobranca, monkeypatch
     assert list(repo.webhooks.values())[0]["status"] == "processado"
 
 
+def _credito_que_falha_uma_vez():
+    """Crédito idempotente (como o real) que falha na primeira chamada."""
+    estado = {"falhas": 1, "creditados": []}
+
+    def creditar(pedido, _uid):
+        if estado["falhas"]:
+            estado["falhas"] -= 1
+            raise RuntimeError("estoque fora do ar")
+        if pedido["numero"] in estado["creditados"]:
+            return False
+        estado["creditados"].append(pedido["numero"])
+        return True
+
+    return creditar, estado["creditados"]
+
+
+def test_credito_de_licenca_que_falhou_e_refeito_pelo_cron_sem_duplicar(repo):
+    creditar, creditados = _credito_que_falha_uma_vez()
+    cobranca = CobrancaService(repo, creditar_licencas=creditar)
+    pedido = _pedido(repo, tipo="licenca", qtd=10)
+    pg = cobranca.gerar_cobranca(pedido.id, "PIX", _user())
+
+    assert _webhook(cobranca, pg.gateway_payment_id, "pago")["status"] == "erro"
+    assert repo.get_pagamento(pg.id)["status"] == "pago" and creditados == []
+
+    resumo = cobranca.reconciliar()
+    assert resumo["pendencias_concluidas"] == 1 and resumo["falhas"] == 0
+    assert creditados == [pedido.numero] and repo.get_pedido(pedido.id)["status"] == "concluido"
+    assert list(repo.webhooks.values())[0]["status"] == "processado"
+
+    cobranca.reconciliar()
+    assert creditados == [pedido.numero]
+
+
+def test_novo_aviso_de_pago_completa_o_credito_que_falhou(repo):
+    creditar, creditados = _credito_que_falha_uma_vez()
+    cobranca = CobrancaService(repo, creditar_licencas=creditar)
+    pedido = _pedido(repo, tipo="licenca", qtd=10)
+    pg = cobranca.gerar_cobranca(pedido.id, "PIX", _user())
+
+    assert _webhook(cobranca, pg.gateway_payment_id, "pago")["status"] == "erro"
+    # ex.: Asaas manda PAYMENT_RECEIVED depois de PAYMENT_CONFIRMED
+    assert _webhook(cobranca, pg.gateway_payment_id, "pago", evento_id="evt-2") == {
+        "status": "processado", "alterado": True}
+    assert _webhook(cobranca, pg.gateway_payment_id, "pago", evento_id="evt-3") == {
+        "status": "processado", "alterado": False}
+    assert creditados == [pedido.numero]
+
+
+def test_pedido_cancelado_antes_do_pagamento_nao_credita(repo, cobranca, creditos):
+    pedido = _pedido(repo, tipo="licenca", qtd=10)
+    pg = cobranca.gerar_cobranca(pedido.id, "PIX", _user())
+    repo.alterar_status_pedido(pedido.id, "aguardando_pagamento", "cancelado", None, "usuario")
+    _webhook(cobranca, pg.gateway_payment_id, "pago")
+    _webhook(cobranca, pg.gateway_payment_id, "pago", evento_id="evt-2")
+    cobranca.reconciliar()
+    assert creditos == [] and repo.get_pedido(pedido.id)["status"] == "cancelado"
+
+
 # ---------------------------------------------------------------------------
 # Reconciliação e cancelamento
 # ---------------------------------------------------------------------------
@@ -303,6 +362,58 @@ async def test_api_config_gateway_mascara_e_permissoes(client):
     asaas = next(i for i in (await client.get("/financeiro/gateways", headers=_hdr("admin-1"))).json()["items"]
                  if i["gateway"] == "asaas" and i["ambiente"] == "sandbox")
     assert asaas["credenciais"] == {"api_key": "••••1234"} and asaas["webhook_token"] == "••••9999"
+
+
+@pytest.mark.asyncio
+async def test_api_salvar_gateway_com_problema_na_chave_responde_503_com_motivo(client, monkeypatch):
+    """Erro de criptografia não pode virar 500 não tratado (sai sem CORS e o front vê só 'blocked by CORS')."""
+    url = "/financeiro/gateways/asaas/producao"
+    body = {"credenciais": {"api_key": "$aact_prod_SEGREDO_1234"}, "webhook_token": "tok-1234"}
+
+    monkeypatch.setattr(settings, "PAYMENT_SECRETS_KEY", "")
+    sem_chave = await client.put(url, json=body, headers=_hdr("admin-1"))
+    assert sem_chave.status_code == 503 and "PAYMENT_SECRETS_KEY não configurada" in sem_chave.json()["detail"]
+
+    monkeypatch.setattr(settings, "PAYMENT_SECRETS_KEY", "nao-e-fernet")
+    invalida = await client.put(url, json=body, headers=_hdr("admin-1"))
+    assert invalida.status_code == 503 and "inválida" in invalida.json()["detail"]
+    lista = (await client.get("/financeiro/gateways", headers=_hdr("admin-1"))).json()
+    assert lista["chave_configurada"] is True and lista["chave_valida"] is False
+
+
+@pytest.mark.asyncio
+async def test_api_chave_trocada_permite_recadastrar_credenciais(client, monkeypatch):
+    """Segredos gravados com outra PAYMENT_SECRETS_KEY são irrecuperáveis: a tela substitui em vez de travar."""
+    url = "/financeiro/gateways/asaas/sandbox"
+
+    def asaas(lista):
+        return next(i for i in lista.json()["items"] if i["gateway"] == "asaas" and i["ambiente"] == "sandbox")
+
+    body = {"credenciais": {"api_key": "$aact_hmlg_ANTIGA_1111"}, "webhook_token": "token-antigo-2222", "ativo": True}
+    assert (await client.put(url, json=body, headers=_hdr("admin-1"))).status_code == 200
+
+    monkeypatch.setattr(settings, "PAYMENT_SECRETS_KEY", Fernet.generate_key().decode())  # chave trocada no deploy
+    item = asaas(await client.get("/financeiro/gateways", headers=_hdr("admin-1")))
+    assert item["credenciais_ilegiveis"] is True and item["credenciais"] == {} and item["webhook_token"] == ""
+
+    # manter ativo sem reenviar os segredos: diz o que falta, nada é gravado
+    so_ativo = await client.put(url, json={"ativo": True}, headers=_hdr("admin-1"))
+    assert so_ativo.status_code == 422
+    assert "outra PAYMENT_SECRETS_KEY" in so_ativo.json()["detail"] and "API Key" in so_ativo.json()["detail"]
+
+    novo = {"credenciais": {"api_key": "$aact_hmlg_NOVA_3333"}, "webhook_token": "token-novo-4444", "ativo": True}
+    salvo = await client.put(url, json=novo, headers=_hdr("admin-1"))
+    assert salvo.status_code == 200, salvo.text
+    assert salvo.json()["credenciais"] == {"api_key": "••••3333"} and salvo.json()["webhook_token"] == "••••4444"
+    assert salvo.json()["credenciais_ilegiveis"] is False
+
+    corpo = json.dumps({"id": "evt-x", "event": "PAYMENT_UPDATED", "payment": {"id": "pay_x"}})
+    webhook = "/financeiro/webhooks/asaas/sandbox"
+    antigo = await client.post(webhook, content=corpo, headers={"asaas-access-token": "token-antigo-2222"})
+    assert antigo.status_code == 401 and "final ••••2222" in antigo.json()["detail"]
+    assert "4444" not in antigo.json()["detail"]  # nunca revela o token cadastrado
+    aceito = await client.post(webhook, content=corpo, headers={"asaas-access-token": "token-novo-4444"})
+    assert aceito.status_code == 200 and aceito.json()["status"] == "ignorado"  # pagamento desconhecido
 
 
 @pytest.mark.asyncio

@@ -4,6 +4,7 @@ import { LoginPage } from '@/features/auth/pages/LoginPage';
 import { EsqueciSenhaPage } from '@/features/auth/pages/EsqueciSenhaPage';
 import { RedefinirSenhaPage } from '@/features/auth/pages/RedefinirSenhaPage';
 import { RequireRole } from '@/components/guards/RequireRole';
+import { RequireModulo } from '@/components/guards/RequireModulo';
 import { RequireAlunoEad, SemAlunoEad } from '@/components/guards/RequireAlunoEad';
 import { AvaConteudoPage } from '@/features/ava/pages/admin/AvaConteudoPage';
 import { AvaDisciplinaEditorPage } from '@/features/ava/pages/admin/AvaDisciplinaEditorPage';
@@ -34,6 +35,7 @@ import { PolosEscolasPage } from '@/features/polos_escolas/pages/PolosEscolasPag
 import { EscolasPage } from '@/features/polos_escolas/pages/EscolasPage';
 import { LicencasEscolaPage } from '@/features/licencas/pages/LicencasEscolaPage';
 import { AlunosPage } from '@/features/alunos/pages/AlunosPage';
+import { AlunoFichaPage } from '@/features/alunos/pages/AlunoFichaPage';
 import { PerfilAlunoPage } from '@/features/alunos/pages/PerfilAlunoPage';
 import { TurmasPage } from '@/features/turmas/pages/TurmasPage';
 import { TurmaDetalhePage } from '@/features/turmas/pages/TurmaDetalhePage';
@@ -110,8 +112,8 @@ export const AppRoutes: React.FC = () => {
       <Route path="/certificados/validar/:codigo" element={<ValidarCertificadoPage />} />
 
       {/* Página pública de vendas do EAD: Turmas EAD abertas e inscrição gratuita */}
-      <Route path="/matricula-ead" element={<VitrineEadPage />} />
-      <Route path="/matricula-ead/:turmaId" element={<TurmaEadPage />} />
+      <Route path="/matricula-ead" element={<RequireModulo modulo="ead_vendas"><VitrineEadPage /></RequireModulo>} />
+      <Route path="/matricula-ead/:turmaId" element={<RequireModulo modulo="ead_vendas"><TurmaEadPage /></RequireModulo>} />
 
       {/* Rotas Protegidas - Layout Principal */}
       <Route element={<AppLayout />}>
@@ -185,6 +187,7 @@ export const AppRoutes: React.FC = () => {
           <Route path="/polo/escolas/gestao" element={<EscolasPage />} />
           <Route path="/polo/escolas/:escolaId/licencas" element={<LicencasEscolaPage />} />
           <Route path="/polo/alunos" element={<AlunosPage />} />
+          <Route path="/polo/alunos/:alunoId/ficha" element={<AlunoFichaPage />} />
           <Route path="/polo/turmas" element={<TurmasPage />} />
           <Route path="/polo/turmas/nova" element={<NovaTurmaPage />} />
           <Route path="/polo/turmas/:turmaId" element={<TurmaDetalhePage />} />
@@ -202,6 +205,7 @@ export const AppRoutes: React.FC = () => {
           <Route path="/escola/dashboard" element={<EscolaDashboardPage />} />
           <Route path="/escola/cursos" element={<CursosPage />} />
           <Route path="/escola/alunos" element={<AlunosPage />} />
+          <Route path="/escola/alunos/:alunoId/ficha" element={<AlunoFichaPage />} />
           <Route path="/escola/turmas" element={<TurmasPage />} />
           <Route path="/escola/turmas/nova" element={<NovaTurmaPage />} />
           <Route path="/escola/turmas/:turmaId" element={<TurmaDetalhePage />} />

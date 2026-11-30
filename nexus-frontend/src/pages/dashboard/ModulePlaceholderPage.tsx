@@ -2,6 +2,7 @@ import React from 'react';
 import { useLocation } from 'react-router-dom';
 import { Layers, Database, ShieldCheck } from 'lucide-react';
 import { useAuthStore } from '@/stores/authStore';
+import { useInstalacaoStore } from '@/stores/instalacaoStore';
 
 export const ModulePlaceholderPage: React.FC = () => {
   const location = useLocation();
@@ -121,8 +122,8 @@ export const ModulePlaceholderPage: React.FC = () => {
 
     return (
       map[pathname] || {
-        title: 'Módulo NEXUS 2.0',
-        desc: 'Módulo integrado em preparação para o ecossistema NEXUS 2.0.',
+        title: `Módulo ${useInstalacaoStore.getState().config.marca.nome}`,
+        desc: `Módulo integrado em preparação para o ecossistema ${useInstalacaoStore.getState().config.marca.nome}.`,
         table: 'Tabelas migradas via NeonDB',
         category: 'Módulo do Sistema',
       }

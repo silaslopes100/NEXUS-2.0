@@ -1,0 +1,244 @@
+{
+  "perfis_fixos": [
+    "admin",
+    "aluno"
+  ],
+  "perfis_opcionais": [
+    {
+      "chave": "polo",
+      "modulo": "presencial"
+    },
+    {
+      "chave": "escola",
+      "modulo": "presencial"
+    },
+    {
+      "chave": "professor",
+      "modulo": "professores"
+    },
+    {
+      "chave": "financeiro",
+      "modulo": "financeiro"
+    },
+    {
+      "chave": "logistica",
+      "modulo": "logistica"
+    }
+  ],
+  "modulos": [
+    {
+      "chave": "presencial",
+      "nome": "Ensino presencial (Polos e Escolas)",
+      "descricao": "Polos, escolas, licenças por polo, diário de aulas, presenças e solicitações escola → polo.",
+      "depende_de": [],
+      "perfis": [
+        "polo",
+        "escola"
+      ]
+    },
+    {
+      "chave": "transferencias",
+      "nome": "Transferências",
+      "descricao": "Transferência de alunos entre polos e escolas.",
+      "depende_de": [
+        "presencial"
+      ],
+      "perfis": []
+    },
+    {
+      "chave": "professores",
+      "nome": "Corpo docente",
+      "descricao": "Cadastro de professores, vínculos com turmas e área do professor.",
+      "depende_de": [],
+      "perfis": [
+        "professor"
+      ]
+    },
+    {
+      "chave": "ead",
+      "nome": "Sala de Aula Virtual (EAD)",
+      "descricao": "AVA do aluno, gestor de conteúdo e gestão de matrículas EAD.",
+      "depende_de": [],
+      "perfis": []
+    },
+    {
+      "chave": "ead_vendas",
+      "nome": "Vitrine e loja EAD",
+      "descricao": "Página pública de turmas EAD com matrícula e pagamento online, e loja do aluno.",
+      "depende_de": [
+        "ead",
+        "financeiro"
+      ],
+      "perfis": []
+    },
+    {
+      "chave": "gamificacao",
+      "nome": "Gamificação",
+      "descricao": "XP, níveis, conquistas e ranking na Sala de Aula Virtual.",
+      "depende_de": [
+        "ead"
+      ],
+      "perfis": []
+    },
+    {
+      "chave": "treinamentos",
+      "nome": "Treinamentos",
+      "descricao": "Trilhas de capacitação da equipe, com certificado.",
+      "depende_de": [
+        "ead"
+      ],
+      "perfis": []
+    },
+    {
+      "chave": "financeiro",
+      "nome": "Financeiro",
+      "descricao": "Pedidos, cobranças, gateways de pagamento e relatórios de vendas.",
+      "depende_de": [],
+      "perfis": [
+        "financeiro"
+      ]
+    },
+    {
+      "chave": "cupons",
+      "nome": "Cupons de desconto",
+      "descricao": "Cupons aplicáveis às vendas.",
+      "depende_de": [
+        "financeiro"
+      ],
+      "perfis": []
+    },
+    {
+      "chave": "logistica",
+      "nome": "Logística e livros",
+      "descricao": "Envio de materiais físicos: pendentes, etiquetas, estoque e histórico.",
+      "depende_de": [
+        "financeiro"
+      ],
+      "perfis": [
+        "logistica"
+      ]
+    },
+    {
+      "chave": "estagios",
+      "nome": "Central de estágio",
+      "descricao": "Envio, avaliação e comprovantes de estágio.",
+      "depende_de": [],
+      "perfis": []
+    },
+    {
+      "chave": "chat",
+      "nome": "Chat",
+      "descricao": "Mensagens individuais e em grupo.",
+      "depende_de": [],
+      "perfis": []
+    },
+    {
+      "chave": "comunicacao",
+      "nome": "Feed e avisos",
+      "descricao": "Feed de publicações, comentários moderados e avisos em pop-up.",
+      "depende_de": [],
+      "perfis": []
+    },
+    {
+      "chave": "avaliacoes",
+      "nome": "Avaliações online",
+      "descricao": "Provas e questionários respondidos na plataforma.",
+      "depende_de": [],
+      "perfis": []
+    }
+  ],
+  "edicoes": [
+    {
+      "chave": "completo",
+      "nome": "Completo",
+      "descricao": "Gestão acadêmica presencial (polos e escolas) e EAD.",
+      "modulos_permitidos": [
+        "avaliacoes",
+        "chat",
+        "comunicacao",
+        "cupons",
+        "ead",
+        "ead_vendas",
+        "estagios",
+        "financeiro",
+        "gamificacao",
+        "logistica",
+        "presencial",
+        "professores",
+        "transferencias",
+        "treinamentos"
+      ],
+      "modulos_obrigatorios": [],
+      "modulos_padrao": [
+        "avaliacoes",
+        "chat",
+        "comunicacao",
+        "cupons",
+        "ead",
+        "ead_vendas",
+        "estagios",
+        "financeiro",
+        "gamificacao",
+        "logistica",
+        "presencial",
+        "professores",
+        "transferencias",
+        "treinamentos"
+      ],
+      "perfis_permitidos": [
+        "escola",
+        "financeiro",
+        "logistica",
+        "polo",
+        "professor"
+      ],
+      "perfis_padrao": [
+        "escola",
+        "financeiro",
+        "logistica",
+        "polo",
+        "professor"
+      ]
+    },
+    {
+      "chave": "ead",
+      "nome": "Só EAD",
+      "descricao": "Educação a distância: Sala de Aula Virtual, vitrine/loja e financeiro, sem polos e escolas.",
+      "modulos_permitidos": [
+        "avaliacoes",
+        "chat",
+        "comunicacao",
+        "cupons",
+        "ead",
+        "ead_vendas",
+        "estagios",
+        "financeiro",
+        "gamificacao",
+        "logistica",
+        "professores",
+        "treinamentos"
+      ],
+      "modulos_obrigatorios": [
+        "ead"
+      ],
+      "modulos_padrao": [
+        "avaliacoes",
+        "chat",
+        "comunicacao",
+        "cupons",
+        "ead",
+        "ead_vendas",
+        "financeiro",
+        "gamificacao"
+      ],
+      "perfis_permitidos": [
+        "financeiro",
+        "logistica",
+        "professor"
+      ],
+      "perfis_padrao": [
+        "financeiro"
+      ]
+    }
+  ]
+}

@@ -131,6 +131,10 @@ def create_or_update_admin(
         conn.close()
 
 
+# O primeiro admin de uma escola nova é criado pelo migrar.py (autocontido, usado também pelo Console).
+from scripts.migrar import criar_admin_convidado  # noqa: E402,F401
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Criar usuário administrador no NEXUS 2.0")
     parser.add_argument("--nome", default="Administrador", help="Nome do administrador")

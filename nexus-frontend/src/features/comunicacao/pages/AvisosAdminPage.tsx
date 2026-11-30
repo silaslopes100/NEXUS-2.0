@@ -225,7 +225,7 @@ export const AvisosAdminPage: React.FC = () => {
                 <tr key={a.id} className="hover:bg-slate-900">
                   <td className="px-4 py-3">
                     <span className="flex items-center gap-2">
-                      <span className="h-8 w-1.5 shrink-0 rounded-full" style={{ background: a.cor_destaque || '#FFB800' }} />
+                      <span className="h-8 w-1.5 shrink-0 rounded-full" style={{ background: a.cor_destaque || 'rgb(var(--destaque))' }} />
                       <span className="min-w-0">
                         <span className="block max-w-[260px] truncate font-semibold text-slate-100">{a.titulo}</span>
                         <span className="text-[11px] text-slate-500">

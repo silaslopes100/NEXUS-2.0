@@ -1,3 +1,4 @@
+import { useInstalacaoStore } from '@/stores/instalacaoStore';
 /** Chuva de confete leve (canvas, sem dependência). Respeita "reduzir movimento". */
 export function soltarConfete(duracaoMs = 2200) {
   if (typeof window === 'undefined') return;
@@ -18,7 +19,8 @@ export function soltarConfete(duracaoMs = 2200) {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   };
   ajustar();
-  const cores = ['#FFB800', '#2563EB', '#16A34A', '#DC2626', '#7C3AED', '#0891B2', '#F472B6'];
+  const { cor_destaque, cor_primaria } = useInstalacaoStore.getState().config.tema;
+  const cores = [cor_destaque, cor_primaria, '#16A34A', '#DC2626', '#7C3AED', '#0891B2', '#F472B6'];
   const largura = window.innerWidth;
   const pecas = Array.from({ length: 160 }, () => ({
     x: largura / 2 + (Math.random() - 0.5) * largura * 0.4,
