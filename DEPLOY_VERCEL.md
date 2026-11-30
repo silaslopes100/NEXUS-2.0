@@ -143,6 +143,32 @@ As rotinas em `nexus-backend/batch/` são scripts de execução separada e não
 viram processos persistentes ao publicar a API como função Vercel. Planeje sua
 execução fora do ciclo de requisição.
 
+## Marca, tema e módulos da instalação (white-label)
+
+A marca (nome, logo, ícones, cores), a edição (Completo ou Só EAD) e os perfis e módulos
+contratados ficam na tabela `instalacao_config`, criada por
+[`040_instalacao_config.sql`](./nexus-backend/scripts/migrations/040_instalacao_config.sql).
+Sem configuração gravada (ou antes de aplicar a 040), a API usa o padrão embutido, idêntico
+ao comportamento anterior: NEXUS 2.0, edição completa, tudo ligado.
+
+A configuração só é alterada por requisições assinadas pelo Console (Ed25519). Na API do cliente:
+
+| Variável | Descrição |
+| --- | --- |
+| `INSTALACAO_ID` | Identificador do cliente no Console. Entra na assinatura: uma requisição para um cliente não vale para outro. |
+| `CONSOLE_PUBLIC_KEY` | Chave **pública** do Console. A privada nunca vai para a API do cliente. |
+
+No frontend do cliente, o build lê `${VITE_API_BASE_URL}/instalacao/config` e grava título,
+favicon, ícones do app, `manifest.webmanifest` e página offline com a marca. Defina
+`MARCA_OBRIGATORIA=1` nos projetos de clientes para que o build falhe se não conseguir ler a
+marca, em vez de publicar com a marca padrão. Depois de trocar nome, logo ou cores, gere um novo
+deploy do frontend; o restante da marca (logo nas telas, cores, menus) é aplicado em até 1 minuto,
+sem deploy.
+
+Enquanto o Console não existe, publique com
+`python scripts/publicar_config.py publicar --api <URL da API> --instalacao <INSTALACAO_ID> --config <arquivo.json>`
+(opções `--logo`, `--logo-negativo` e `--icone`), com a chave privada em `CONSOLE_PRIVATE_KEY`.
+
 ## Verificação
 
 Após configurar os dois projetos, valide `/health` na URL da API, navegação

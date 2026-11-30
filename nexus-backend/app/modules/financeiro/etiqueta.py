@@ -13,6 +13,7 @@ from typing import Any, Dict, List, Optional
 
 from fpdf import FPDF
 
+from app.core.marca import nome_plataforma
 from app.modules.financeiro.exportacao import brl, latin1, truncar
 
 # Larguras (barra, espaço, barra, ...) de cada símbolo Code128, índices 0..105; 106 = STOP.
@@ -96,7 +97,7 @@ def gerar_etiqueta(pedido: Dict[str, Any], remetente: Dict[str, Any], envio: Opt
         pdf.set_text_color(255, 255, 255)
         pdf.set_font("Helvetica", "B", 10)
         pdf.set_xy(7, 6.5)
-        pdf.cell(40, 6, "NEXUS 2.0")
+        pdf.cell(40, 6, latin1(nome_plataforma()))
         pdf.set_font("Helvetica", "", 8)
         pdf.cell(46, 6, latin1(f"Pedido {numero}"), align="R")
         pdf.set_text_color(0, 0, 0)

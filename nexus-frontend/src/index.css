@@ -61,7 +61,7 @@ html[data-theme='light'] .text-nexus-yellow-hover,
 html[data-theme='light'] .hover\:text-nexus-yellow:hover,
 html[data-theme='light'] .hover\:text-nexus-yellow-hover:hover,
 html[data-theme='light'] .group:hover .group-hover\:text-nexus-yellow {
-  color: #b45309;
+  color: rgb(var(--destaque-texto-claro));
 }
 
 /* Card de login: glassmorfismo brilhante (azul vivo no escuro, branco no claro) */
@@ -69,13 +69,13 @@ html[data-theme='light'] .group:hover .group-hover\:text-nexus-yellow {
   isolation: isolate;
   background: linear-gradient(
     145deg,
-    rgba(37, 99, 235, 0.3) 0%,
-    rgba(30, 58, 138, 0.4) 50%,
+    rgb(var(--marca-600) / 0.3) 0%,
+    rgb(var(--marca-900) / 0.4) 50%,
     rgba(15, 23, 42, 0.6) 100%
   );
-  border: 1px solid rgba(96, 165, 250, 0.35);
+  border: 1px solid rgb(var(--marca-400) / 0.35);
   box-shadow:
-    0 10px 50px rgba(37, 99, 235, 0.35),
+    0 10px 50px rgb(var(--marca-600) / 0.35),
     inset 0 1px 0 rgba(255, 255, 255, 0.18);
   -webkit-backdrop-filter: blur(20px) saturate(160%);
   backdrop-filter: blur(20px) saturate(160%);
@@ -103,7 +103,7 @@ html[data-theme='light'] .auth-glass {
   );
   border-color: rgba(255, 255, 255, 0.85);
   box-shadow:
-    0 10px 40px rgba(30, 64, 175, 0.15),
+    0 10px 40px rgb(var(--marca-800) / 0.15),
     inset 0 1px 0 rgba(255, 255, 255, 0.9);
 }
 
@@ -120,8 +120,8 @@ html[data-theme='light'] .auth-glass input {
 .glass {
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0) 40%),
-    linear-gradient(145deg, rgba(37, 99, 235, 0.18) 0%, rgba(30, 58, 138, 0.28) 50%, rgba(15, 23, 42, 0.55) 100%);
-  border-color: rgba(96, 165, 250, 0.22);
+    linear-gradient(145deg, rgb(var(--marca-600) / 0.18) 0%, rgb(var(--marca-900) / 0.28) 50%, rgba(15, 23, 42, 0.55) 100%);
+  border-color: rgb(var(--marca-400) / 0.22);
   box-shadow:
     0 8px 32px rgba(2, 6, 23, 0.35),
     inset 0 1px 0 rgba(255, 255, 255, 0.1);
@@ -135,7 +135,7 @@ html[data-theme='light'] .glass {
     linear-gradient(145deg, rgba(255, 255, 255, 0.75) 0%, rgba(255, 255, 255, 0.58) 100%);
   border-color: rgba(255, 255, 255, 0.85);
   box-shadow:
-    0 8px 30px rgba(30, 64, 175, 0.1),
+    0 8px 30px rgb(var(--marca-800) / 0.1),
     inset 0 1px 0 rgba(255, 255, 255, 0.9);
 }
 
@@ -143,8 +143,8 @@ html[data-theme='light'] .glass {
 .glass-panel {
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.05) 0%, rgba(255, 255, 255, 0) 30%),
-    linear-gradient(160deg, rgba(30, 58, 138, 0.45) 0%, rgba(15, 23, 42, 0.72) 60%, rgba(11, 15, 25, 0.8) 100%);
-  border-color: rgba(96, 165, 250, 0.2);
+    linear-gradient(160deg, rgb(var(--marca-900) / 0.45) 0%, rgba(15, 23, 42, 0.72) 60%, rgba(11, 15, 25, 0.8) 100%);
+  border-color: rgb(var(--marca-400) / 0.2);
   -webkit-backdrop-filter: blur(20px) saturate(150%);
   backdrop-filter: blur(20px) saturate(150%);
 }

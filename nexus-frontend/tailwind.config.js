@@ -2,7 +2,10 @@ import defaultColors from 'tailwindcss/colors';
 import plugin from 'tailwindcss/plugin';
 
 /*
- * Tema claro/escuro via variáveis CSS.
+ * Tema claro/escuro e cores da marca via variáveis CSS.
+ * A paleta `blue` (cor primária) e as cores `nexus.*` leem variáveis cujo padrão é o valor
+ * original; o frontend troca os valores em tempo de execução quando a instalação define outra
+ * cor primária/de destaque (src/lib/tema.ts).
  * As classes dos componentes continuam as mesmas (bg-slate-900, text-white, text-red-300...);
  * o que muda é o valor da cor, definido em :root (escuro, igual ao original) e em
  * html[data-theme="light"] (claro: branco, off-white bege e o azul do sistema).
@@ -41,15 +44,34 @@ const ACCENT_MIRROR = { 50: '900', 100: '800', 200: '800', 300: '700', 400: '600
 const PAGE = { dark: '#0B0F19', light: '#F3EFE6' };
 const WHITE = { dark: '#FFFFFF', light: '#0F172A' };
 
+// A cor primária da marca é a paleta `blue`: todos os tons são variáveis para o tema da instalação.
+const BRAND_ACCENT = 'blue';
+const varShade = (name, shade) => name === BRAND_ACCENT || ACCENT_MIRROR[shade];
+
 const slate = Object.fromEntries(SLATE_SHADES.map((s) => [s, v(`slate-${s}`)]));
 const accents = Object.fromEntries(
   ACCENTS.map((name) => [
     name,
     Object.fromEntries(
-      Object.entries(defaultColors[name]).map(([shade, hex]) => [shade, ACCENT_MIRROR[shade] ? v(`${name}-${shade}`) : hex])
+      Object.entries(defaultColors[name]).map(([shade, hex]) => [shade, varShade(name, shade) ? v(`${name}-${shade}`) : hex])
     ),
   ])
 );
+
+// Cores da marca sem espelhamento claro/escuro (usadas em CSS bruto, sombras e nexus.*).
+const NEXUS_YELLOW = { DEFAULT: '#FFB800', hover: '#E5A600', light: '#FDE68A', 'texto-claro': '#B45309' };
+const brandVars = {
+  '--marca-400': hexToRgb(defaultColors.blue[400]),
+  '--marca-600': hexToRgb(defaultColors.blue[600]),
+  '--marca-700': hexToRgb(defaultColors.blue[700]),
+  '--marca-800': hexToRgb(defaultColors.blue[800]),
+  '--marca-900': hexToRgb(defaultColors.blue[900]),
+  '--destaque': hexToRgb(NEXUS_YELLOW.DEFAULT),
+  '--destaque-hover': hexToRgb(NEXUS_YELLOW.hover),
+  '--destaque-claro': hexToRgb(NEXUS_YELLOW.light),
+  '--destaque-texto-claro': hexToRgb(NEXUS_YELLOW['texto-claro']),
+};
+const rgbVar = (name) => `rgb(var(${name}) / <alpha-value>)`;
 
 const darkVars = {
   '--c-white': hexToRgb(WHITE.dark),
@@ -68,6 +90,10 @@ for (const name of ACCENTS) {
     darkVars[`--c-${name}-${shade}`] = hexToRgb(defaultColors[name][shade]);
     lightVars[`--c-${name}-${shade}`] = hexToRgb(defaultColors[name][mirror]);
   }
+}
+for (const shade of ['500', '600', '700']) {
+  darkVars[`--c-${BRAND_ACCENT}-${shade}`] = hexToRgb(defaultColors[BRAND_ACCENT][shade]);
+  lightVars[`--c-${BRAND_ACCENT}-${shade}`] = hexToRgb(defaultColors[BRAND_ACCENT][shade]);
 }
 
 /** @type {import('tailwindcss').Config} */
@@ -88,15 +114,15 @@ export default {
         nexus: {
           page: v('page'),
           yellow: {
-            DEFAULT: '#FFB800',
-            hover: '#E5A600',
-            light: '#FDE68A',
-            glow: 'rgba(255, 184, 0, 0.25)',
+            DEFAULT: rgbVar('--destaque'),
+            hover: rgbVar('--destaque-hover'),
+            light: rgbVar('--destaque-claro'),
+            glow: 'rgb(var(--destaque) / 0.25)',
           },
           blue: {
-            DEFAULT: '#2563EB',
-            dark: '#1D4ED8',
-            deep: '#1E40AF',
+            DEFAULT: rgbVar('--marca-600'),
+            dark: rgbVar('--marca-700'),
+            deep: rgbVar('--marca-800'),
             navy: '#0F172A',
             darker: '#0B0F19',
           },
@@ -108,15 +134,15 @@ export default {
       },
       boxShadow: {
         'nexus-card': '0 8px 32px 0 rgba(0, 0, 0, 0.37)',
-        'nexus-glow': '0 0 25px rgba(255, 184, 0, 0.15)',
-        'nexus-blue-glow': '0 0 25px rgba(37, 99, 235, 0.25)',
+        'nexus-glow': '0 0 25px rgb(var(--destaque) / 0.15)',
+        'nexus-blue-glow': '0 0 25px rgb(var(--marca-600) / 0.25)',
       },
     },
   },
   plugins: [
     plugin(({ addBase }) => {
       addBase({
-        ':root': { ...darkVars, 'color-scheme': 'dark' },
+        ':root': { ...brandVars, ...darkVars, 'color-scheme': 'dark' },
         'html[data-theme="light"]': { ...lightVars, 'color-scheme': 'light' },
       });
     }),

@@ -1,6 +1,7 @@
 import React from 'react';
 import { Activity, KeyRound } from 'lucide-react';
 import { useAuthStore } from '@/stores/authStore';
+import { NomePlataforma } from '@/components/brand/NomeMarca';
 
 /** Parâmetros de autenticação e sessão do NEXUS 2.0 (informativo, somente leitura). */
 export const SegurancaSistemaCard: React.FC = () => {
@@ -42,7 +43,7 @@ export const SegurancaSistemaCard: React.FC = () => {
             <h3 className="text-base font-bold text-white">Sessão em Memória</h3>
           </div>
           <p className="text-xs leading-relaxed text-slate-400">
-            O NEXUS 2.0 armazena o access_token estritamente na memória da aplicação (Zustand authStore).
+            O <NomePlataforma /> armazena o access_token estritamente na memória da aplicação (Zustand authStore).
             Isso elimina vulnerabilidades de persistência no <code>localStorage</code> contra ataques XSS e garante renovação automática via Axios Interceptor.
           </p>
           <div className="mt-4 rounded-xl border border-slate-800 bg-slate-950/70 p-3 text-xs text-slate-400">

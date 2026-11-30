@@ -28,6 +28,7 @@ import {
 } from '@/features/estagios/api';
 import { ArquivosSubmissao, StatusEstagioBadge } from '@/features/estagios/components/EstagioComum';
 import { FormularioEnvioEtapa } from '@/features/estagios/components/FormularioEnvioEtapa';
+import { useMarca } from '@/stores/instalacaoStore';
 
 const ICONE_BASE: Record<string, { cor: string; formato: string }> = {
   manual: { cor: 'bg-red-500/15 text-red-300', formato: 'PDF' },
@@ -207,6 +208,7 @@ const CartaoEtapa: React.FC<{ etapa: EtapaAluno; onAtualizar: () => void }> = ({
 
 /** Central de Estágio do aluno: manual, vídeo, modelos e envio das duas etapas. */
 export const CentralEstagioAlunoPage: React.FC = () => {
+  const instituicao = useMarca().instituicao;
   const [dados, setDados] = useState<CentralAluno | null>(null);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState('');
@@ -234,7 +236,7 @@ export const CentralEstagioAlunoPage: React.FC = () => {
       <header className="glass flex flex-col justify-between gap-4 rounded-2xl border border-slate-800 bg-gradient-to-r from-slate-900 to-blue-950/40 p-6 shadow-xl md:flex-row md:items-center">
         <div className="flex items-start gap-4">
           <div>
-            <h1 className="text-3xl font-extrabold text-white">Central de Estágio ETADEMP</h1>
+            <h1 className="text-3xl font-extrabold text-white">Central de Estágio {instituicao}</h1>
             <p className="mt-1 max-w-2xl text-sm text-slate-400">
               Baixe o manual e os modelos, assista ao vídeo explicativo e envie a documentação de cada etapa para a
               Coordenação de Estágio.

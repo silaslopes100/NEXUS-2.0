@@ -77,7 +77,7 @@ export const SidebarCapitulos: React.FC<Props> = ({ capitulos, aulaAtualId, onAb
                       <button type="button" disabled={bloqueada} onClick={() => onAbrir(a.id)}
                         aria-current={atual ? 'true' : undefined} title={bloqueada ? dicaBloqueio(a) : undefined}
                         className={`flex w-full items-start gap-3 px-3 py-2.5 text-left transition ${
-                          atual ? 'bg-nexus-yellow/10 shadow-[inset_3px_0_0_#FFB800]' : 'hover:bg-slate-800/60'} ${bloqueada ? 'cursor-not-allowed opacity-60' : ''}`}>
+                          atual ? 'bg-nexus-yellow/10 shadow-[inset_3px_0_0_rgb(var(--destaque))]' : 'hover:bg-slate-800/60'} ${bloqueada ? 'cursor-not-allowed opacity-60' : ''}`}>
                         <span className="mt-0.5"><IconeAula aula={a} atual={atual} /></span>
                         <span className="min-w-0 flex-1">
                           <span className={`block text-sm leading-snug ${atual ? 'font-semibold text-white' : 'text-slate-200'}`}>

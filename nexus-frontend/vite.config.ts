@@ -1,10 +1,13 @@
-import { defineConfig } from 'vite';
+import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
+import { marcaDaInstalacao } from './vite-plugin-marca';
 
 // https://vitejs.dev/config/
-export default defineConfig({
-  plugins: [react()],
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, process.cwd(), '');
+  return {
+  plugins: [react(), marcaDaInstalacao(env.VITE_API_BASE_URL, env.MARCA_OBRIGATORIA === '1')],
   resolve: {
     alias: {
       '@': path.resolve(import.meta.dirname, './src'),
@@ -13,6 +16,10 @@ export default defineConfig({
   server: {
     port: 3000,
     proxy: {
+      '/instalacao': {
+        target: 'http://127.0.0.1:8000',
+        changeOrigin: true,
+      },
       '/auth': {
         target: 'http://127.0.0.1:8000',
         changeOrigin: true,
@@ -117,4 +124,5 @@ export default defineConfig({
       },
     },
   },
+};
 });

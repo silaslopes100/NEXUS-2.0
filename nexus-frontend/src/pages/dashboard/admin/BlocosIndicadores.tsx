@@ -6,6 +6,7 @@ import { VendasKpis, formatBRL } from '@/features/financeiro/types';
 import { AtividadeDocente } from '@/features/aulas/api';
 import { DashboardExecutivo } from '@/types/admin';
 import { fmtInt, fmtPct } from './formato';
+import { useInstalacaoStore } from '@/stores/instalacaoStore';
 
 /** Abaixo disso o estoque de licenças entra em alerta de ruptura. */
 export const COBERTURA_MINIMA_DIAS = 30;
@@ -54,7 +55,7 @@ export const BlocoCrescimento: React.FC<{ dados: DashboardExecutivo['crescimento
           embutido
           className="mt-4"
           titulo="Últimos 12 meses"
-          subtitulo="Novos alunos cadastrados no NEXUS 2.0 (sem a carga migrada), matrículas EAD e desistências"
+          subtitulo={`Novos alunos cadastrados no ${useInstalacaoStore.getState().config.marca.nome} (sem a carga migrada), matrículas EAD e desistências`}
           series={[
             { chave: 'novos_alunos', rotulo: 'Novos alunos' },
             { chave: 'desistencias', rotulo: 'Desistências' },

@@ -6,6 +6,7 @@ from typing import List, Optional
 
 from fpdf import FPDF
 
+from app.core.marca import nome_plataforma
 from app.modules.alunos_gestao.schemas import AcademicoResponse, CursoAcademicoResponse
 
 _SITUACAO_LABEL = {
@@ -87,7 +88,7 @@ def gerar_boletim_pdf(academico: AcademicoResponse, curso_id: Optional[str] = No
     pdf.add_page()
 
     pdf.set_font("Helvetica", "B", 16)
-    pdf.cell(0, 10, "NEXUS 2.0 - Boletim Escolar", new_x="LMARGIN", new_y="NEXT")
+    pdf.cell(0, 10, _latin1(f"{nome_plataforma()} - Boletim Escolar"), new_x="LMARGIN", new_y="NEXT")
     pdf.set_font("Helvetica", "", 11)
     pdf.cell(0, 7, _latin1(f"Aluno: {academico.aluno_nome}"), new_x="LMARGIN", new_y="NEXT")
     pdf.cell(

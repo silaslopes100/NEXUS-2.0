@@ -5,6 +5,7 @@ from typing import Any, Dict
 
 from fpdf import FPDF
 
+from app.core.marca import nome_plataforma
 from app.modules.polos_escolas.schemas import RelatorioDrilldownResponse
 
 
@@ -20,7 +21,7 @@ def _novo_pdf(titulo: str) -> FPDF:
 
 def gerar_boleto_pdf(boleto: Dict[str, Any]) -> bytes:
     """Gera a 2ª via do boleto em PDF."""
-    pdf = _novo_pdf("NEXUS 2.0 — 2ª Via de Boleto")
+    pdf = _novo_pdf(f"{nome_plataforma()} — 2ª Via de Boleto")
     pdf.cell(0, 8, f"Boleto: {boleto.get('id')}", ln=True)
     pdf.cell(0, 8, f"Polo: {boleto.get('polo_id')}", ln=True)
     pdf.cell(0, 8, f"Valor: R$ {boleto.get('valor')}", ln=True)
@@ -31,7 +32,7 @@ def gerar_boleto_pdf(boleto: Dict[str, Any]) -> bytes:
 
 def gerar_historico_aluno_pdf(aluno: Dict[str, Any], notas: list[Dict[str, Any]]) -> bytes:
     """Gera o histórico escolar do aluno em PDF."""
-    pdf = _novo_pdf("NEXUS 2.0 — Histórico do Aluno")
+    pdf = _novo_pdf(f"{nome_plataforma()} — Histórico do Aluno")
     pdf.cell(0, 8, f"Aluno: {aluno.get('nome', '')} {aluno.get('sobrenome', '')}", ln=True)
     pdf.cell(0, 8, f"CPF: {aluno.get('cpf', '')}", ln=True)
     pdf.ln(4)
@@ -47,7 +48,7 @@ def gerar_historico_aluno_pdf(aluno: Dict[str, Any], notas: list[Dict[str, Any]]
 
 def gerar_relatorio_drilldown_pdf(relatorio: RelatorioDrilldownResponse) -> bytes:
     """Gera o relatório dinâmico hierárquico (Nível/Campo/Descrição/Fórmula) em PDF."""
-    pdf = _novo_pdf("NEXUS 2.0 — Relatório Hierárquico de Licenças")
+    pdf = _novo_pdf(f"{nome_plataforma()} — Relatório Hierárquico de Licenças")
     pdf.set_font("Helvetica", "B", 10)
     pdf.cell(25, 8, "Nível", border=1)
     pdf.cell(55, 8, "Campo", border=1)

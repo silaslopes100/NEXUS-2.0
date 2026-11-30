@@ -2,10 +2,12 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { BadgeCheck, Loader2, Search, ShieldX } from 'lucide-react';
 import { ValidacaoCertificado, treinamentosApi } from '../../treinamentosApi';
+import { useMarca } from '@/stores/instalacaoStore';
 
 /** Página pública: confere a autenticidade de um certificado pelo código impresso nele. */
 export const ValidarCertificadoPage: React.FC = () => {
   const { codigo = '' } = useParams();
+  const marca = useMarca();
   const navigate = useNavigate();
   const [digitado, setDigitado] = useState(codigo);
   const [resultado, setResultado] = useState<ValidacaoCertificado | null>(null);
@@ -27,7 +29,7 @@ export const ValidarCertificadoPage: React.FC = () => {
     <div className="flex min-h-screen items-center justify-center bg-nexus-page p-4 text-slate-100">
       <div className="w-full max-w-lg space-y-6 rounded-3xl border border-slate-800 bg-slate-900/80 p-8 shadow-2xl">
         <div className="text-center">
-          <p className="text-xs font-bold uppercase tracking-widest text-nexus-yellow">NEXUS 2.0 · ETADEMP</p>
+          <p className="text-xs font-bold uppercase tracking-widest text-nexus-yellow">{[marca.nome, marca.instituicao].filter(Boolean).join(' · ')}</p>
           <h1 className="mt-2 text-2xl font-extrabold text-white">Validação de certificado</h1>
         </div>
 

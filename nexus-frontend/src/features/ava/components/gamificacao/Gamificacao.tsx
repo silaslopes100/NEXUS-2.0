@@ -70,7 +70,7 @@ export const AnelNivel: React.FC<{ nivel: Nivel; tamanho?: number }> = ({ nivel,
     <span className="relative inline-flex shrink-0 items-center justify-center" style={{ width: tamanho, height: tamanho }}>
       <svg width={tamanho} height={tamanho} className="-rotate-90">
         <circle cx={tamanho / 2} cy={tamanho / 2} r={r} fill="none" stroke="currentColor" strokeWidth={6} className="text-slate-800" />
-        <circle cx={tamanho / 2} cy={tamanho / 2} r={r} fill="none" stroke="#FFB800" strokeWidth={6} strokeLinecap="round"
+        <circle cx={tamanho / 2} cy={tamanho / 2} r={r} fill="none" stroke="rgb(var(--destaque))" strokeWidth={6} strokeLinecap="round"
           strokeDasharray={circ} strokeDashoffset={circ * (1 - nivel.progresso_pct / 100)} className="transition-all duration-700" />
       </svg>
       <span className="absolute flex flex-col items-center leading-none">

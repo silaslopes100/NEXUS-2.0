@@ -6,6 +6,7 @@ import { Lock, KeyRound, Eye, EyeOff, CheckCircle2, AlertCircle, Loader2, ArrowR
 import { AuthLayout } from '@/features/auth/components/AuthLayout';
 import { redefinirSenhaSchema, RedefinirSenhaFormData } from '@/features/auth/schemas';
 import { authApi } from '@/features/auth/api';
+import { useInstalacaoStore } from '@/stores/instalacaoStore';
 
 export const RedefinirSenhaPage: React.FC = () => {
   const [searchParams] = useSearchParams();
@@ -68,10 +69,12 @@ export const RedefinirSenhaPage: React.FC = () => {
     }
   };
 
+  const marca = useInstalacaoStore.getState().config.marca;
+
   return (
     <AuthLayout
       title="Criar Nova Senha"
-      subtitle="Defina sua nova credencial de acesso segura para o NEXUS 2.0."
+      subtitle={`Defina sua nova credencial de acesso segura para o ${marca.nome}.`}
     >
       {successMessage ? (
         <div className="space-y-6 animate-fadeIn">

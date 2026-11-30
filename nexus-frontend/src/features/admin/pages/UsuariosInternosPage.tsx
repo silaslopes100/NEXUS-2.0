@@ -25,6 +25,7 @@ import { UsuarioAdmin } from '@/types/admin';
 import { UsuarioFormModal } from '@/features/admin/components/UsuarioFormModal';
 import { UsuarioAvatar } from '@/features/admin/components/UsuarioAvatar';
 import { useAuthStore } from '@/stores/authStore';
+import { NomePlataforma } from '@/components/brand/NomeMarca';
 
 const PAGE_SIZE = 20;
 
@@ -171,7 +172,7 @@ export const UsuariosInternosPage: React.FC = () => {
           </h1>
           <p className="text-sm text-slate-400 mt-1 max-w-xl">
             Consulte fichas cadastrais, perfis de acesso e métricas operacionais de cada usuário do
-            NEXUS 2.0.
+            <NomePlataforma />.
           </p>
         </div>
 
@@ -299,7 +300,7 @@ export const UsuariosInternosPage: React.FC = () => {
                 <tr>
                   <td colSpan={6} className="py-12 text-center text-slate-500">
                     <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2 text-nexus-yellow" />
-                    Carregando usuários do NEXUS 2.0...
+                    Carregando usuários do <NomePlataforma />...
                   </td>
                 </tr>
               ) : usuarios.length === 0 ? (

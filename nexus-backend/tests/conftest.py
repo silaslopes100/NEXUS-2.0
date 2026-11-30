@@ -1,6 +1,25 @@
 """Fakes para testar mappers sem banco real."""
 from __future__ import annotations
 
+import pytest
+
+
+@pytest.fixture(autouse=True)
+def _instalacao_em_memoria():
+    """Config da instalação sempre em memória nos testes.
+
+    Sem isto, o middleware de módulos e a marca leriam a tabela ``instalacao_config`` do banco
+    apontado pelo ``.env`` local. Cada teste começa com a config padrão (tudo ligado).
+    """
+    from app.modules.instalacao.repository import InMemoryInstalacaoRepository, set_instalacao_repository
+    from app.modules.instalacao.service import invalidar_cache
+
+    set_instalacao_repository(InMemoryInstalacaoRepository())
+    invalidar_cache()
+    yield
+    set_instalacao_repository(None)
+    invalidar_cache()
+
 
 class FakeCursor:
     def __init__(self, rows=None):

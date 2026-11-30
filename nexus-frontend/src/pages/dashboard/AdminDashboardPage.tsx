@@ -18,6 +18,7 @@ import { KpiVariacao } from './admin/KpiVariacao';
 import { RankingPolos } from './admin/RankingPolos';
 import { VisualizadoresReais } from './admin/VisualizadoresReais';
 import { fmtData, fmtInt, fmtPct, isoLocal, ultimos12Meses, variacaoPct } from './admin/formato';
+import { useModuloAtivo } from '@/stores/instalacaoStore';
 
 const CHAVES_PERIODO = ['data_inicio', 'data_fim', 'mes', 'semestre', 'ano'] as const;
 const ATALHOS = [
@@ -53,6 +54,7 @@ export const AdminDashboardPage: React.FC = () => {
   const [receita, setReceita] = useState<Receita | null>(null);
   const [erroReceita, setErroReceita] = useState(false);
   const [ranking, setRanking] = useState<Ranking | null>(null);
+  const presencial = useModuloAtivo('presencial');
   const [erroRanking, setErroRanking] = useState(false);
   const [carregandoRanking, setCarregandoRanking] = useState(false);
   const [ordenarPor, setOrdenarPor] = useState<OrdenacaoRanking>('indice');
@@ -104,6 +106,7 @@ export const AdminDashboardPage: React.FC = () => {
 
   // Ranking: um item por polo, então usa só o período (não a unidade).
   useEffect(() => {
+    if (!presencial) return;
     let vivo = true;
     setCarregandoRanking(true);
     setErroRanking(false);
@@ -112,7 +115,7 @@ export const AdminDashboardPage: React.FC = () => {
       .catch(() => vivo && setErroRanking(true))
       .finally(() => vivo && setCarregandoRanking(false));
     return () => { vivo = false; };
-  }, [filtrosPeriodo, ordenarPor, versaoRanking]);
+  }, [filtrosPeriodo, ordenarPor, versaoRanking, presencial]);
 
   const aplicarAtalho = (dias: number) => {
     const next = new URLSearchParams(params);
@@ -238,11 +241,13 @@ export const AdminDashboardPage: React.FC = () => {
 
       <AtividadeDocentePainel atividade={atividade} erro={erroAtividade} inicioPeriodo={dataLocalMenosDias(DIAS_ATIVIDADE)} />
 
-      <RankingPolos
-        ranking={ranking} erro={erroRanking} carregando={carregandoRanking}
-        ordenarPor={ordenarPor} onOrdenar={setOrdenarPor} filtros={filtrosPeriodo}
-        onPesosSalvos={() => setVersaoRanking((v) => v + 1)}
-      />
+      {presencial && (
+        <RankingPolos
+          ranking={ranking} erro={erroRanking} carregando={carregandoRanking}
+          ordenarPor={ordenarPor} onOrdenar={setOrdenarPor} filtros={filtrosPeriodo}
+          onPesosSalvos={() => setVersaoRanking((v) => v + 1)}
+        />
+      )}
 
       <VisualizadoresReais metrics={metrics} executivo={executivo} ranking={ranking} filtros={filtros} />
     </div>

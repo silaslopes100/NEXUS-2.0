@@ -59,7 +59,8 @@ class Settings:
     SMTP_USER: str = os.getenv("SMTP_USER", "")
     SMTP_PASSWORD: str = os.getenv("SMTP_PASSWORD", "")
     SMTP_FROM_EMAIL: str = os.getenv("SMTP_FROM_EMAIL", "noreply@nexus2.com.br")
-    SMTP_FROM_NAME: str = os.getenv("SMTP_FROM_NAME", "NEXUS 2.0")
+    # Vazio = nome da plataforma configurado pelo Console.
+    SMTP_FROM_NAME: str = os.getenv("SMTP_FROM_NAME", "")
 
     # --- Pagamentos (Financeiro & Logistica) ---
     # Ambiente dos gateways usado nas novas cobrancas: sandbox | producao.
@@ -79,5 +80,15 @@ class Settings:
     # (URLs com caminho aleatório, entregues apenas aos membros da conversa).
     # Sem token, os anexos ficam em disco local (desenvolvimento).
     CHAT_BLOB_READ_WRITE_TOKEN: str = os.getenv("CHAT_BLOB_READ_WRITE_TOKEN", "")
+
+    # --- Instalação (white-label gerenciado pelo Console) ---
+    # Identificador desta instalação no Console; entra na mensagem assinada, então uma
+    # requisição assinada para um cliente não vale para outro.
+    INSTALACAO_ID: str = os.getenv("INSTALACAO_ID", "").strip()
+    # Chave pública Ed25519 do Console (base64 dos 32 bytes ou PEM). Sem ela, a instalação
+    # não aceita alterações de configuração (usa a config gravada ou o padrão embutido).
+    CONSOLE_PUBLIC_KEY: str = os.getenv("CONSOLE_PUBLIC_KEY", "").strip()
+    # Versão do código publicada (o Console mostra e compara entre clientes).
+    APP_VERSION: str = os.getenv("APP_VERSION", os.getenv("VERCEL_GIT_COMMIT_SHA", "dev"))[:40]
 
 settings = Settings()
