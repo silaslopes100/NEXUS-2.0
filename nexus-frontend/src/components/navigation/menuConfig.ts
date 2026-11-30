@@ -531,6 +531,11 @@ export const menuByRole: Record<UserRole, MenuGroup[]> = {
           isPlaceholder: true,
         },
         {
+          title: 'Meu Calendário',
+          path: '/professor/calendario',
+          icon: CalendarDays,
+        },
+        {
           title: 'Diário de Aulas',
           path: '/professor/aulas',
           icon: ClipboardList,

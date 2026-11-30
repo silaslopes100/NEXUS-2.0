@@ -21,6 +21,7 @@ from app.modules.alunos_gestao import router_aprendizado as aluno_aprendizado_ro
 from app.modules.chat import router as chat_router
 from app.modules.comunicacao import router as comunicacao_router
 from app.modules.cupons import router as cupons_router
+from app.modules.dashboards.router import router as dashboards_router
 from app.modules.cursos_disciplinas import router as cursos_disciplinas_router
 from app.modules.ead import router as ead_router
 from app.modules.ead_vendas.router import loja_router as ead_loja_router, vitrine_router as ead_vitrine_router
@@ -84,6 +85,7 @@ app.include_router(aulas_router)
 app.include_router(polos_escolas_router)
 app.include_router(cursos_disciplinas_router)
 app.include_router(carga_horaria_router)
+app.include_router(dashboards_router)
 app.include_router(turmas_router)
 app.include_router(ead_router)
 app.include_router(ead_vitrine_router)

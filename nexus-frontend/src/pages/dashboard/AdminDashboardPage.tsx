@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { Activity, CalendarRange, KeyRound, Percent, TrendingUp, Users, Wallet } from 'lucide-react';
 import { LinhaMensal } from '@/components/charts/GraficoBarrasMensal';
 import { PeriodoFiltros, useFiltrosUrl } from '@/components/filters/PeriodoFiltros';
@@ -17,14 +17,8 @@ import { CentralPendencias } from './admin/CentralPendencias';
 import { KpiVariacao } from './admin/KpiVariacao';
 import { RankingPolos } from './admin/RankingPolos';
 import { VisualizadoresReais } from './admin/VisualizadoresReais';
-import { fmtData, fmtInt, fmtPct, isoLocal, ultimos12Meses, variacaoPct } from './admin/formato';
-
-const CHAVES_PERIODO = ['data_inicio', 'data_fim', 'mes', 'semestre', 'ano'] as const;
-const ATALHOS = [
-  { rotulo: '30 dias', dias: 30 },
-  { rotulo: '90 dias', dias: 90 },
-  { rotulo: '12 meses', dias: 365 },
-] as const;
+import { fmtData, fmtInt, fmtPct, ultimos12Meses, variacaoPct } from './admin/formato';
+import { AtalhosPeriodo, CHAVES_PERIODO } from '@/components/filters/AtalhosPeriodo';
 
 /** Receita: mesmo endpoint e critério da tela de Vendas, no período resolvido pelo painel. */
 interface Receita {
@@ -36,7 +30,6 @@ interface Receita {
 export const AdminDashboardPage: React.FC = () => {
   const { user } = useAuthStore();
   const { filtros: filtrosUrl } = useFiltrosUrl();
-  const [params, setParams] = useSearchParams();
 
   const filtros: FiltrosDashboard = useMemo(() => ({
     data_inicio: filtrosUrl.data_inicio, data_fim: filtrosUrl.data_fim, mes: filtrosUrl.mes,
@@ -114,21 +107,6 @@ export const AdminDashboardPage: React.FC = () => {
     return () => { vivo = false; };
   }, [filtrosPeriodo, ordenarPor, versaoRanking]);
 
-  const aplicarAtalho = (dias: number) => {
-    const next = new URLSearchParams(params);
-    CHAVES_PERIODO.forEach((k) => next.delete(k));
-    const hoje = new Date();
-    const inicio = new Date(hoje);
-    inicio.setDate(hoje.getDate() - (dias - 1));
-    next.set('data_inicio', isoLocal(inicio));
-    next.set('data_fim', isoLocal(hoje));
-    setParams(next);
-  };
-  const atalhoAtivo = (dias: number) => {
-    if (!filtros.data_inicio || !filtros.data_fim || filtros.mes || filtros.semestre || filtros.ano) return false;
-    const inicio = new Date(); inicio.setDate(inicio.getDate() - (dias - 1));
-    return filtros.data_inicio === isoLocal(inicio) && filtros.data_fim === isoLocal(new Date());
-  };
   const semFiltroPeriodo = CHAVES_PERIODO.every((k) => !filtros[k]);
 
   const cresc = executivo?.crescimento;
@@ -177,19 +155,7 @@ export const AdminDashboardPage: React.FC = () => {
             </span>
           ) : 'Carregando período...'}
         </p>
-        <div className="flex gap-2" role="group" aria-label="Atalhos de período">
-          {ATALHOS.map((a) => (
-            <button
-              key={a.dias}
-              type="button"
-              onClick={() => aplicarAtalho(a.dias)}
-              aria-pressed={atalhoAtivo(a.dias)}
-              className={`rounded-xl border px-3 py-1.5 text-xs font-semibold ${atalhoAtivo(a.dias) ? 'border-nexus-yellow bg-nexus-yellow/10 text-nexus-yellow' : 'border-slate-700 text-slate-300 hover:bg-slate-800'}`}
-            >
-              {a.rotulo}
-            </button>
-          ))}
-        </div>
+        <AtalhosPeriodo />
       </div>
       <PeriodoFiltros />
 

@@ -21,6 +21,7 @@ import { AdminDashboardPage } from '@/pages/dashboard/AdminDashboardPage';
 import { PoloDashboardPage } from '@/pages/dashboard/PoloDashboardPage';
 import { EscolaDashboardPage } from '@/pages/dashboard/EscolaDashboardPage';
 import { ProfessorDashboardPage } from '@/pages/dashboard/ProfessorDashboardPage';
+import { ProfessorCalendarioPage } from '@/pages/dashboard/ProfessorCalendarioPage';
 import { AlunoDashboardPage } from '@/pages/dashboard/AlunoDashboardPage';
 import { ModulePlaceholderPage } from '@/pages/dashboard/ModulePlaceholderPage';
 import { UsuariosInternosPage } from '@/features/admin/pages/UsuariosInternosPage';
@@ -222,7 +223,7 @@ export const AppRoutes: React.FC = () => {
           {/* Presença e atas agora vivem no Diário de Aulas */}
           <Route path="/professor/presencas" element={<Navigate to="/professor/aulas" replace />} />
           <Route path="/professor/atas" element={<Navigate to="/professor/aulas" replace />} />
-          <Route path="/professor/calendario" element={<ModulePlaceholderPage />} />
+          <Route path="/professor/calendario" element={<ProfessorCalendarioPage />} />
         </Route>
 
         {/* Módulo Aluno */}
