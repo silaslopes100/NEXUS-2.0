@@ -13,6 +13,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
+from app.core.busca import like_matricula, sql_matricula
 from app.core.database import get_db_cursor
 from app.modules.financeiro.repository import ESCOPO_GLOBAL, where_periodo
 from app.modules.financeiro.schemas import FiltrosPeriodo
@@ -231,8 +232,8 @@ class PostgresDashboardMixin:
     ) -> Tuple[int, List[Dict[str, Any]]]:
         conds, params = where_periodo(filtros, ESCOPO_GLOBAL, alias="a", coluna_data="m.data_matricula")
         if q:
-            conds.append("(lower(concat_ws(' ', u.nome, u.sobrenome)) LIKE %s OR a.numero_matricula ILIKE %s)")
-            params += [f"%{q.strip().lower()}%", f"%{q.strip()}%"]
+            conds.append(f"(lower(concat_ws(' ', u.nome, u.sobrenome)) LIKE %s OR {sql_matricula('a.numero_matricula')})")
+            params += [f"%{q.strip().lower()}%", like_matricula(q)]
         base = f"""
               FROM matriculas_ead m
               JOIN alunos a ON a.id = m.aluno_id
@@ -264,8 +265,8 @@ class PostgresDashboardMixin:
         conds, params = where_periodo(filtros, ESCOPO_GLOBAL, alias="a", coluna_data="ce.emitido_em")
         conds.insert(0, "ce.emitido_em IS NOT NULL")
         if q:
-            conds.append("(lower(concat_ws(' ', u.nome, u.sobrenome)) LIKE %s OR a.numero_matricula ILIKE %s)")
-            params += [f"%{q.strip().lower()}%", f"%{q.strip()}%"]
+            conds.append(f"(lower(concat_ws(' ', u.nome, u.sobrenome)) LIKE %s OR {sql_matricula('a.numero_matricula')})")
+            params += [f"%{q.strip().lower()}%", like_matricula(q)]
         base = f"""
               FROM certificados ce
               LEFT JOIN alunos a ON a.id = ce.aluno_id

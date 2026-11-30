@@ -10,6 +10,7 @@ from threading import RLock
 from typing import Any, ContextManager, Dict, Iterator, List, Optional, Protocol, Tuple
 
 from app.core.codigos import gerar_numero_licenca
+from app.core.busca import like_matricula, matricula_contem, sql_matricula
 from app.core.database import get_db_cursor
 from app.modules.auth.roles import nomes_equivalentes
 
@@ -1261,12 +1262,12 @@ class PostgresPolosEscolasRepository:
         if q:
             conds.append(
                 "(lower(concat_ws(' ', u.nome, u.sobrenome)) LIKE %s OR lower(u.email) LIKE %s "
-                "OR lower(a.numero_matricula) LIKE %s "
+                f"OR {sql_matricula('a.numero_matricula')} "
                 "OR regexp_replace(coalesce(u.cpf,''), '[^0-9]', '', 'g') LIKE %s)"
             )
             like = f"%{q.lower()}%"
             digits = "".join(filter(str.isdigit, q))
-            params.extend([like, like, like, f"%{digits}%" if digits else "no-digits"])
+            params.extend([like, like, like_matricula(q), f"%{digits}%" if digits else "no-digits"])
         if escola_id:
             conds.append("a.escola_id = %s")
             params.append(str(escola_id))
@@ -2495,8 +2496,8 @@ class InMemoryPolosEscolasRepository:
                 if ql in (
                     self.usuarios[a["usuario_id"]].get("nome", "")
                     + (self.usuarios[a["usuario_id"]].get("email") or "")
-                    + a["numero_matricula"]
                 ).lower()
+                or matricula_contem(a.get("numero_matricula"), q)
             ]
         if escola_id:
             items = [a for a in items if str(a.get("escola_id")) == str(escola_id)]

@@ -7,6 +7,7 @@ from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, ConfigDict
 
+from app.core.busca import like_matricula, sql_matricula
 from app.core.database import get_db_cursor
 from app.modules.auth.dependencies import get_current_user, require_role
 
@@ -53,8 +54,8 @@ async def list_alunos(polo_id: Optional[str] = None, modalidade: Optional[str] =
                 conds.append("modalidade = %s")
                 params.append(modalidade)
             if q:
-                conds.append("numero_matricula ILIKE %s")
-                params.append(f"%{q}%")
+                conds.append(sql_matricula("numero_matricula"))
+                params.append(like_matricula(q))
             if conds:
                 sql += " WHERE " + " AND ".join(conds)
             cur.execute(sql, tuple(params))

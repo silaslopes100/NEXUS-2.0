@@ -16,6 +16,7 @@ from fastapi.encoders import jsonable_encoder
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 from app.core.config import settings
+from app.core.busca import like_matricula, sql_matricula
 from app.core.database import get_db_cursor
 from app.modules.auth.dependencies import get_client_ip, get_current_user, require_role
 from app.modules.auth.roles import nomes_equivalentes, perfil_canonico, perfil_do_usuario
@@ -966,9 +967,9 @@ async def list_alunos_disponiveis(
             conditions.append("a.revalidado_em IS NULL")
         if termo:
             conditions.append(
-                f"(lower({_ALUNO_NOME_SQL}) LIKE %s OR lower(coalesce(a.numero_matricula, '')) LIKE %s)"
+                f"(lower({_ALUNO_NOME_SQL}) LIKE %s OR {sql_matricula('a.numero_matricula')})"
             )
-            params.extend([f"%{termo}%", f"%{termo}%"])
+            params.extend([f"%{termo}%", like_matricula(termo)])
         cur.execute(
             f"""
             SELECT a.id AS aluno_id, {_ALUNO_NOME_SQL} AS nome, u.email, a.numero_matricula, a.status
