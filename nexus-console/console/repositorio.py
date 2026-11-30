@@ -353,14 +353,16 @@ def atualizar_instalacao(cliente_id: str, campos: Dict[str, Any]) -> None:
     permitidos = {"instalacao_id", "api_url", "front_url", "neon_projeto_id", "vercel_api_projeto_id",
                   "vercel_front_projeto_id", "vercel_api_nome", "vercel_front_nome", "dsn_cripto", "versao_publicada"}
     campos = {k: v for k, v in campos.items() if k in permitidos}
-    colunas = ", ".join(campos)
-    marcadores = ", ".join(["%s"] * len(campos))
-    atualizacao = ", ".join(f"{c} = EXCLUDED.{c}" for c in campos)
-    _exec(
-        f"INSERT INTO instalacoes (cliente_id, {colunas}) VALUES (%s, {marcadores}) "
-        f"ON CONFLICT (cliente_id) DO UPDATE SET {atualizacao}, atualizado_em = now()",
-        (cliente_id, *campos.values()),
-    )
+    atribuicoes = ", ".join(f"{c} = %s" for c in campos)
+    with cursor() as cur:
+        # UPDATE primeiro: um INSERT parcial falharia nas colunas obrigatórias antes do ON CONFLICT.
+        cur.execute(f"UPDATE instalacoes SET {atribuicoes}, atualizado_em = now() WHERE cliente_id = %s",
+                    (*campos.values(), cliente_id))
+        if cur.rowcount == 0:
+            colunas = ", ".join(campos)
+            marcadores = ", ".join(["%s"] * len(campos))
+            cur.execute(f"INSERT INTO instalacoes (cliente_id, {colunas}) VALUES (%s, {marcadores})",
+                        (cliente_id, *campos.values()))
 
 
 def remover_instalacao(cliente_id: str) -> None:

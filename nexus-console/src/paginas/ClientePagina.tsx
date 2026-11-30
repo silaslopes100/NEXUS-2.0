@@ -7,6 +7,7 @@ import { TabelaAuditoria } from '@/paginas/AuditoriaPagina';
 import { InstalacaoAba } from '@/paginas/cliente/InstalacaoAba';
 import { ConfiguracaoAba } from '@/paginas/cliente/ConfiguracaoAba';
 import { VersoesAba } from '@/paginas/cliente/VersoesAba';
+import { ProvisionamentoAba } from '@/paginas/cliente/ProvisionamentoAba';
 
 const aba = ({ isActive }: { isActive: boolean }) =>
   `whitespace-nowrap border-b-2 px-3 py-2 text-sm font-medium ${isActive ? 'border-indigo-400 text-white' : 'border-transparent text-slate-400 hover:text-white'}`;
@@ -44,10 +45,10 @@ const Resumo: React.FC<{ cliente: Cliente; recarregar: () => void }> = ({ client
       <section className="cartao space-y-1">
         <h2 className="mb-2 text-sm font-bold text-white">Primeiros passos</h2>
         <Passo feito titulo="Cliente cadastrado" para="." descricao={`Identificador ${cliente.slug}`} />
-        <Passo feito={!!cliente.api_url} titulo="Instalação conectada" para="instalacao"
-          descricao="URL da API e INSTALACAO_ID; a API do cliente precisa ter a chave pública do Console." />
         <Passo feito={!!cliente.ultima_versao} titulo="Marca, tema e módulos definidos" para="configuracao"
           descricao="Nome da plataforma, cores, logo, edição, perfis e módulos." />
+        <Passo feito={!!cliente.api_url} titulo="Instalação criada" para={cliente.api_url ? 'instalacao' : 'provisionamento'}
+          descricao="Automática (banco, projetos e deploys) ou conectando uma instalação feita à mão." />
         <Passo feito={!!cliente.versao_publicada} titulo="Configuração publicada" para="versoes"
           descricao="Envia a versão para a instalação do cliente." />
       </section>
@@ -117,6 +118,7 @@ export const ClientePagina: React.FC = () => {
       </div>
       <nav className="flex gap-1 overflow-x-auto border-b border-slate-800">
         <NavLink to="." end className={aba}>Resumo</NavLink>
+        <NavLink to="provisionamento" className={aba}>Provisionamento</NavLink>
         <NavLink to="instalacao" className={aba}>Instalação</NavLink>
         <NavLink to="configuracao" className={aba}>Configuração</NavLink>
         <NavLink to="versoes" className={aba}>Versões</NavLink>
@@ -124,6 +126,7 @@ export const ClientePagina: React.FC = () => {
       </nav>
       <Routes>
         <Route index element={<Resumo cliente={cliente} recarregar={recarregar} />} />
+        <Route path="provisionamento" element={<ProvisionamentoAba cliente={cliente} aoMudar={recarregar} />} />
         <Route path="instalacao" element={<InstalacaoAba cliente={cliente} aoSalvar={setCliente} />} />
         <Route path="configuracao" element={<ConfiguracaoAba cliente={cliente} aoSalvar={recarregar} />} />
         <Route path="versoes" element={<VersoesAba cliente={cliente} aoPublicar={recarregar} />} />
