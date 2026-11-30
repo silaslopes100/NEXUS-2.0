@@ -64,6 +64,14 @@ autorizado na integração GitHub da Vercel) e `CRON_SECRET`. Confira com `pytho
 Se um passo falhar, corrija a causa e **Tentar de novo**: o que já foi criado é reaproveitado. Um
 provisionamento não concluído pode ser **desfeito** (exclui os projetos da Vercel e o banco da Neon).
 
+## Excluir um cliente
+
+**Resumo → Excluir cliente**, digitando o identificador para confirmar. Apaga do Console o cadastro,
+as versões, os logos, as tarefas e a ligação com a instalação. A auditoria guarda quem foi excluído.
+A **instalação do cliente não é apagada** (banco, projetos e dados da escola continuam no ar); a tela lista
+o que ficou nos provedores. A exclusão é recusada se houver uma tarefa em andamento ou um provisionamento
+não concluído: nesse caso, desfaça o provisionamento antes.
+
 ## Atualizações
 
 Os clientes ficam na versão do NEXUS em que o **Console** está publicado (`VERCEL_GIT_COMMIT_SHA` do

@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link, NavLink, Route, Routes, useParams } from 'react-router-dom';
-import { CheckCircle2, Circle, ExternalLink, Loader2, RefreshCw } from 'lucide-react';
+import { CheckCircle2, Circle, ExternalLink, Loader2, RefreshCw, Trash2 } from 'lucide-react';
 import { api, Cliente, dataHora, TesteConexao } from '@/lib/api';
 import { SeloStatus } from '@/paginas/ClientesPagina';
 import { TabelaAuditoria } from '@/paginas/AuditoriaPagina';
@@ -88,7 +88,80 @@ const Resumo: React.FC<{ cliente: Cliente; recarregar: () => void }> = ({ client
           </button>
         )}
       </section>
+
+      <ExcluirCliente cliente={cliente} />
     </div>
+  );
+};
+
+const ExcluirCliente: React.FC<{ cliente: Cliente }> = ({ cliente }) => {
+  const [confirmacao, setConfirmacao] = useState('');
+  const [excluindo, setExcluindo] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+  const [mantidos, setMantidos] = useState<string[] | null>(null);
+
+  const excluir = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setExcluindo(true);
+    setErro(null);
+    try {
+      const r = await api.post<{ recursos_mantidos: string[] }>(`/clientes/${cliente.id}/excluir`, { confirmacao });
+      setMantidos(r.recursos_mantidos);
+    } catch (err) {
+      setErro((err as Error).message);
+    } finally {
+      setExcluindo(false);
+    }
+  };
+
+  if (mantidos) {
+    return (
+      <section role="status" className="cartao space-y-2 border-emerald-500/40 lg:col-span-2">
+        <h2 className="text-sm font-bold text-white">Cliente {cliente.nome} excluído do Console.</h2>
+        {mantidos.length > 0 && (
+          <>
+            <p className="text-sm text-slate-400">A instalação dele continua no ar. Se for o caso, remova-a direto nos provedores:</p>
+            <ul className="list-inside list-disc font-mono text-xs text-slate-300">
+              {mantidos.map((r) => <li key={r}>{r}</li>)}
+            </ul>
+          </>
+        )}
+        <Link to="/" className="botao inline-flex">Voltar para clientes</Link>
+      </section>
+    );
+  }
+
+  return (
+    <section className="cartao border-red-500/30 lg:col-span-2">
+      <details>
+        <summary className="cursor-pointer text-sm font-bold text-red-300">Excluir cliente</summary>
+        <div className="mt-3 space-y-3 text-sm text-slate-400">
+          <p>
+            Apaga do Console o cadastro, as versões da configuração, os logos, as tarefas e a ligação com a instalação.
+            O histórico da auditoria é mantido. Não dá para desfazer.
+          </p>
+          {cliente.api_url && (
+            <p className="text-amber-300">
+              A instalação do cliente (banco, projetos na Vercel e os dados da escola) <strong>não</strong> é apagada e
+              continua funcionando, mas deixa de ser gerenciada por aqui.
+            </p>
+          )}
+          <form onSubmit={(e) => void excluir(e)} className="space-y-2">
+            <label htmlFor="confirmar-exclusao" className="block">
+              Digite <code className="text-slate-200">{cliente.slug}</code> para confirmar:
+            </label>
+            <div className="flex flex-wrap gap-2">
+              <input id="confirmar-exclusao" className="campo max-w-xs font-mono" autoComplete="off" value={confirmacao}
+                onChange={(e) => setConfirmacao(e.target.value)} />
+              <button type="submit" className="botao-secundario !text-red-300" disabled={excluindo || confirmacao !== cliente.slug}>
+                {excluindo ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />} Excluir definitivamente
+              </button>
+            </div>
+          </form>
+          {erro && <p role="alert" className="text-red-300">{erro}</p>}
+        </div>
+      </details>
+    </section>
   );
 };
 

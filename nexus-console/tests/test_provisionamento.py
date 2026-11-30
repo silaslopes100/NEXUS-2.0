@@ -191,6 +191,38 @@ async def test_desfazer_provisionamento_nao_concluido(sessao, provedores):
 
 
 @pytest.mark.asyncio
+async def test_excluir_cliente(sessao, provedores):
+    http = sessao
+    neon, vercel = provedores
+    cliente_id = await _cliente_configurado(http)
+    job_id = (await http.post(f"/api/clientes/{cliente_id}/provisionar",
+                              json={"admin_nome": "Maria Souza", "admin_email": "maria@aurora.edu.br"})).json()["id"]
+    assert (await _rodar(http, job_id))["passo"] == "blob"
+
+    excluir = f"/api/clientes/{cliente_id}/excluir"
+    assert (await http.post(excluir, json={"confirmacao": "errado"})).status_code == 422
+    # Provisionamento pela metade: precisa desfazer antes (senão Neon/Vercel ficariam órfãos).
+    r = await http.post(excluir, json={"confirmacao": INSTALACAO_ID})
+    assert r.status_code == 409 and "Desfaça" in r.json()["detail"]
+
+    # Concluído: exclui do Console, mas a instalação do cliente continua intacta nos provedores.
+    await http.post(f"/api/jobs/{job_id}/confirmar")
+    assert (await _rodar(http, job_id))["status"] == "concluido"
+    r = await http.post(excluir, json={"confirmacao": INSTALACAO_ID})
+    assert r.status_code == 200, r.text
+    mantidos = r.json()["recursos_mantidos"]
+    assert "Projeto Vercel nexus-escola-aurora-api" in mantidos and any(m.startswith("Projeto Neon") for m in mantidos)
+    assert len(vercel.projetos) == 2 and len(neon.bancos) == 1
+
+    assert (await http.get(f"/api/clientes/{cliente_id}")).status_code == 404
+    assert repo.instalacao(cliente_id) is None and repo.jobs_do_cliente(cliente_id) == []
+    registro = next(a for a in (await http.get("/api/auditoria")).json() if a["acao"] == "cliente_excluido")
+    assert registro["detalhes"]["slug"] == INSTALACAO_ID and registro["detalhes"]["recursos_mantidos"] == mantidos
+    # O identificador fica livre para um cadastro novo.
+    assert (await http.post("/api/clientes", json={"nome": "Instituto Aurora", "slug": INSTALACAO_ID})).status_code == 201
+
+
+@pytest.mark.asyncio
 async def test_atualizacao_aplica_migracoes_e_publica_a_versao(sessao, provedores, tmp_path, monkeypatch):
     http = sessao
     neon, vercel = provedores
