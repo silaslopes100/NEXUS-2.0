@@ -1,4 +1,4 @@
-/* Service worker do NEXUS 2.0 (PWA).
+/* Service worker da plataforma (PWA).
  * - Navegação: rede primeiro; sem conexão, a última página da aplicação ou a página offline.
  * - /assets/* (arquivos com hash do Vite) e /icons/*: cache primeiro (são imutáveis).
  * - Chamadas de API e outras origens NUNCA passam pelo cache (dados sempre atuais e privados).
@@ -9,7 +9,7 @@ const CACHE_ESTATICO = `${VERSAO}-estatico`;
 const CACHE_PAGINAS = `${VERSAO}-paginas`;
 const PRE_CACHE = ['/offline.html', '/icons/icon-192.png', '/manifest.webmanifest'];
 // Prefixos de API servidos pelo mesmo domínio (proxy de desenvolvimento) — nunca cachear.
-const API = ['/auth', '/admin/', '/ava/', '/ead/', '/financeiro', '/turmas', '/polos', '/escolas', '/alunos', '/chat',
+const API = ['/instalacao', '/auth', '/admin/', '/ava/', '/ead/', '/financeiro', '/turmas', '/polos', '/escolas', '/alunos', '/chat',
   '/comunicacao', '/notas-historico', '/presencas', '/licencas', '/avaliacoes', '/cursos-disciplinas', '/professores'];
 
 self.addEventListener('install', (event) => {

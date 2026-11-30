@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { AlertCircle, Award, BarChart3, Loader2, Printer, Search, TrendingUp, Users } from 'lucide-react';
 import { GraficoBarrasMensal, LinhaMensal } from '@/components/charts/GraficoBarrasMensal';
 import { HistoricoTurma, cargaHorariaApi, erroApi } from '@/features/carga_horaria/api';
+import { matriculaContem } from '@/lib/buscaMatricula';
 
 const num = (v?: number | null, casas = 1) =>
   v == null ? '—' : v.toLocaleString('pt-BR', { minimumFractionDigits: casas, maximumFractionDigits: casas });
@@ -43,7 +44,7 @@ export const TurmaHistoricoPanel: React.FC<{ turmaId: string; turmaNome: string 
 
   const alunos = useMemo(() => {
     const t = busca.trim().toLowerCase();
-    return (dados?.alunos ?? []).filter((a) => !t || a.nome.toLowerCase().includes(t) || (a.numero_matricula || '').toLowerCase().includes(t));
+    return (dados?.alunos ?? []).filter((a) => !t || a.nome.toLowerCase().includes(t) || matriculaContem(a.numero_matricula, t));
   }, [dados, busca]);
 
   if (erro) {

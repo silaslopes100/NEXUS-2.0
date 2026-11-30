@@ -17,6 +17,7 @@ import {
 } from '../api';
 import { EditorRico } from './editor/EditorRico';
 import { AvisoConteudo, LARGURAS } from './AvisoModal';
+import { useInstalacaoStore } from '@/stores/instalacaoStore';
 
 const MAX_MIDIAS = 10;
 const ACEITA = 'image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime,.pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt';
@@ -100,7 +101,8 @@ export const AvisoFormDrawer: React.FC<Props> = ({ aviso, onFechar, onSalvo }) =
   const [exigeConfirmacao, setExigeConfirmacao] = useState(aviso?.exige_confirmacao ?? false);
   const [prioridade, setPrioridade] = useState(aviso?.prioridade ?? 0);
   const [ativo, setAtivo] = useState(aviso?.ativo ?? true);
-  const [cor, setCor] = useState(aviso?.cor_destaque ?? '#FFB800');
+  const corMarca = useInstalacaoStore((s) => s.config.tema.cor_destaque);
+  const [cor, setCor] = useState(aviso?.cor_destaque ?? corMarca);
   const [largura, setLargura] = useState<LarguraAviso>(aviso?.largura ?? 'media');
   const [midias, setMidias] = useState<ItemMidia[]>(() => (aviso?.midias ?? []).map(daMidia));
   const [linkVideo, setLinkVideo] = useState('');

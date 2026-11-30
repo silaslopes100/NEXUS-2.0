@@ -3,6 +3,7 @@ import { Navigate, useLocation, Outlet } from 'react-router-dom';
 import { useAuthStore } from '@/stores/authStore';
 import { UserRole } from '@/types/auth';
 import { ShieldAlert, ArrowLeft } from 'lucide-react';
+import { useMarca } from '@/stores/instalacaoStore';
 
 interface RequireRoleProps {
   roles: UserRole[] | string[];
@@ -12,6 +13,7 @@ interface RequireRoleProps {
 export const RequireRole: React.FC<RequireRoleProps> = ({ roles, children }) => {
   const location = useLocation();
   const { isAuthenticated, perfil, isLoading, hasRole, getDashboardPath } = useAuthStore();
+  const marca = useMarca();
 
   if (isLoading) {
     return (
@@ -19,7 +21,7 @@ export const RequireRole: React.FC<RequireRoleProps> = ({ roles, children }) => 
         <div className="flex flex-col items-center gap-3">
           <div className="w-10 h-10 border-4 border-nexus-yellow border-t-transparent rounded-full animate-spin" />
           <span className="text-xs font-semibold text-slate-400 tracking-wider uppercase">
-            Validando permissões NEXUS 2.0...
+            Validando permissões {marca.nome}...
           </span>
         </div>
       </div>

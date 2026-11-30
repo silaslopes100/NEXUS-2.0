@@ -1,4 +1,4 @@
-"""Serviço de envio de e-mails do NEXUS 2.0."""
+"""Serviço de envio de e-mails da plataforma."""
 from __future__ import annotations
 
 import logging
@@ -7,6 +7,7 @@ from email.message import EmailMessage
 from typing import List, NamedTuple
 
 from app.core.config import settings
+from app.core.marca import nome_plataforma
 
 logger = logging.getLogger(__name__)
 
@@ -32,7 +33,7 @@ def send_email(to_email: str, subject: str, body: str) -> bool:
     try:
         msg = EmailMessage()
         msg["Subject"] = subject
-        msg["From"] = f"{settings.SMTP_FROM_NAME} <{settings.SMTP_FROM_EMAIL}>"
+        msg["From"] = f"{settings.SMTP_FROM_NAME or nome_plataforma()} <{settings.SMTP_FROM_EMAIL}>"
         msg["To"] = to_email
         msg.set_content(body)
 
@@ -51,16 +52,17 @@ def send_email(to_email: str, subject: str, body: str) -> bool:
 def send_password_reset_email(to_email: str, nome: str, reset_token: str) -> bool:
     """Envia o e-mail de recuperação de senha em português (PT-BR)."""
     nome_exibicao = nome.strip() if nome else "Usuário"
-    subject = "NEXUS 2.0 - Recuperação de Senha"
+    plataforma = nome_plataforma()
+    subject = f"{plataforma} - Recuperação de Senha"
     body = (
         f"Olá, {nome_exibicao}!\n\n"
-        "Recebemos uma solicitação para redefinir a sua senha no NEXUS 2.0.\n"
+        f"Recebemos uma solicitação para redefinir a sua senha no {plataforma}.\n"
         "Para prosseguir com a redefinição da sua senha, utilize o código de validação (token) abaixo:\n\n"
         f"Token: {reset_token}\n\n"
         f"Este token é válido por {settings.PASSWORD_RESET_TOKEN_EXPIRE_MINUTES} minutos. "
         "Se você não solicitou a alteração de senha, ignore esta mensagem e sua senha permanecerá inalterada.\n\n"
         "Atenciosamente,\n"
-        "Equipe NEXUS 2.0"
+        f"Equipe {plataforma}"
     )
     return send_email(to_email, subject, body)
 
@@ -68,15 +70,16 @@ def send_password_reset_email(to_email: str, nome: str, reset_token: str) -> boo
 def send_student_invite_email(to_email: str, nome: str, numero_matricula: str, token: str, validade_horas: int) -> bool:
     """Convite de primeiro acesso: o aluno define a própria senha usando o token."""
     nome_exibicao = nome.strip() if nome else "Aluno"
-    subject = "NEXUS 2.0 - Bem-vindo! Defina sua senha"
+    plataforma = nome_plataforma()
+    subject = f"{plataforma} - Bem-vindo! Defina sua senha"
     body = (
         f"Olá, {nome_exibicao}!\n\n"
-        "Seu cadastro no NEXUS 2.0 foi realizado.\n"
+        f"Seu cadastro no {plataforma} foi realizado.\n"
         f"Sua matrícula: {numero_matricula}\n\n"
         "Para definir sua senha de acesso, utilize o código (token) abaixo na tela de redefinição de senha:\n\n"
         f"Token: {token}\n\n"
         f"Este token é válido por {validade_horas} horas.\n\n"
         "Atenciosamente,\n"
-        "Equipe NEXUS 2.0"
+        f"Equipe {plataforma}"
     )
     return send_email(to_email, subject, body)

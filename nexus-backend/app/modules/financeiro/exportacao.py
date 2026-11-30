@@ -15,6 +15,7 @@ from openpyxl import Workbook
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
+from app.core.marca import nome_plataforma
 from app.modules.financeiro.schemas import FiltrosPeriodo
 
 # Teto de linhas por arquivo: a resposta de função na Vercel é limitada (~4,5 MB).
@@ -158,7 +159,7 @@ class RelatorioPDF(FPDF):
 
     def header(self) -> None:
         self.set_font("Helvetica", "B", 13)
-        self.cell(0, 7, latin1(f"NEXUS 2.0 - {self.titulo}"), new_x="LMARGIN", new_y="NEXT")
+        self.cell(0, 7, latin1(f"{nome_plataforma()} - {self.titulo}"), new_x="LMARGIN", new_y="NEXT")
         self.set_font("Helvetica", "", 8)
         self.set_text_color(90, 90, 90)
         self.multi_cell(0, 4, latin1(f"Filtros: {self.filtros_txt}"), new_x="LMARGIN", new_y="NEXT")

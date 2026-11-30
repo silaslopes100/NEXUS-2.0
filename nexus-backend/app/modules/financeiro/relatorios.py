@@ -8,6 +8,7 @@ from typing import Any, Dict, List, Literal, Optional, Tuple
 
 from fastapi import HTTPException, Response, status
 
+from app.core.marca import marca
 from app.modules.auth.schemas import UserResponse
 from app.modules.financeiro import exportacao as exp
 from app.modules.financeiro.etiqueta import gerar_etiqueta
@@ -205,13 +206,19 @@ class RelatoriosService:
     # ------------------------------------------------------------------
 
     def remetente(self) -> Dict[str, Any]:
-        """Remetente configurado (completo) ou, na falta dele, o padrão ETADEMP."""
+        """Remetente configurado (completo) ou, na falta dele, o padrão da instalação original (ETADEMP)."""
         valor = self.repo.get_configuracao(CHAVE_REMETENTE)
         if isinstance(valor, dict) and isinstance(valor.get("valor"), dict):
             valor = valor["valor"]
         if isinstance(valor, dict) and all(valor.get(c) for c in CAMPOS_REMETENTE_OBRIGATORIOS):
             return valor
-        return dict(REMETENTE_PADRAO)
+        # O endereço padrão é o da ETADEMP: outra instituição precisa cadastrar o próprio remetente.
+        if marca().instituicao == REMETENTE_PADRAO["nome"]:
+            return dict(REMETENTE_PADRAO)
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Cadastre o remetente das etiquetas em Parâmetros & Configurações antes de imprimir.",
+        )
 
     def destinatario(self, polo_id: Optional[str]) -> Dict[str, Any]:
         """Destino da etiqueta: sempre o endereço atual cadastrado no Polo (não o do pedido)."""

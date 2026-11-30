@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   AlertCircle, ArrowLeft, Ban, Camera, CheckCircle2, KeyRound, Loader2, RefreshCw, RotateCcw, Shield, Trash2, X,
 } from 'lucide-react';
@@ -10,6 +10,7 @@ import { InativarModal, TransferenciaModal } from '@/features/admin/components/f
 import { SecoesPessoais } from '@/features/admin/components/ficha/SecoesPessoais';
 import { SecoesVinculo } from '@/features/admin/components/ficha/SecoesVinculo';
 import { formatarData, mensagemErro, rotuloStatus, statusBadge } from '@/features/admin/components/ficha/fichaUtils';
+import { VoltarPara, voltarDoEstado } from '@/features/alunos/fichaAluno';
 import { useAuthStore } from '@/stores/authStore';
 import { AbaHistorico, PodeExcluir, ResumoMetricasUsuario, UsuarioFicha } from '@/types/admin';
 
@@ -25,9 +26,14 @@ const ABAS: { id: Aba; rotulo: string }[] = [
 
 type Feedback = { type: 'success' | 'error'; message: string } | null;
 
+/** Destino do "Voltar": quem abriu a ficha (ex.: lista de Alunos) pode informá-lo via state. */
+const VOLTAR_PADRAO: VoltarPara = { to: '/admin/usuarios', rotulo: 'Voltar para a consulta' };
+
 export const UsuarioFichaPage: React.FC = () => {
   const { usuarioId } = useParams<{ usuarioId: string }>();
   const navigate = useNavigate();
+  const location = useLocation();
+  const voltar = voltarDoEstado(location.state, VOLTAR_PADRAO);
   const [params, setParams] = useSearchParams();
   const { user: loggedAdmin, setUser } = useAuthStore();
   const abaParam = params.get('aba') as Aba | null;
@@ -114,7 +120,8 @@ export const UsuarioFichaPage: React.FC = () => {
     const p = new URLSearchParams(params);
     if (nova === 'cadastro') p.delete('aba');
     else p.set('aba', nova);
-    setParams(p, { replace: true });
+    // Mantém o state (destino do "Voltar") ao trocar de aba.
+    setParams(p, { replace: true, state: location.state });
   };
 
   const handleUploadFoto = async (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -197,10 +204,10 @@ export const UsuarioFichaPage: React.FC = () => {
         <AlertCircle className="w-10 h-10 text-red-400 mx-auto" />
         <p className="text-sm text-slate-300">{error || 'Usuário não encontrado.'}</p>
         <button
-          onClick={() => navigate('/admin/usuarios')}
+          onClick={() => navigate(voltar.to)}
           className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold rounded-xl"
         >
-          Voltar para a lista
+          {voltar === VOLTAR_PADRAO ? 'Voltar para a lista' : voltar.rotulo}
         </button>
       </div>
     );
@@ -244,11 +251,11 @@ export const UsuarioFichaPage: React.FC = () => {
       {/* Cabeçalho */}
       <div className="glass p-6 sm:p-8 rounded-2xl bg-gradient-to-r from-slate-900 via-slate-900/90 to-blue-950/40 border border-slate-800 shadow-xl">
         <button
-          onClick={() => navigate('/admin/usuarios')}
+          onClick={() => navigate(voltar.to)}
           className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-400 hover:text-nexus-yellow transition-colors mb-4"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
-          Voltar para a consulta
+          {voltar.rotulo}
         </button>
 
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">

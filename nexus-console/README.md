@@ -1,0 +1,114 @@
+# NEXUS Console
+
+Ferramenta interna da equipe para cadastrar os clientes do NEXUS e configurar a instalação de cada um:
+nome da plataforma, logo, ícones, cores, edição (Completo ou Só EAD), perfis e módulos.
+
+Cada cliente tem a própria instalação do NEXUS (API, frontend e banco). O Console guarda as versões da
+configuração e as publica na API do cliente com requisições **assinadas** (Ed25519): a instalação só
+aceita alterações que vieram deste Console. Criar a instalação do cliente (banco Neon, projetos Vercel)
+ainda é manual; veja "Cliente novo" abaixo.
+
+## Estrutura
+
+```
+nexus-console/
+  console/        API (FastAPI) servida em /api: sessão, clientes, instalação, arquivos, versões, auditoria
+  api/index.py    entrada da função Python na Vercel
+  src/            interface (React + Vite + Tailwind)
+  tests/          testes da API (pytest); tests-web/ testes da interface (vitest)
+```
+
+Interface e API ficam **no mesmo projeto e no mesmo domínio**: a sessão é um cookie `httpOnly`,
+`Secure` e `SameSite=Strict`, e toda escrita exige o cabeçalho `X-Console-Requisicao` (proteção contra CSRF).
+
+## Segurança
+
+- Login com e-mail, senha (Argon2, mín. 12 caracteres) **e código TOTP** do app autenticador; o mesmo
+  código não serve duas vezes. Após 5 falhas seguidas, o e-mail fica bloqueado por 15 minutos.
+- "Sair de todas as sessões" invalida na hora todos os cookies daquele operador.
+- Segredos guardados no banco (TOTP, deploy hooks) ficam cifrados com `CONSOLE_SECRETS_KEY`.
+- A chave privada (`CONSOLE_PRIVATE_KEY`) só existe no Console; cada cliente recebe só a pública.
+- Toda ação fica na auditoria (quem, quando, IP).
+
+## Implantação (Vercel)
+
+1. Crie um banco **separado** para o Console (ex.: projeto Neon `nexus-console`).
+2. `python -m console.cli gerar-chaves` → guarde `CONSOLE_PRIVATE_KEY` e `CONSOLE_SECRETS_KEY`; anote a
+   `CONSOLE_PUBLIC_KEY` (vai para os clientes).
+3. Projeto Vercel com **Root Directory `nexus-console`** (preset Vite). Variáveis: `CONSOLE_AMBIENTE=producao`,
+   `CONSOLE_DATABASE_URL`, `CONSOLE_JWT_SECRET`, `CONSOLE_SECRETS_KEY`, `CONSOLE_PRIVATE_KEY`.
+   O `vercel.json` encaminha `/api/*` para a função Python e o resto para a interface.
+4. Com `.env` apontando para o banco do Console:
+   ```
+   python -m console.cli preparar-banco
+   python -m console.cli criar-operador --nome "Seu Nome" --email voce@empresa.com
+   ```
+   O segundo comando imprime o segredo TOTP para cadastrar no app autenticador.
+5. Restrinja o acesso ao domínio do Console (Vercel → Deployment Protection, se possível).
+
+## Cliente novo, automático
+
+Pré-requisitos no Console: `CONSOLE_NEON_API_KEY` (e `CONSOLE_NEON_ORG_ID` se a conta Neon for de
+organização), `CONSOLE_VERCEL_TOKEN` e `CONSOLE_VERCEL_TEAM_ID`, `CONSOLE_GIT_REPO` (dono/repositorio, já
+autorizado na integração GitHub da Vercel) e `CRON_SECRET`. Confira com `python -m console.cli verificar-provedores`.
+**Plano Vercel Pro** (o Hobby não permite uso comercial e o cron do Console roda a cada 5 minutos).
+
+1. **Novo cliente** → **Configuração** (marca, cores, logos, edição, módulos) → **Salvar nova versão**.
+2. **Provisionamento**: nome e e-mail do administrador da escola, domínios opcionais → **Criar instalação**.
+3. O Console executa e mostra cada passo: banco na Neon → tabelas + administrador convidado → projetos da
+   API e do frontend na Vercel (com deploy por push desligado) → variáveis de ambiente (segredos gerados na
+   hora) → **ação manual: Blob stores** (instruções na tela, depois "Já fiz") → deploy da API → conexão
+   assinada → marca publicada → deploy do frontend → verificação.
+4. Ao terminar, **Mostrar link do convite** e envie ao administrador (vale 72 h).
+
+Se um passo falhar, corrija a causa e **Tentar de novo**: o que já foi criado é reaproveitado. Um
+provisionamento não concluído pode ser **desfeito** (exclui os projetos da Vercel e o banco da Neon).
+
+## Excluir um cliente
+
+**Resumo → Excluir cliente**, digitando o identificador para confirmar. Apaga do Console o cadastro,
+as versões, os logos, as tarefas e a ligação com a instalação. A auditoria guarda quem foi excluído.
+A **instalação do cliente não é apagada** (banco, projetos e dados da escola continuam no ar); a tela lista
+o que ficou nos provedores. A exclusão é recusada se houver uma tarefa em andamento ou um provisionamento
+não concluído: nesse caso, desfaça o provisionamento antes.
+
+## Atualizações
+
+Os clientes ficam na versão do NEXUS em que o **Console** está publicado (`VERCEL_GIT_COMMIT_SHA` do
+deploy do Console). Depois de publicar o Console com código novo, em **Atualizações** selecione os
+clientes: para cada um, em sequência, o Console aplica as migrações pendentes no banco, publica a API e
+depois o frontend daquele commit, parando no primeiro erro. Por isso migrações novas precisam ser
+**compatíveis com a versão anterior** (só acrescentar; remover em uma versão seguinte).
+
+O Console carrega uma cópia de `db/`, `scripts/migrar.py`, `scripts/migrations/` e do catálogo de módulos
+do nexus-backend em `console/nexus_db/`. A cada migração nova no NEXUS: `python -m console.cli sincronizar-nexus`
+(o teste `tests/test_compat.py` falha se esquecer).
+
+## Cliente novo, manual (sem tokens da Neon/Vercel)
+
+1. Crie a instalação do cliente seguindo o [DEPLOY_VERCEL.md](../DEPLOY_VERCEL.md): banco vazio +
+   `python scripts/migrar.py novo ...`, projetos Vercel da API e do frontend.
+2. Na API do cliente, configure `INSTALACAO_ID` e `CONSOLE_PUBLIC_KEY`. No frontend, `MARCA_OBRIGATORIA=1`.
+3. No frontend do cliente, crie um Deploy Hook (Settings → Git → Deploy Hooks).
+4. No Console: **Novo cliente** → aba **Instalação** (URL da API, `INSTALACAO_ID`, deploy hook,
+   "Testar conexão") → **Configuração** (edição, módulos, perfis, marca, cores, logos, com prévia e aviso
+   de contraste) → **Versões** → **Publicar**.
+
+A publicação envia os logos, grava a configuração na instalação (vale para os usuários em até 1 minuto)
+e, se nome, cores do tema padrão ou ícone mudaram, dispara o deploy hook para o frontend gerar favicon,
+ícones do app e título novos. Qualquer versão antiga pode ser publicada de novo (volta atrás).
+
+## Desenvolvimento
+
+```
+pip install -r requirements.txt
+npm install
+uvicorn console.app:app --port 8010 --reload      # API
+npm run dev                                       # interface em http://localhost:3100
+```
+
+Testes: `npm test` (interface) e `python -m pytest` (API). Os testes de fluxo precisam de um PostgreSQL
+de **teste** em `NEXUS_TEST_POSTGRES_DSN`; eles sobem o NEXUS no mesmo processo como instalação de um
+cliente e publicam nele de verdade. `tests/test_compat.py` garante que Console e NEXUS usam o mesmo
+protocolo de assinatura, as mesmas regras de módulos e a mesma paleta de cores (`src/lib/tema.ts` é
+cópia de `nexus-frontend/src/lib/tema.ts`).

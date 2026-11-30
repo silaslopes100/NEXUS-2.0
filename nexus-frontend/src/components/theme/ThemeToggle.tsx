@@ -3,8 +3,9 @@ import { Moon, Sun } from 'lucide-react';
 import { useThemeStore } from '@/stores/themeStore';
 
 export const ThemeToggle: React.FC<{ className?: string }> = ({ className = '' }) => {
-  const { theme, toggle } = useThemeStore();
+  const { theme, toggle, podeAlternar } = useThemeStore();
   const claro = theme === 'light';
+  if (!podeAlternar) return null;
 
   return (
     <button

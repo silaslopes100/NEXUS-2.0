@@ -7,6 +7,8 @@ from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, ConfigDict
 
+from app.core.codigos import prefixo_codigos
+from app.core.busca import like_matricula, sql_matricula
 from app.core.database import get_db_cursor
 from app.modules.auth.dependencies import get_current_user, require_role
 
@@ -53,8 +55,8 @@ async def list_alunos(polo_id: Optional[str] = None, modalidade: Optional[str] =
                 conds.append("modalidade = %s")
                 params.append(modalidade)
             if q:
-                conds.append("numero_matricula ILIKE %s")
-                params.append(f"%{q}%")
+                conds.append(sql_matricula("numero_matricula"))
+                params.append(like_matricula(q))
             if conds:
                 sql += " WHERE " + " AND ".join(conds)
             cur.execute(sql, tuple(params))
@@ -71,7 +73,7 @@ async def list_alunos(polo_id: Optional[str] = None, modalidade: Optional[str] =
 @router.post("", response_model=AlunoSchema, status_code=status.HTTP_201_CREATED, dependencies=[Depends(require_role(["admin", "polo", "escola"]))])
 async def create_aluno(dados: AlunoSchema):
     new_id = str(uuid.uuid4())
-    matricula = dados.numero_matricula or f"NX-{uuid.uuid4().hex[:8].upper()}"
+    matricula = dados.numero_matricula or f"{prefixo_codigos()}-{uuid.uuid4().hex[:8].upper()}"
     a_dict = dados.model_dump()
     a_dict["id"] = new_id
     a_dict["numero_matricula"] = matricula

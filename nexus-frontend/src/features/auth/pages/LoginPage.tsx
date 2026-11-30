@@ -8,6 +8,7 @@ import { InstalarAppBotao } from '@/features/auth/components/InstalarAppBotao';
 import { loginSchema, LoginFormData } from '@/features/auth/schemas';
 import { authApi } from '@/features/auth/api';
 import { dashboardDoPerfil, normalizeUserRole, useAuthStore } from '@/stores/authStore';
+import { useMarca, useModuloAtivo } from '@/stores/instalacaoStore';
 
 // Áreas exclusivas de um perfil (/admin/..., /polo/... etc.). As demais rotas (feed, chat, treinamentos...)
 // são compartilhadas.
@@ -23,23 +24,24 @@ const rotaDoPerfil = (rota: string, perfil: string, tambemAluno: boolean): boole
   return prefixo === perfil || (prefixo === 'aluno' && tambemAluno);
 };
 
-/** "nx 2a3b c4d5" -> "NX-2A3B-C4D5" enquanto o aluno digita. */
-const mascararLicenca = (valor: string): string => {
+/** "nx 2a3b c4d5" -> "NX-2A3B-C4D5" enquanto o aluno digita (prefixo da instalação). */
+export const mascararLicenca = (valor: string, prefixo = 'NX'): string => {
   let limpo = valor.toUpperCase().replace(/[^0-9A-Z]/g, '');
-  if (limpo.startsWith('NX')) limpo = limpo.slice(2);
+  if (limpo.startsWith(prefixo)) limpo = limpo.slice(prefixo.length);
   limpo = limpo.slice(0, 8);
   const partes = [limpo.slice(0, 4), limpo.slice(4, 8)].filter(Boolean);
-  return ['NX', ...partes].join('-');
+  return [prefixo, ...partes].join('-');
 };
 
 const LoginLicenca: React.FC<{ onVoltar: () => void }> = ({ onVoltar }) => {
   const navigate = useNavigate();
   const setSession = useAuthStore((state) => state.setSession);
   const setViaLicenca = useAuthStore((state) => state.setViaLicenca);
-  const [numero, setNumero] = useState('NX-');
+  const prefixo = useMarca().prefixo_codigos;
+  const [numero, setNumero] = useState(`${prefixo}-`);
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
-  const completo = /^NX-[0-9A-Z]{4}-[0-9A-Z]{4}$/.test(numero);
+  const completo = new RegExp(`^${prefixo}-[0-9A-Z]{4}-[0-9A-Z]{4}$`).test(numero);
 
   const entrar = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -91,8 +93,8 @@ const LoginLicenca: React.FC<{ onVoltar: () => void }> = ({ onVoltar }) => {
           spellCheck={false}
           value={numero}
           disabled={enviando}
-          onChange={(e) => setNumero(mascararLicenca(e.target.value))}
-          placeholder="NX-____-____"
+          onChange={(e) => setNumero(mascararLicenca(e.target.value, prefixo))}
+          placeholder={`${prefixo}-____-____`}
           className="w-full px-4 py-4 bg-slate-950/70 border border-slate-800 rounded-xl text-center font-mono text-2xl tracking-[0.2em] text-white placeholder-slate-600 focus:outline-none focus:border-nexus-yellow focus:ring-1 focus:ring-nexus-yellow/30"
         />
       </div>
@@ -131,6 +133,9 @@ const LoginEmailSenha: React.FC<{ onLicenca: () => void }> = ({ onLicenca }) => 
   const navigate = useNavigate();
   const location = useLocation();
   const setSession = useAuthStore((state) => state.setSession);
+  const marca = useMarca();
+  const presencial = useModuloAtivo('presencial');
+  const vendasEad = useModuloAtivo('ead_vendas');
 
   const [showPassword, setShowPassword] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -215,7 +220,7 @@ const LoginEmailSenha: React.FC<{ onLicenca: () => void }> = ({ onLicenca }) => 
   return (
     <AuthLayout
       title="Acesse sua conta"
-      subtitle="Insira suas credenciais para acessar a plataforma NEXUS 2.0."
+      subtitle={`Insira suas credenciais para acessar a plataforma ${marca.nome}.`}
     >
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-5" noValidate>
         {/* Banner de Erro ou Bloqueio */}
@@ -313,7 +318,7 @@ const LoginEmailSenha: React.FC<{ onLicenca: () => void }> = ({ onLicenca }) => 
           {isSubmitting ? (
             <>
               <Loader2 className="w-4 h-4 animate-spin" />
-              <span>Autenticando no NEXUS 2.0...</span>
+              <span>Autenticando no {marca.nome}...</span>
             </>
           ) : (
             <>
@@ -323,24 +328,31 @@ const LoginEmailSenha: React.FC<{ onLicenca: () => void }> = ({ onLicenca }) => 
           )}
         </button>
 
-        <div className="flex items-center gap-3 text-xs text-slate-500">
-          <span className="h-px flex-1 bg-slate-800" /> ou <span className="h-px flex-1 bg-slate-800" />
-        </div>
-        <button
-          type="button"
-          onClick={onLicenca}
-          className="w-full py-3.5 px-4 border border-nexus-yellow/40 text-nexus-yellow font-bold text-sm rounded-xl flex items-center justify-center gap-2 hover:bg-nexus-yellow/10"
-        >
-          <KeyRound className="w-4 h-4" />
-          Entrar com número da licença
-        </button>
+        {/* Cartão com número da licença: só existe no ensino presencial (licenças do Polo). */}
+        {presencial && (
+          <div className="flex items-center gap-3 text-xs text-slate-500">
+            <span className="h-px flex-1 bg-slate-800" /> ou <span className="h-px flex-1 bg-slate-800" />
+          </div>
+        )}
+        {presencial && (
+          <button
+            type="button"
+            onClick={onLicenca}
+            className="w-full py-3.5 px-4 border border-nexus-yellow/40 text-nexus-yellow font-bold text-sm rounded-xl flex items-center justify-center gap-2 hover:bg-nexus-yellow/10"
+          >
+            <KeyRound className="w-4 h-4" />
+            Entrar com número da licença
+          </button>
+        )}
 
-        <p className="text-center text-sm text-slate-400">
-          Ainda não é aluno?{' '}
-          <Link to="/matricula-ead" className="font-semibold text-nexus-yellow hover:text-nexus-yellow-hover">
-            Quero me matricular no EAD
-          </Link>
-        </p>
+        {vendasEad && (
+          <p className="text-center text-sm text-slate-400">
+            Ainda não é aluno?{' '}
+            <Link to="/matricula-ead" className="font-semibold text-nexus-yellow hover:text-nexus-yellow-hover">
+              Quero me matricular no EAD
+            </Link>
+          </p>
+        )}
 
         <InstalarAppBotao />
 

@@ -17,6 +17,7 @@ from app.core.security import (
 )
 from app.modules.auth.repository import AuthRepositoryInterface, get_auth_repository
 from app.modules.auth.roles import perfil_canonico
+from app.modules.instalacao.acesso import exigir_perfil_disponivel
 from app.modules.auth.schemas import (
     LoginResponse,
     PerfilResponse,
@@ -149,6 +150,9 @@ class AuthService:
                 detail="Credenciais inválidas",
                 headers={"WWW-Authenticate": "Bearer"},
             )
+
+        # 3b. Perfil desligado nesta instalação (checado só depois da senha, para não revelar contas).
+        exigir_perfil_disponivel(user.get("perfil_nome"))
 
         # 4. Lazy rehash para Argon2id se a senha era legacy_bcrypt
         if precisa_rehash or algorithm == "legacy_bcrypt":
@@ -331,6 +335,7 @@ class AuthService:
                 detail="Usuário inativo ou inexistente",
                 headers={"WWW-Authenticate": "Bearer"},
             )
+        exigir_perfil_disponivel(user.get("perfil_nome"), status_code=status.HTTP_401_UNAUTHORIZED)
 
         # 1. Revoga o refresh token atual (uso único)
         self.repo.revoke_refresh_token(token_hash)

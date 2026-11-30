@@ -6,6 +6,7 @@ import {
 import { mensagemErro } from '@/features/comunicacao/api';
 import { CabecalhoPublico } from '../components/CabecalhoPublico';
 import { TurmaVitrine, brl, dataBr, vitrineApi } from '../api';
+import { useInstalacaoStore, useMarca } from '@/stores/instalacaoStore';
 
 const PASSOS = [
   { icone: Users, titulo: 'Escolha sua turma', texto: 'Inscrição gratuita: crie seu acesso em menos de 2 minutos.' },
@@ -63,13 +64,19 @@ const CardTurma: React.FC<{ t: TurmaVitrine }> = ({ t }) => {
   );
 };
 
+/** "NEXUS 2.0 · ETADEMP — Educação a Distância" (sem a instituição, se não houver). */
+const RodapeMarca: React.FC = () => {
+  const marca = useMarca();
+  return <>{[marca.nome, marca.instituicao].filter(Boolean).join(' · ')} — Educação a Distância</>;
+};
+
 /** Página pública de vendas do EAD: Turmas EAD abertas para matrícula. */
 export const VitrineEadPage: React.FC = () => {
   const [turmas, setTurmas] = useState<TurmaVitrine[] | null>(null);
   const [erro, setErro] = useState<string | null>(null);
 
   useEffect(() => {
-    document.title = 'Matrícula EAD · NEXUS';
+    document.title = `Matrícula EAD · ${useInstalacaoStore.getState().config.marca.nome_curto}`;
     vitrineApi.turmas().then(setTurmas).catch((e) => setErro(mensagemErro(e, 'Não foi possível carregar as turmas agora.')));
   }, []);
 
@@ -133,7 +140,7 @@ export const VitrineEadPage: React.FC = () => {
       </section>
 
       <footer className="border-t border-slate-800 py-8 text-center text-xs text-slate-500">
-        NEXUS 2.0 · ETADEMP — Educação a Distância
+        <RodapeMarca />
       </footer>
     </div>
   );

@@ -17,8 +17,20 @@ import { CentralPendencias } from './admin/CentralPendencias';
 import { KpiVariacao } from './admin/KpiVariacao';
 import { RankingPolos } from './admin/RankingPolos';
 import { VisualizadoresReais } from './admin/VisualizadoresReais';
+<<<<<<< HEAD
 import { fmtData, fmtInt, fmtPct, ultimos12Meses, variacaoPct } from './admin/formato';
 import { AtalhosPeriodo, CHAVES_PERIODO } from '@/components/filters/AtalhosPeriodo';
+=======
+import { fmtData, fmtInt, fmtPct, isoLocal, ultimos12Meses, variacaoPct } from './admin/formato';
+import { useModuloAtivo } from '@/stores/instalacaoStore';
+
+const CHAVES_PERIODO = ['data_inicio', 'data_fim', 'mes', 'semestre', 'ano'] as const;
+const ATALHOS = [
+  { rotulo: '30 dias', dias: 30 },
+  { rotulo: '90 dias', dias: 90 },
+  { rotulo: '12 meses', dias: 365 },
+] as const;
+>>>>>>> 60a94540c7aea31e6afd80f11c9a47c320787ca2
 
 /** Receita: mesmo endpoint e critério da tela de Vendas, no período resolvido pelo painel. */
 interface Receita {
@@ -46,6 +58,7 @@ export const AdminDashboardPage: React.FC = () => {
   const [receita, setReceita] = useState<Receita | null>(null);
   const [erroReceita, setErroReceita] = useState(false);
   const [ranking, setRanking] = useState<Ranking | null>(null);
+  const presencial = useModuloAtivo('presencial');
   const [erroRanking, setErroRanking] = useState(false);
   const [carregandoRanking, setCarregandoRanking] = useState(false);
   const [ordenarPor, setOrdenarPor] = useState<OrdenacaoRanking>('indice');
@@ -97,6 +110,7 @@ export const AdminDashboardPage: React.FC = () => {
 
   // Ranking: um item por polo, então usa só o período (não a unidade).
   useEffect(() => {
+    if (!presencial) return;
     let vivo = true;
     setCarregandoRanking(true);
     setErroRanking(false);
@@ -105,7 +119,7 @@ export const AdminDashboardPage: React.FC = () => {
       .catch(() => vivo && setErroRanking(true))
       .finally(() => vivo && setCarregandoRanking(false));
     return () => { vivo = false; };
-  }, [filtrosPeriodo, ordenarPor, versaoRanking]);
+  }, [filtrosPeriodo, ordenarPor, versaoRanking, presencial]);
 
   const semFiltroPeriodo = CHAVES_PERIODO.every((k) => !filtros[k]);
 
@@ -204,11 +218,13 @@ export const AdminDashboardPage: React.FC = () => {
 
       <AtividadeDocentePainel atividade={atividade} erro={erroAtividade} inicioPeriodo={dataLocalMenosDias(DIAS_ATIVIDADE)} />
 
-      <RankingPolos
-        ranking={ranking} erro={erroRanking} carregando={carregandoRanking}
-        ordenarPor={ordenarPor} onOrdenar={setOrdenarPor} filtros={filtrosPeriodo}
-        onPesosSalvos={() => setVersaoRanking((v) => v + 1)}
-      />
+      {presencial && (
+        <RankingPolos
+          ranking={ranking} erro={erroRanking} carregando={carregandoRanking}
+          ordenarPor={ordenarPor} onOrdenar={setOrdenarPor} filtros={filtrosPeriodo}
+          onPesosSalvos={() => setVersaoRanking((v) => v + 1)}
+        />
+      )}
 
       <VisualizadoresReais metrics={metrics} executivo={executivo} ranking={ranking} filtros={filtros} />
     </div>

@@ -38,6 +38,8 @@ from app.modules.professores import router as professores_router
 from app.modules.transferencias import router as transferencias_router
 from app.modules.turmas import router as turmas_router
 from app.modules.carga_horaria.router import router as carga_horaria_router
+from app.modules.instalacao.middleware import ModulosMiddleware
+from app.modules.instalacao.router import router as instalacao_router
 
 # Nota: os módulos legados de gestão `alunos` e `licencas` foram absorvidos por
 # `polos_escolas`. O router isolado de perfil self-service do aluno é registrado
@@ -58,6 +60,10 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+# Módulos desligados nesta instalação respondem 404. Registrado antes do CORS para que o CORS
+# (middleware externo) também cubra essas respostas e continue tratando o preflight.
+app.add_middleware(ModulosMiddleware)
+
 # CORS
 app.add_middleware(
     CORSMiddleware,
@@ -70,6 +76,7 @@ app.add_middleware(
 )
 
 # Inclusão dos Módulos do Sistema
+app.include_router(instalacao_router)
 app.include_router(auth_router)
 app.include_router(aluno_perfil_router)
 app.include_router(alunos_gestao_router)

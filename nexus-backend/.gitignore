@@ -5,3 +5,5 @@ __pycache__/
 .pytest_cache/
 relatorios/
 *.log
+# Logos e ícones gravados localmente pela instalação em desenvolvimento (em produção vão para o Blob).
+uploads/instalacao/

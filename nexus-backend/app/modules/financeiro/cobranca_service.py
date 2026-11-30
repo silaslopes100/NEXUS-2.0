@@ -9,12 +9,13 @@ from __future__ import annotations
 import json
 import logging
 from datetime import date, datetime, timedelta, timezone
-from typing import Any, Callable, Dict, List, Mapping, Optional
+from typing import Any, Callable, Dict, List, Mapping, Optional, Tuple
 
 from fastapi import HTTPException, status
 
+from app.core.marca import nome_plataforma
 from app.core.config import settings
-from app.core.crypto import encrypt_secret, decrypt_secret, mask_secret
+from app.core.crypto import SecretCryptoError, decrypt_secret, encrypt_secret, mask_secret, validar_chave
 from app.modules.auth.schemas import UserResponse
 from app.modules.financeiro import pedidos as regras
 from app.modules.financeiro.gateways import factory
@@ -62,12 +63,16 @@ def proximo_status(atual: Optional[str], novo: Optional[str]) -> Optional[str]:
     return novo
 
 
-def creditar_licencas_padrao(pedido: Dict[str, Any], usuario_id: Optional[str]) -> None:
-    """Credita o estoque do Polo e o extrato (RN-02.1) quando um pedido de licença é pago."""
+def creditar_licencas_padrao(pedido: Dict[str, Any], usuario_id: Optional[str]) -> bool:
+    """Credita o estoque do Polo e o extrato (RN-02.1) quando um pedido de licença é pago.
+
+    Idempotente: cada pedido é creditado uma única vez (ver `creditar_pedido_pago`), então pode ser
+    chamado de novo no reprocessamento. Retorna True se creditou agora.
+    """
     from app.modules.polos_escolas.repository import get_polos_escolas_repository
 
     if not pedido.get("polo_id"):
-        return
+        return False
     # Estoque por disciplina (Fase 3A): um crédito por disciplina dos itens.
     por_disciplina: Dict[Optional[str], Dict[str, float]] = {}
     for item in pedido.get("itens") or []:
@@ -78,30 +83,27 @@ def creditar_licencas_padrao(pedido: Dict[str, Any], usuario_id: Optional[str]) 
         acum = por_disciplina.setdefault(chave, {"quantidade": 0, "valor": 0.0})
         acum["quantidade"] += qtd
         acum["valor"] += float(item.get("valor_total") or 0)
-    if not por_disciplina:
-        return
-    repo = get_polos_escolas_repository()
-    for disciplina_id, acum in por_disciplina.items():
-        quantidade = int(acum["quantidade"])
-        repo.ajustar_estoque(polo_id=pedido["polo_id"], escola_id=None, delta_disponivel=quantidade,
-                             materia_id=disciplina_id)
-        repo.registrar_movimentacao({
+    movimentacoes = [
+        {
             "tipo": "compra_fornecedor",
-            "polo_id": pedido["polo_id"],
             "materia_id": disciplina_id,
-            "quantidade": quantidade,
-            "valor_unitario": round(acum["valor"] / quantidade, 2),
+            "quantidade": int(acum["quantidade"]),
+            "valor_unitario": round(acum["valor"] / acum["quantidade"], 2),
             "status": "disponivel_polo",
             "actor_id": usuario_id,
             "observacao": f"Pedido {pedido.get('numero')} pago via gateway",
-        })
+        }
+        for disciplina_id, acum in por_disciplina.items()
+    ]
+    # Sem itens a creditar, o pedido é marcado mesmo assim (não volta para a fila de pendências).
+    return get_polos_escolas_repository().creditar_pedido_pago(str(pedido["id"]), pedido["polo_id"], movimentacoes)
 
 
 class CobrancaService:
     def __init__(
         self,
         repo: FinanceiroRepositoryInterface,
-        creditar_licencas: Callable[[Dict[str, Any], Optional[str]], None] = creditar_licencas_padrao,
+        creditar_licencas: Callable[[Dict[str, Any], Optional[str]], Optional[bool]] = creditar_licencas_padrao,
     ) -> None:
         self.repo = repo
         self.pedidos = FinanceiroService(repo)
@@ -147,34 +149,47 @@ class CobrancaService:
         }
 
     @staticmethod
-    def _credenciais_mascaradas(config: Dict[str, Any]) -> Dict[str, str]:
-        if not config.get("credenciais_cripto"):
-            return {}
-        try:
-            dados = json.loads(decrypt_secret(config["credenciais_cripto"]))
-        except RuntimeError:
-            return {"_erro": "não foi possível ler (PAYMENT_SECRETS_KEY mudou?)"}
-        return {k: mask_secret(v) for k, v in dados.items() if v}
+    def _segredos_legiveis(config: Dict[str, Any]) -> Tuple[Dict[str, str], Optional[str], bool]:
+        """(credenciais, token do webhook, algum ilegível?) com a chave atual.
+
+        O que não puder ser lido (gravado com outra PAYMENT_SECRETS_KEY) vem vazio.
+        """
+        ilegivel = False
+        credenciais: Dict[str, str] = {}
+        if config.get("credenciais_cripto"):
+            try:
+                credenciais = json.loads(decrypt_secret(config["credenciais_cripto"]))
+            except SecretCryptoError:
+                ilegivel = True
+        token: Optional[str] = None
+        if config.get("webhook_token_cripto"):
+            try:
+                token = decrypt_secret(config["webhook_token_cripto"])
+            except SecretCryptoError:
+                ilegivel = True
+        return credenciais, token, ilegivel
 
     def listar_gateways(self) -> Dict[str, Any]:
+        try:
+            validar_chave()
+            chave_valida = True
+        except SecretCryptoError:
+            chave_valida = False
         configs = {(c["gateway"], c["ambiente"]): c for c in self.repo.list_gateway_configs()}
         itens = []
         for gateway in factory.GATEWAYS_DISPONIVEIS:
             for ambiente in factory.AMBIENTES_POR_GATEWAY[gateway]:
                 c = configs.get((gateway, ambiente)) or {}
-                token_mascarado = ""
-                if c.get("webhook_token_cripto"):
-                    try:
-                        token_mascarado = mask_secret(decrypt_secret(c["webhook_token_cripto"]))
-                    except RuntimeError:
-                        token_mascarado = "(ilegível)"
+                credenciais, token, ilegivel = self._segredos_legiveis(c)
                 itens.append({
                     "gateway": gateway,
                     "ambiente": ambiente,
                     "ativo": bool(c.get("ativo")),
                     "padrao": bool(c.get("padrao")),
-                    "credenciais": self._credenciais_mascaradas(c),
-                    "webhook_token": token_mascarado,
+                    "credenciais": {k: mask_secret(v) for k, v in credenciais.items() if v},
+                    "webhook_token": mask_secret(token) if token else "",
+                    # Com a chave válida, ilegível = gravado com outra chave: é preciso recadastrar.
+                    "credenciais_ilegiveis": chave_valida and ilegivel,
                     "campos": factory.CAMPOS_CREDENCIAIS[gateway],
                     "rotulo_webhook_token": factory.ROTULO_WEBHOOK_TOKEN[gateway],
                     "webhook_url": webhook_url(gateway, ambiente),
@@ -185,16 +200,29 @@ class CobrancaService:
             "ambiente_ativo": settings.PAYMENT_ENV,
             "public_api_url_configurada": bool(settings.PUBLIC_API_URL),
             "chave_configurada": bool(settings.PAYMENT_SECRETS_KEY),
+            "chave_valida": chave_valida,
             "items": itens,
         }
 
     def salvar_gateway(self, gateway: str, ambiente: str, dados: Dict[str, Any], usuario_id: str) -> Dict[str, Any]:
+        # Chave ausente/inválida vira 503 com o motivo: um erro não tratado sai como 500 sem cabeçalhos
+        # CORS e o navegador só mostra "blocked by CORS policy". (Chave trocada não chega aqui: os segredos
+        # ilegíveis são substituídos em `_salvar_gateway`.)
+        try:
+            return self._salvar_gateway(gateway, ambiente, dados, usuario_id)
+        except SecretCryptoError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail=f"{exc}. Verifique PAYMENT_SECRETS_KEY nas variáveis de ambiente do backend.",
+            ) from exc
+
+    def _salvar_gateway(self, gateway: str, ambiente: str, dados: Dict[str, Any], usuario_id: str) -> Dict[str, Any]:
         if gateway not in factory.GATEWAYS_DISPONIVEIS or ambiente not in factory.AMBIENTES_POR_GATEWAY[gateway]:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Gateway/ambiente inválido")
+        validar_chave()  # ausente/inválida: 503 (nem os segredos novos poderiam ser cifrados)
         atual = self.repo.get_gateway_config(gateway, ambiente) or {}
-        credenciais: Dict[str, str] = {}
-        if atual.get("credenciais_cripto"):
-            credenciais = json.loads(decrypt_secret(atual["credenciais_cripto"]))
+        # Segredos gravados com outra chave são irrecuperáveis: descartados e substituídos pelo que vier agora.
+        credenciais, token_atual, ilegivel = self._segredos_legiveis(atual)
         permitidos = {c["campo"] for c in factory.CAMPOS_CREDENCIAIS[gateway]}
         for campo, valor in (dados.get("credenciais") or {}).items():
             if campo in permitidos and valor is not None:
@@ -204,22 +232,25 @@ class CobrancaService:
                 else:
                     credenciais.pop(campo, None)
         campos: Dict[str, Any] = {"atualizado_por": usuario_id}
-        if dados.get("credenciais") is not None:
+        if dados.get("credenciais") is not None or ilegivel:
             campos["credenciais_cripto"] = encrypt_secret(json.dumps(credenciais)) if credenciais else None
-        token = dados.get("webhook_token")
-        if token is not None:
-            campos["webhook_token_cripto"] = encrypt_secret(token.strip()) if token.strip() else None
+        novo_token = dados.get("webhook_token")
+        if novo_token is not None:
+            token_atual = novo_token.strip() or None
+        if novo_token is not None or ilegivel:
+            campos["webhook_token_cripto"] = encrypt_secret(token_atual) if token_atual else None
         ativo = dados.get("ativo", atual.get("ativo", False))
         if ativo:
             faltando = [c["label"] for c in factory.CAMPOS_CREDENCIAIS[gateway]
                         if c["obrigatorio"] and not credenciais.get(c["campo"])]
-            tem_token = campos.get("webhook_token_cripto", atual.get("webhook_token_cripto"))
-            if factory.ROTULO_WEBHOOK_TOKEN[gateway] and not tem_token:
+            if factory.ROTULO_WEBHOOK_TOKEN[gateway] and not token_atual:
                 faltando.append(factory.ROTULO_WEBHOOK_TOKEN[gateway])
             if faltando:
+                aviso = ("As credenciais salvas foram cifradas com outra PAYMENT_SECRETS_KEY e precisam ser "
+                         "preenchidas de novo. ") if ilegivel else ""
                 raise HTTPException(
                     status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                    detail=f"Para ativar, preencha: {', '.join(faltando)}",
+                    detail=f"{aviso}Para ativar, preencha: {', '.join(faltando)}",
                 )
         campos["ativo"] = bool(ativo)
         padrao = dados.get("padrao", atual.get("padrao", False))
@@ -335,7 +366,7 @@ class CobrancaService:
                 valor=float(pedido.valor_total),
                 vencimento=vencimento,
                 meio=meio,
-                descricao=f"Pedido {pedido.numero} - NEXUS 2.0",
+                descricao=f"Pedido {pedido.numero} - {nome_plataforma()}",
                 referencia=pedido.numero,
                 notification_url=webhook_url(nome_gateway, ambiente),
                 idempotency_key=f"{pedido.id}-{meio}-{int(datetime.now(timezone.utc).timestamp())}",
@@ -400,9 +431,15 @@ class CobrancaService:
 
     def aplicar_status(self, pagamento: Dict[str, Any], novo: Optional[str], origem: str,
                        valor_pago: Optional[float] = None, pago_em: Optional[datetime] = None) -> bool:
-        """Aplica o status normalizado ao pagamento e, se pago, avança o pedido. True se mudou algo."""
+        """Aplica o status normalizado ao pagamento e, se pago, conclui o pedido. True se mudou algo.
+
+        Um novo aviso de "pago" para um pagamento que já está pago refaz só o que faltou no pedido:
+        se o crédito de licenças falhou na primeira vez, o reprocessamento completa sem duplicar.
+        """
         alvo = proximo_status(pagamento.get("status"), novo)
         if not alvo:
+            if novo == "pago" and pagamento.get("status") == "pago":
+                return self.concluir_pagamento(pagamento, origem)
             return False
         campos: Dict[str, Any] = {"status": alvo}
         if alvo == "pago":
@@ -413,29 +450,42 @@ class CobrancaService:
             campos["cancelado_em"] = datetime.now(timezone.utc)
         self.repo.update_pagamento(pagamento["id"], campos)
 
-        pedido_id = pagamento.get("pedido_id")
-        if not pedido_id:
-            return True
-        pedido = self.repo.get_pedido(pedido_id)
-        if not pedido:
-            return True
-        if alvo == "pago" and pedido["status"] == "aguardando_pagamento":
-            destino = regras.status_pos_pagamento(pedido["tipo"])
-            self.pedidos.alterar_status(
-                pedido_id, destino, None, origem=origem,
-                observacao=f"Pagamento confirmado ({pagamento.get('gateway')} {pagamento.get('billing_type') or ''})".strip(),
-                campos={"pago_em": campos["pago_em"]},
-            )
-            if regras.credita_licenca(pedido["tipo"]):  # licença avulsa ou kit (livro + licença)
-                self.creditar_licencas(pedido, None)
-            if regras.eh_ead(pedido["tipo"]):  # aluno EAD: libera a disciplina no AVA
-                from app.modules.ead_vendas.repository import get_vendas_ead_repository
-
-                get_vendas_ead_repository().liberar_compra_do_pedido(str(pedido_id), pagamento["id"],
-                                                                     pagamento.get("valor"))
-        elif alvo == "estornado" and pedido["status"] not in ("cancelado",):
-            logger.warning("Pagamento estornado no pedido %s (status %s)", pedido.get("numero"), pedido["status"])
+        if alvo == "pago":
+            self.concluir_pagamento({**pagamento, **campos}, origem)
+        elif alvo == "estornado" and pagamento.get("pedido_id"):
+            pedido = self.repo.get_pedido(pagamento["pedido_id"])
+            if pedido and pedido["status"] != "cancelado":
+                logger.warning("Pagamento estornado no pedido %s (status %s)", pedido.get("numero"), pedido["status"])
         return True
+
+    def concluir_pagamento(self, pagamento: Dict[str, Any], origem: str) -> bool:
+        """Efeitos de um pagamento confirmado no pedido. Idempotente: True se fez algo agora.
+
+        Avança o pedido (se ainda aguarda pagamento), credita as licenças (licença/kit) e libera a
+        disciplina do aluno EAD. Cada etapa só age se ainda não foi feita, então pode ser repetida
+        pelo reprocessamento do webhook e pelo cron até tudo concluir.
+        """
+        pedido_id = pagamento.get("pedido_id")
+        pedido = self.repo.get_pedido(pedido_id) if pedido_id else None
+        if not pedido or pedido["status"] == "cancelado":  # cancelado antes de o pagamento chegar
+            return False
+        fez = False
+        if pedido["status"] == "aguardando_pagamento":
+            self.pedidos.alterar_status(
+                pedido_id, regras.status_pos_pagamento(pedido["tipo"]), None, origem=origem,
+                observacao=f"Pagamento confirmado ({pagamento.get('gateway')} {pagamento.get('billing_type') or ''})".strip(),
+                campos={"pago_em": pagamento.get("pago_em") or datetime.now(timezone.utc)},
+            )
+            fez = True
+        if regras.credita_licenca(pedido["tipo"]):  # licença avulsa ou kit (livro + licença)
+            fez = bool(self.creditar_licencas(pedido, None)) or fez
+        if regras.eh_ead(pedido["tipo"]):  # aluno EAD: libera a disciplina no AVA
+            from app.modules.ead_vendas.repository import get_vendas_ead_repository
+
+            liberadas = get_vendas_ead_repository().liberar_compra_do_pedido(
+                str(pedido_id), pagamento["id"], pagamento.get("valor"))
+            fez = bool(liberadas) or fez
+        return fez
 
     def processar_webhook(self, gateway: str, ambiente: str, headers: Mapping[str, str], corpo: bytes,
                           query: Mapping[str, str]) -> Dict[str, Any]:
@@ -446,7 +496,14 @@ class CobrancaService:
         except HTTPException as exc:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Webhook não configurado") from exc
         if not adapter.validar_webhook(headers, corpo, query):
-            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Assinatura/token do webhook inválido")
+            detail = "Assinatura/token do webhook inválido"
+            motivo = getattr(adapter, "motivo_webhook_recusado", None)
+            if motivo:
+                logger.warning("Webhook %s/%s recusado: %s", gateway, ambiente, motivo(headers, interno=True))
+                detail = f"{detail}: {motivo(headers)}"
+            else:
+                logger.warning("Webhook %s/%s recusado: assinatura inválida", gateway, ambiente)
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=detail)
         try:
             evento = adapter.interpretar_webhook(headers, corpo, query)
         except Exception as exc:  # noqa: BLE001 - payload inesperado vira 400 sem derrubar a fila
@@ -502,7 +559,16 @@ class CobrancaService:
         return {**resultado, "pagamento": PagamentoResponse(**self.repo.get_pagamento(pagamento_id))}
 
     def reconciliar(self, limite: int = 50) -> Dict[str, int]:
-        resumo = {"webhooks_reprocessados": 0, "pagamentos_consultados": 0, "pagamentos_alterados": 0, "falhas": 0}
+        resumo = {"webhooks_reprocessados": 0, "pagamentos_consultados": 0, "pagamentos_alterados": 0,
+                  "pendencias_concluidas": 0, "falhas": 0}
+        # Pagamentos já pagos cujo pedido ficou incompleto (ex.: o crédito de licenças falhou).
+        for pg in self.repo.list_pagamentos_pagos_pendentes(limite):
+            try:
+                if self.concluir_pagamento(pg, "cron"):
+                    resumo["pendencias_concluidas"] += 1
+            except Exception:  # noqa: BLE001
+                logger.exception("Conclusão do pagamento %s falhou", pg.get("id"))
+                resumo["falhas"] += 1
         for w in self.repo.list_webhooks_com_erro(MAX_TENTATIVAS_WEBHOOK, limite):
             try:
                 adapter = self._adapter(w["gateway"], w["ambiente"], exigir_ativo=False)

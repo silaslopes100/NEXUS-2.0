@@ -1,6 +1,52 @@
 """Fakes para testar mappers sem banco real."""
 from __future__ import annotations
 
+import pytest
+
+
+@pytest.fixture(autouse=True)
+def _instalacao_em_memoria():
+    """Config da instalação sempre em memória nos testes.
+
+    Sem isto, o middleware de módulos e a marca leriam a tabela ``instalacao_config`` do banco
+    apontado pelo ``.env`` local. Cada teste começa com a config padrão (tudo ligado).
+    """
+    from app.modules.instalacao.repository import InMemoryInstalacaoRepository, set_instalacao_repository
+    from app.modules.instalacao.service import invalidar_cache
+
+    set_instalacao_repository(InMemoryInstalacaoRepository())
+    invalidar_cache()
+    yield
+    set_instalacao_repository(None)
+    invalidar_cache()
+
+
+@pytest.fixture
+def banco_postgres_vazio():
+    """(nome, dsn) de um banco vazio no Postgres de teste; apagado no fim."""
+    from postgres_util import DSN_ADMIN, MOTIVO_SKIP, apagar_banco, criar_banco_vazio
+
+    if not DSN_ADMIN:
+        pytest.skip(MOTIVO_SKIP)
+    nome, dsn = criar_banco_vazio()
+    yield nome, dsn
+    apagar_banco(nome)
+
+
+@pytest.fixture
+def escola_postgres(banco_postgres_vazio, monkeypatch):
+    """Escola nova (db/base.sql + seed + admin convidado) com a API apontada para ela.
+
+    Devolve (dsn, BancoCriado). Pula o teste sem NEXUS_TEST_POSTGRES_DSN.
+    """
+    from postgres_util import apontar_api_para, criar_escola_teste, zerar_singletons
+
+    _, dsn = banco_postgres_vazio
+    criado = criar_escola_teste(dsn)
+    apontar_api_para(dsn, monkeypatch)
+    yield dsn, criado
+    zerar_singletons()
+
 
 class FakeCursor:
     def __init__(self, rows=None):
