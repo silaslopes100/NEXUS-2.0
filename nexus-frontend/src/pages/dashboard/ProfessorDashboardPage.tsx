@@ -1,46 +1,71 @@
-import React from 'react';
+import React, { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { CalendarClock, CalendarRange, ClipboardList } from 'lucide-react';
 import { useAuthStore } from '@/stores/authStore';
-import { BookOpen, Award, Clock } from 'lucide-react';
+import { CalendarioAulas } from '@/components/calendario/CalendarioMensal';
+import { Banner, Secao, Vazio } from '@/components/dashboard/DashboardUI';
+import { ProfessorPainel } from '@/components/dashboard/ProfessorPainel';
+import { AtalhosPeriodo, resolverPeriodo } from '@/components/filters/AtalhosPeriodo';
+import { PeriodoFiltros, useFiltrosUrl } from '@/components/filters/PeriodoFiltros';
+import { ProfessorDetalhe } from '@/types/dashboards';
+import { fmtData } from './admin/formato';
+
+const diaSemana = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString('pt-BR', { weekday: 'short' });
 
 export const ProfessorDashboardPage: React.FC = () => {
   const { user } = useAuthStore();
+  const { filtros } = useFiltrosUrl();
+  const periodo = useMemo(() => resolverPeriodo(filtros), [filtros]);
+  const [detalhe, setDetalhe] = useState<ProfessorDetalhe | null>(null);
+  const [versao, setVersao] = useState(0);
 
   return (
-    <div className="space-y-8 max-w-7xl">
-      <div className="glass p-8 rounded-2xl bg-gradient-to-r from-slate-900 via-slate-900/90 to-emerald-950/40 border border-slate-800 shadow-2xl">
-        <h1 className="text-3xl font-extrabold text-white tracking-tight">
-          Olá, Professor(a) {user?.nome}!
-        </h1>
-        <p className="text-sm text-slate-400 mt-1 max-w-xl">
-          Ambiente para lançamento de notas, diário de presenças, upload de materiais e interação com as turmas.
+    <div className="max-w-7xl space-y-6">
+      <Banner
+        titulo={`Olá, ${user?.nome || 'Professor'}!`}
+        subtitulo="Suas aulas e horas, presença por matéria, atas, materiais e chamadas no período escolhido."
+        onRecarregar={() => setVersao((v) => v + 1)}
+      >
+        <Link to="/professor/aulas" className="flex items-center gap-1.5 rounded-xl bg-nexus-yellow px-4 py-2.5 text-xs font-bold text-ink shadow-lg hover:bg-nexus-yellow-hover">
+          <ClipboardList className="h-4 w-4" /> Diário de Aulas
+        </Link>
+      </Banner>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Secao icone={CalendarClock} titulo="Próximas aulas" subtitulo="Próximos 7 dias" to="/professor/aulas" acao="Registrar aula">
+          {!detalhe ? <p className="text-sm text-slate-500">Carregando...</p> : detalhe.proximas_aulas.length === 0 ? <Vazio>Nenhuma aula prevista para os próximos 7 dias.</Vazio> : (
+            <ul className="max-h-80 space-y-1.5 overflow-y-auto pr-1">
+              {detalhe.proximas_aulas.map((a) => (
+                <li key={a.id} className="flex items-center gap-3 rounded-xl border border-slate-800 bg-slate-950/40 p-2.5">
+                  <div className="w-14 shrink-0 rounded-lg bg-slate-800 py-1 text-center">
+                    <p className="text-[10px] uppercase text-slate-400">{diaSemana(a.data_prevista)}</p>
+                    <p className="text-sm font-black text-white">{a.data_prevista.slice(8, 10)}/{a.data_prevista.slice(5, 7)}</p>
+                  </div>
+                  <div className="min-w-0 text-sm">
+                    <p className="truncate font-semibold text-white">{a.disciplina_nome}</p>
+                    <p className="truncate text-xs text-slate-500">
+                      {a.turma_nome} · aula {a.numero}{a.horario_inicio ? ` · ${a.horario_inicio.slice(0, 5)}` : ''}{a.local_aulas ? ` · ${a.local_aulas}` : ''}
+                    </p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Secao>
+        <CalendarioAulas escopo="professor" titulo="Meu calendário" />
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="flex items-center gap-2 text-sm text-slate-300">
+          <CalendarRange className="h-4 w-4 text-nexus-yellow" />
+          <strong className="text-white">{fmtData(periodo.data_inicio)} a {fmtData(periodo.data_fim)}</strong>
+          {periodo.padrao && <span className="text-slate-500">(padrão: últimos 30 dias)</span>}
         </p>
+        <AtalhosPeriodo />
       </div>
+      <PeriodoFiltros mostrarUnidade={false} />
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
-        <div className="glass p-5 rounded-2xl bg-slate-900/80 border border-slate-800">
-          <div className="flex items-center justify-between text-emerald-400">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">Minhas Disciplinas</span>
-            <BookOpen className="w-4 h-4" />
-          </div>
-          <div className="text-2xl font-black text-white mt-3">4</div>
-        </div>
-
-        <div className="glass p-5 rounded-2xl bg-slate-900/80 border border-slate-800">
-          <div className="flex items-center justify-between text-nexus-yellow">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">Avaliações Pendentes</span>
-            <Award className="w-4 h-4" />
-          </div>
-          <div className="text-2xl font-black text-white mt-3">18</div>
-        </div>
-
-        <div className="glass p-5 rounded-2xl bg-slate-900/80 border border-slate-800">
-          <div className="flex items-center justify-between text-blue-400">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">Próximas Aulas</span>
-            <Clock className="w-4 h-4" />
-          </div>
-          <div className="text-2xl font-black text-white mt-3">Hoje, 19:30</div>
-        </div>
-      </div>
+      <ProfessorPainel key={versao} professorId="me" periodo={periodo} completo onCarregado={setDetalhe} />
     </div>
   );
 };

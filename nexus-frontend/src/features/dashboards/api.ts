@@ -1,0 +1,63 @@
+import { apiClient } from '@/api/client';
+import { baixarArquivo } from '@/lib/download';
+import {
+  AlunoUnidade, CalendarioAulas, ChamadaAula, EscolaDoPolo, Periodo, ProfessorDetalhe, ProfessorUnidade,
+  ResumoAluno, ResumoUnidade, SerieMensalUnidade, TurmaFormacao,
+} from '@/types/dashboards';
+import { AlertaItem } from '@/types/polos';
+
+export interface FiltroAlunos extends Partial<Periodo> {
+  escola_id?: string;
+  busca?: string;
+  situacao?: string;
+  em_risco?: boolean;
+  pagina?: number;
+  limite?: number;
+}
+
+/** Unidade: `polo/{id}` ou `escola/{id}`. */
+export type Unidade = { tipo: 'polo' | 'escola'; id: string };
+const base = (u: Unidade) => `/dashboards/${u.tipo}/${u.id}`;
+
+export const dashboardsApi = {
+  resumo: async (u: Unidade, params: Partial<Periodo> & { escola_id?: string }) =>
+    (await apiClient.get<ResumoUnidade>(`${base(u)}/resumo`, { params })).data,
+
+  serie: async (u: Unidade, params: { escola_id?: string; meses?: number } = {}) =>
+    (await apiClient.get<SerieMensalUnidade[]>(`${base(u)}/serie`, { params })).data,
+
+  turmas: async (u: Unidade, params: { escola_id?: string } = {}) =>
+    (await apiClient.get<TurmaFormacao[]>(`${base(u)}/turmas`, { params })).data,
+
+  alunos: async (u: Unidade, params: FiltroAlunos) =>
+    (await apiClient.get<{ items: AlunoUnidade[]; total: number }>(`${base(u)}/alunos`, { params })).data,
+
+  professores: async (u: Unidade, params: Partial<Periodo> & { escola_id?: string }) =>
+    (await apiClient.get<ProfessorUnidade[]>(`${base(u)}/professores`, { params })).data,
+
+  escolasDoPolo: async (poloId: string, params: Partial<Periodo>) =>
+    (await apiClient.get<EscolaDoPolo[]>(`/dashboards/polo/${poloId}/escolas`, { params })).data,
+
+  /** `professorId = 'me'` para o professor logado. */
+  professorDetalhe: async (professorId: string, params: Partial<Periodo>) =>
+    (await apiClient.get<ProfessorDetalhe>(`/dashboards/professor/${professorId}/detalhe`, { params, timeout: 30000 })).data,
+
+  chamada: async (professorId: string, aulaId: string) =>
+    (await apiClient.get<ChamadaAula>(`/dashboards/professor/${professorId}/aulas/${aulaId}/chamada`)).data,
+
+  baixarMaterial: async (professorId: string, materialId: string, nome: string) => {
+    const { data } = await apiClient.get<Blob>(
+      `/dashboards/professor/${professorId}/materiais/${materialId}/arquivo`, { responseType: 'blob', timeout: 60000 },
+    );
+    baixarArquivo(data, nome);
+  },
+
+  /** Alertas de licenças já existentes (RN-04): /polos|escolas/{id}/dashboard/alertas. */
+  alertasLicencas: async (u: Unidade) =>
+    (await apiClient.get<{ total: number; items: AlertaItem[] }>(`/${u.tipo === 'polo' ? 'polos' : 'escolas'}/${u.id}/dashboard/alertas`)).data,
+
+  aluno: async () => (await apiClient.get<ResumoAluno>('/dashboards/aluno/me/resumo')).data,
+
+  calendario: async (params: { mes: string; polo_id?: string; escola_id?: string; escopo?: 'professor' | 'aluno' }) =>
+    (await apiClient.get<CalendarioAulas>('/dashboards/calendario', { params })).data,
+};

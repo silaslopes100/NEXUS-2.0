@@ -10,6 +10,7 @@ import {
   cargaHorariaApi,
   erroApi,
 } from '@/features/carga_horaria/api';
+import { MesesLetivos } from '@/components/calendario/CalendarioMensal';
 
 const inputCls = 'w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white outline-none focus:border-blue-500';
 const labelCls = 'mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500';
@@ -264,22 +265,7 @@ export const CalendariosPage: React.FC = () => {
               </div>
               <button type="button" aria-label="Fechar" onClick={() => setPrevia(null)} className="rounded-xl border border-slate-700 p-2 text-slate-400 hover:text-white"><X className="h-5 w-5" /></button>
             </div>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {previa.datas.meses.map((m) => {
-                const [ano, mes] = m.mes.split('-');
-                return (
-                  <div key={m.mes} className={`rounded-xl border p-3 ${m.recesso ? 'border-slate-800 bg-slate-950/30 opacity-60' : m.quinta_semana.length ? 'border-amber-500/40 bg-amber-500/5' : 'border-slate-800 bg-slate-950/40'}`}>
-                    <p className="text-sm font-bold text-white">{MESES[Number(mes) - 1]} {ano}</p>
-                    <p className="text-xs text-slate-500">{m.recesso ? 'Recesso' : `${m.datas.length} dia(s) de aula${m.quinta_semana.length ? ' · 5 semanas' : ''}`}</p>
-                    <div className="mt-2 flex flex-wrap gap-1">
-                      {m.datas.map((d) => (
-                        <span key={d} className={`rounded-md px-1.5 py-0.5 text-[11px] ${m.quinta_semana.includes(d) ? 'bg-amber-500/20 text-amber-200' : 'bg-slate-800 text-slate-200'}`}>{d.slice(8, 10)}</span>
-                      ))}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
+            <MesesLetivos meses={previa.datas.meses} />
           </section>
         </div>
       )}
