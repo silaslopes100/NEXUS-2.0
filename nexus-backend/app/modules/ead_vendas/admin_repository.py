@@ -4,6 +4,7 @@ from __future__ import annotations
 import uuid
 from typing import Any, Dict, List, Optional, Tuple
 
+from app.core.busca import like_matricula, sql_matricula
 from app.core.database import get_db_cursor
 from app.modules.ava.repository import _limpar, uuid_valido
 
@@ -154,10 +155,11 @@ class PostgresGestaoEadRepository:
     def listar_matriculas(self, f: Dict[str, Any], limite: int, offset: int) -> Tuple[int, List[Dict[str, Any]]]:
         conds, p = ["a.modalidade = 'ead'"], {}
         if f.get("busca"):
-            conds.append("""(u.nome ILIKE %(q)s OR u.sobrenome ILIKE %(q)s OR CONCAT(u.nome, ' ', u.sobrenome) ILIKE %(q)s
-                             OR u.email ILIKE %(q)s OR a.numero_matricula ILIKE %(q)s
+            conds.append(f"""(u.nome ILIKE %(q)s OR u.sobrenome ILIKE %(q)s OR CONCAT(u.nome, ' ', u.sobrenome) ILIKE %(q)s
+                             OR u.email ILIKE %(q)s OR {sql_matricula('a.numero_matricula', '%(qm)s')}
                              OR regexp_replace(COALESCE(u.cpf, ''), '[^0-9]', '', 'g') LIKE %(qd)s)""")
             p["q"] = f"%{f['busca'].strip()}%"
+            p["qm"] = like_matricula(f["busca"])
             p["qd"] = f"%{''.join(ch for ch in f['busca'] if ch.isdigit()) or '#'}%"
         for chave, coluna in (("tipo", "m.tipo"), ("origem", "m.origem"), ("status", "m.status")):
             if f.get(chave):
@@ -222,13 +224,14 @@ class PostgresGestaoEadRepository:
         digitos = "".join(ch for ch in q if ch.isdigit())
         with get_db_cursor() as cur:
             cur.execute(
-                """SELECT a.id AS aluno_id, TRIM(CONCAT(u.nome, ' ', u.sobrenome)) AS nome, u.email, u.cpf, a.numero_matricula
+                f"""SELECT a.id AS aluno_id, TRIM(CONCAT(u.nome, ' ', u.sobrenome)) AS nome, u.email, u.cpf, a.numero_matricula
                      FROM alunos a JOIN usuarios u ON u.id = a.usuario_id
                     WHERE a.modalidade = 'ead'
-                      AND (CONCAT(u.nome, ' ', u.sobrenome) ILIKE %(q)s OR u.email ILIKE %(q)s OR a.numero_matricula ILIKE %(q)s
+                      AND (CONCAT(u.nome, ' ', u.sobrenome) ILIKE %(q)s OR u.email ILIKE %(q)s
+                           OR {sql_matricula('a.numero_matricula', '%(qm)s')}
                            OR (%(d)s <> '' AND regexp_replace(COALESCE(u.cpf, ''), '[^0-9]', '', 'g') LIKE %(dl)s))
                     ORDER BY u.nome LIMIT 20""",
-                {"q": f"%{q.strip()}%", "d": digitos, "dl": f"%{digitos}%"},
+                {"q": f"%{q.strip()}%", "qm": like_matricula(q), "d": digitos, "dl": f"%{digitos}%"},
             )
             return [_limpar(r) for r in cur.fetchall()]
 
@@ -277,8 +280,10 @@ class PostgresGestaoEadRepository:
             conds.append("ev.turma_id = %(turma)s::uuid")
             p["turma"] = f["turma_id"]
         if f.get("busca"):
-            conds.append("(CONCAT(u.nome, ' ', u.sobrenome) ILIKE %(q)s OR a.numero_matricula ILIKE %(q)s OR d.nome ILIKE %(q)s)")
+            conds.append(f"(CONCAT(u.nome, ' ', u.sobrenome) ILIKE %(q)s OR {sql_matricula('a.numero_matricula', '%(qm)s')} "
+                         "OR d.nome ILIKE %(q)s)")
             p["q"] = f"%{f['busca'].strip()}%"
+            p["qm"] = like_matricula(f["busca"])
         if f.get("data_inicio"):
             conds.append("ev.data >= %(di)s::date")
             p["di"] = f["data_inicio"]

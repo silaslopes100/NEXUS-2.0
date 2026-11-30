@@ -9,6 +9,7 @@ from typing import Any, Callable, Dict, List, Optional, Protocol, Tuple
 
 from psycopg2.errors import UniqueViolation
 
+from app.core.busca import like_matricula, sql_matricula
 from app.core.database import get_db_cursor
 
 DIAS_CHURN = 365  # RN-05: mais de 1 ano sem movimentação
@@ -165,10 +166,10 @@ class PostgresTransferenciasRepository:
         conds = [
             "a.status = 'ativo'",
             "(lower(concat_ws(' ', u.nome, u.sobrenome)) LIKE %s"
-            " OR lower(coalesce(a.numero_matricula, '')) LIKE %s"
+            f" OR {sql_matricula('a.numero_matricula')}"
             " OR lower(coalesce(u.email, '')) LIKE %s)",
         ]
-        params: List[Any] = [like, like, like]
+        params: List[Any] = [like, like_matricula(q), like]
         # Alunos EAD não têm polo: qualquer unidade pode pedir a migração deles.
         if escola_id:
             conds.append("(a.modalidade = 'ead' OR a.escola_id = %s)")
@@ -189,10 +190,10 @@ class PostgresTransferenciasRepository:
             {_ALUNO_SELECT}
             WHERE a.status = 'desistente'
               AND (lower(concat_ws(' ', u.nome, u.sobrenome)) LIKE %s
-                   OR lower(coalesce(a.numero_matricula, '')) LIKE %s)
+                   OR {sql_matricula('a.numero_matricula')})
             ORDER BY nome LIMIT %s
             """,
-            (like, like, limit),
+            (like, like_matricula(q), limit),
         )
 
     def get_polo(self, polo_id: str) -> Optional[Dict[str, Any]]:
@@ -278,9 +279,9 @@ class PostgresTransferenciasRepository:
             like = f"%{q.strip().lower()}%"
             conds.append(
                 "(lower(concat_ws(' ', u.nome, u.sobrenome)) LIKE %s"
-                " OR lower(coalesce(a.numero_matricula, '')) LIKE %s)"
+                f" OR {sql_matricula('a.numero_matricula')})"
             )
-            params.extend([like, like])
+            params.extend([like, like_matricula(q)])
         where = f"WHERE {' AND '.join(conds)}" if conds else ""
         with get_db_cursor() as cur:
             cur.execute(f"SELECT COUNT(*) AS total {_SOLICITACAO_FROM} {where}", tuple(params))

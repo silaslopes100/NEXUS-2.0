@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Protocol, Tuple
 
+from app.core.busca import like_matricula, sql_matricula
 from app.core.database import get_db_cursor
 
 LICENCAS_REINGRESSO = 2  # RN-04: cobradas do Polo de destino
@@ -171,10 +172,10 @@ class PostgresAlunosGestaoRepository:
             digitos = "".join(filter(str.isdigit, termo))
             conds.append(
                 "(lower(concat_ws(' ', u.nome, u.sobrenome)) LIKE %s OR lower(u.email) LIKE %s "
-                "OR lower(a.numero_matricula) LIKE %s "
+                f"OR {sql_matricula('a.numero_matricula')} "
                 "OR regexp_replace(coalesce(u.cpf, ''), '[^0-9]', '', 'g') LIKE %s)"
             )
-            params.extend([like, like, like, f"%{digitos}%" if digitos else "sem-digitos"])
+            params.extend([like, like, like_matricula(termo), f"%{digitos}%" if digitos else "sem-digitos"])
         where = f"WHERE {' AND '.join(conds)}" if conds else ""
         encerradas = ", ".join(f"'{situacao}'" for situacao in _ENCERRADAS)
 

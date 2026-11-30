@@ -5,6 +5,7 @@ import uuid
 from datetime import date, datetime, time, timedelta, timezone
 from typing import Any, Dict, List, Optional, Protocol, Sequence, Tuple
 
+from app.core.busca import like_matricula, sql_matricula
 from app.core.database import get_db_cursor
 from app.modules.estagios.schemas import FiltrosRelatorio, FiltrosSubmissoes
 
@@ -248,9 +249,9 @@ class PostgresEstagiosRepository:
             conds.append("s.enviado_em < %s")
             params.append(fim)
         if filtros.busca:
-            conds.append("(lower(concat_ws(' ', u.nome, u.sobrenome)) LIKE %s OR a.numero_matricula ILIKE %s)")
+            conds.append(f"(lower(concat_ws(' ', u.nome, u.sobrenome)) LIKE %s OR {sql_matricula('a.numero_matricula')})")
             termo = f"%{filtros.busca.lower()}%"
-            params.extend([termo, termo])
+            params.extend([termo, like_matricula(filtros.busca)])
         where = f"WHERE {' AND '.join(conds)}" if conds else ""
         with get_db_cursor() as cur:
             cur.execute(f"SELECT COUNT(*) AS n FROM estagio_submissoes s {_ALUNO_JOINS} {where}", params)

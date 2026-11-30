@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.core.config import settings
+from app.core.busca import like_matricula, sql_matricula
 from app.core.database import get_db_cursor
 from app.modules.auth.dependencies import get_current_user, require_role
 from app.modules.auth.roles import perfil_do_usuario
@@ -886,9 +887,9 @@ async def frequencia_unidade(
         params.append(turma_id)
     if busca and busca.strip():
         conds.append("(lower(concat_ws(' ', aluno_usuario.nome, aluno_usuario.sobrenome)) LIKE %s "
-                     "OR aluno.numero_matricula ILIKE %s)")
+                     f"OR {sql_matricula('aluno.numero_matricula')})")
         termo = f"%{busca.strip().lower()}%"
-        params.extend([termo, termo])
+        params.extend([termo, like_matricula(busca)])
 
     with get_db_cursor() as cur:
         cur.execute(
