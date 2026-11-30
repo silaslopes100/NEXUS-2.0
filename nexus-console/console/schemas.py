@@ -160,3 +160,7 @@ class NovaAtualizacao(BaseModel):
 
 class Desfazer(BaseModel):
     confirmacao: str
+
+
+class ConfirmacaoExclusao(BaseModel):
+    confirmacao: str

@@ -112,6 +112,29 @@ def atualizar_cliente(cliente_id: str, nome: str, status: str, observacoes: Opti
           (nome.strip(), status, observacoes, cliente_id))
 
 
+# Tarefas que impedem excluir o cliente: qualquer uma rodando ou esperando, e provisionamento que não
+# terminou (os recursos já criados na Neon/Vercel precisam ser desfeitos antes, senão ficam órfãos).
+_JOB_IMPEDE_EXCLUSAO = """
+    j.cliente_id = c.id AND (j.status IN ('pendente', 'em_andamento', 'aguardando_acao')
+                             OR (j.tipo = 'provisionamento' AND j.status NOT IN ('concluido', 'cancelado')))
+"""
+
+
+def impedimento_exclusao(cliente_id: str) -> Optional[Dict[str, Any]]:
+    return _um(f"SELECT j.tipo, j.status FROM jobs j JOIN clientes c ON c.id = j.cliente_id "
+               f"WHERE c.id = %s AND {_JOB_IMPEDE_EXCLUSAO} LIMIT 1", (cliente_id,))
+
+
+def excluir_cliente(cliente_id: str) -> bool:
+    """Apaga o cliente e tudo dele no Console (instalação, versões, logos, tarefas).
+
+    A auditoria fica (cliente_id vira NULL). Não exclui se surgiu uma tarefa que impede (checagem atômica).
+    """
+    linha = _um(f"DELETE FROM clientes c WHERE c.id = %s AND NOT EXISTS (SELECT 1 FROM jobs j WHERE {_JOB_IMPEDE_EXCLUSAO}) "
+                "RETURNING c.id", (cliente_id,))
+    return linha is not None
+
+
 def slug_em_uso(slug: str) -> bool:
     return _um("SELECT 1 AS x FROM clientes WHERE slug = %s", (slug,)) is not None
 

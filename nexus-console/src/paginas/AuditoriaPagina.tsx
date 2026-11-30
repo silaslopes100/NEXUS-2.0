@@ -10,6 +10,7 @@ const ROTULOS: Record<string, string> = {
   operador_criado: 'Operador criado',
   cliente_criado: 'Cliente cadastrado',
   cliente_editado: 'Cliente editado',
+  cliente_excluido: 'Cliente excluído',
   instalacao_salva: 'Instalação salva',
   arquivo_enviado: 'Arquivo de marca enviado',
   config_salva: 'Configuração salva',
@@ -24,6 +25,7 @@ const resumo = (r: RegistroAuditoria) => {
   if (r.acao === 'config_salva') return `v${d.versao} (${d.edicao === 'ead' ? 'Só EAD' : 'Completo'})`;
   if (r.acao === 'arquivo_enviado') return String(d.tipo ?? '');
   if (r.acao === 'login_falhou') return String(d.email ?? '');
+  if (r.acao === 'cliente_excluido') return `${d.nome} (${d.slug})`;
   return '';
 };
 
@@ -62,7 +64,8 @@ export const TabelaAuditoria: React.FC<{ clienteId?: string }> = ({ clienteId })
               </td>
               {!clienteId && (
                 <td className="px-4 py-2">
-                  {r.cliente_id ? <Link className="text-indigo-300 hover:underline" to={`/clientes/${r.cliente_id}`}>{r.cliente_nome}</Link> : '—'}
+                  {r.cliente_id ? <Link className="text-indigo-300 hover:underline" to={`/clientes/${r.cliente_id}`}>{r.cliente_nome}</Link>
+                    : r.acao === 'cliente_excluido' ? <span className="text-slate-500 line-through">{String(r.detalhes?.nome ?? '')}</span> : '—'}
                 </td>
               )}
               <td className="px-4 py-2 font-mono text-xs text-slate-500">{r.ip ?? '—'}</td>

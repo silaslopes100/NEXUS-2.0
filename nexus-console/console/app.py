@@ -15,7 +15,9 @@ from console.config import config
 from console.instalacao_api import ClienteInstalacao, ErroInstalacao
 from console.nexus_db import catalogo_embutido
 from console.publicacao import ErroPublicacao, publicar
-from console.schemas import ClienteEdicao, ClienteNovo, ConfigDados, InstalacaoDados, Login, TesteInstalacao
+from console.schemas import (
+    ClienteEdicao, ClienteNovo, ConfigDados, ConfirmacaoExclusao, InstalacaoDados, Login, TesteInstalacao,
+)
 from console.seguranca import (
     COOKIE_SESSAO, cifrar, conferir_senha, conferir_totp, decifrar, emitir_sessao, ler_sessao,
 )
@@ -159,6 +161,40 @@ async def editar_cliente(cliente_id: str, dados: ClienteEdicao, request: Request
     await run_in_threadpool(repo.atualizar_cliente, cliente_id, dados.nome, dados.status, dados.observacoes)
     await run_in_threadpool(repo.auditar, str(op["id"]), "cliente_editado", cliente_id, dados.model_dump(), _ip(request))
     return await run_in_threadpool(_cliente_ou_404, cliente_id)
+
+
+_MOTIVO_IMPEDIMENTO = {
+    "provisionamento": "Há um provisionamento não concluído. Desfaça-o na aba Provisionamento antes de excluir.",
+    "atualizacao": "Há uma atualização em andamento para este cliente. Espere terminar ou cancele o lote.",
+}
+
+
+@privado.post("/clientes/{cliente_id}/excluir")
+async def excluir_cliente(cliente_id: str, dados: ConfirmacaoExclusao, request: Request,
+                          op: Dict[str, Any] = Depends(operador_atual)) -> Dict[str, Any]:
+    """Remove o cliente do Console. A instalação dele (banco, projetos, dados da escola) NÃO é apagada."""
+    cliente = await run_in_threadpool(_cliente_ou_404, cliente_id)
+    if dados.confirmacao != cliente["slug"]:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail="Digite o identificador do cliente para confirmar.")
+    impedimento = await run_in_threadpool(repo.impedimento_exclusao, cliente_id)
+    if impedimento:
+        raise HTTPException(status.HTTP_409_CONFLICT, detail=_MOTIVO_IMPEDIMENTO[impedimento["tipo"]])
+
+    inst = await run_in_threadpool(repo.instalacao, cliente_id) or {}
+    recursos = [texto for texto in (
+        inst.get("api_url") and f"API {inst['api_url']}",
+        inst.get("front_url") and f"Frontend {inst['front_url']}",
+        inst.get("vercel_api_nome") and f"Projeto Vercel {inst['vercel_api_nome']}",
+        inst.get("vercel_front_nome") and f"Projeto Vercel {inst['vercel_front_nome']}",
+        inst.get("neon_projeto_id") and f"Projeto Neon {inst['neon_projeto_id']}",
+    ) if texto]
+    if not await run_in_threadpool(repo.excluir_cliente, cliente_id):
+        raise HTTPException(status.HTTP_409_CONFLICT, detail="Uma tarefa começou para este cliente agora; tente de novo.")
+    # cliente_id nulo: o registro já não existe; os detalhes guardam quem era.
+    await run_in_threadpool(repo.auditar, str(op["id"]), "cliente_excluido", None,
+                            {"cliente_id": cliente_id, "nome": cliente["nome"], "slug": cliente["slug"],
+                             "instalacao_id": inst.get("instalacao_id"), "recursos_mantidos": recursos}, _ip(request))
+    return {"excluido": True, "recursos_mantidos": recursos}
 
 
 # ------------------------------------------------------------------ instalação do cliente
