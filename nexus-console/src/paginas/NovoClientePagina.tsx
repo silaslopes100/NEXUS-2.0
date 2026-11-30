@@ -28,7 +28,7 @@ export const NovoClientePagina: React.FC = () => {
     setSalvando(true);
     try {
       const cliente = await api.post<Cliente>('/clientes', { nome, slug, observacoes: observacoes || null });
-      navigate(`/clientes/${cliente.id}/instalacao`);
+      navigate(`/clientes/${cliente.id}/configuracao`);
     } catch (err) {
       setErro((err as Error).message);
     } finally {

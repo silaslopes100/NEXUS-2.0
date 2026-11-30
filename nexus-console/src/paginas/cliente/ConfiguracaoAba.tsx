@@ -54,7 +54,6 @@ export const ConfiguracaoAba: React.FC<{ cliente: Cliente; aoSalvar: () => void 
   const [salva, setSalva] = useState<number | null>(null);
 
   useEffect(() => {
-    if (!cliente.api_url) return;
     (async () => {
       try {
         const cat = await api.get<Catalogo>(`/clientes/${cliente.id}/catalogo`);
@@ -78,9 +77,6 @@ export const ConfiguracaoAba: React.FC<{ cliente: Cliente; aoSalvar: () => void 
     [catalogo, dados],
   );
 
-  if (!cliente.api_url) {
-    return <p className="cartao text-sm text-slate-400">Conecte a <Link to="../instalacao" className="text-indigo-300 underline">instalação</Link> primeiro: as opções de módulos vêm dela.</p>;
-  }
   if (erro && !dados) return <p className="text-sm text-red-300">{erro}</p>;
   if (!catalogo || !dados) return <Loader2 className="h-5 w-5 animate-spin text-slate-400" />;
 

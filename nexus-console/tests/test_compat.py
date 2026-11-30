@@ -74,3 +74,18 @@ def test_previa_do_console_usa_a_mesma_paleta_do_nexus(arquivo):
     original = (BACKEND.parent / "nexus-frontend" / arquivo).read_text(encoding="utf-8")
     copia = (CONSOLE / arquivo).read_text(encoding="utf-8")
     assert copia == original, "Copie nexus-frontend/src/lib/tema.ts para nexus-console/src/lib/tema.ts"
+
+
+def test_copia_do_nexus_no_console_esta_em_dia():
+    """console/nexus_db = base, seed, migrar.py, migrações e catálogo do nexus-backend (mesma versão)."""
+    from console import nexus_db
+
+    origem = nexus_db.ORIGEM_PADRAO
+    esperados = nexus_db.arquivos_da_origem(origem)
+    copiados = sorted(p.relative_to(nexus_db.COPIA).as_posix() for p in nexus_db.COPIA.rglob("*")
+                      if p.is_file() and p.suffix in (".sql", ".py"))
+    assert copiados == sorted(esperados), "Rode: python -m console.cli sincronizar-nexus"
+    for relativo in esperados:
+        assert (nexus_db.COPIA / relativo).read_bytes() == (origem / relativo).read_bytes(), (
+            f"{relativo} desatualizado. Rode: python -m console.cli sincronizar-nexus")
+    assert nexus_db.catalogo_embutido() == nexus_db.catalogo_da_origem(origem)

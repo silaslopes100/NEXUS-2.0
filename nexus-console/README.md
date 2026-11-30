@@ -46,7 +46,37 @@ Interface e API ficam **no mesmo projeto e no mesmo domínio**: a sessão é um 
    O segundo comando imprime o segredo TOTP para cadastrar no app autenticador.
 5. Restrinja o acesso ao domínio do Console (Vercel → Deployment Protection, se possível).
 
-## Cliente novo (enquanto o provisionamento automático não existe)
+## Cliente novo, automático
+
+Pré-requisitos no Console: `CONSOLE_NEON_API_KEY` (e `CONSOLE_NEON_ORG_ID` se a conta Neon for de
+organização), `CONSOLE_VERCEL_TOKEN` e `CONSOLE_VERCEL_TEAM_ID`, `CONSOLE_GIT_REPO` (dono/repositorio, já
+autorizado na integração GitHub da Vercel) e `CRON_SECRET`. Confira com `python -m console.cli verificar-provedores`.
+**Plano Vercel Pro** (o Hobby não permite uso comercial e o cron do Console roda a cada 5 minutos).
+
+1. **Novo cliente** → **Configuração** (marca, cores, logos, edição, módulos) → **Salvar nova versão**.
+2. **Provisionamento**: nome e e-mail do administrador da escola, domínios opcionais → **Criar instalação**.
+3. O Console executa e mostra cada passo: banco na Neon → tabelas + administrador convidado → projetos da
+   API e do frontend na Vercel (com deploy por push desligado) → variáveis de ambiente (segredos gerados na
+   hora) → **ação manual: Blob stores** (instruções na tela, depois "Já fiz") → deploy da API → conexão
+   assinada → marca publicada → deploy do frontend → verificação.
+4. Ao terminar, **Mostrar link do convite** e envie ao administrador (vale 72 h).
+
+Se um passo falhar, corrija a causa e **Tentar de novo**: o que já foi criado é reaproveitado. Um
+provisionamento não concluído pode ser **desfeito** (exclui os projetos da Vercel e o banco da Neon).
+
+## Atualizações
+
+Os clientes ficam na versão do NEXUS em que o **Console** está publicado (`VERCEL_GIT_COMMIT_SHA` do
+deploy do Console). Depois de publicar o Console com código novo, em **Atualizações** selecione os
+clientes: para cada um, em sequência, o Console aplica as migrações pendentes no banco, publica a API e
+depois o frontend daquele commit, parando no primeiro erro. Por isso migrações novas precisam ser
+**compatíveis com a versão anterior** (só acrescentar; remover em uma versão seguinte).
+
+O Console carrega uma cópia de `db/`, `scripts/migrar.py`, `scripts/migrations/` e do catálogo de módulos
+do nexus-backend em `console/nexus_db/`. A cada migração nova no NEXUS: `python -m console.cli sincronizar-nexus`
+(o teste `tests/test_compat.py` falha se esquecer).
+
+## Cliente novo, manual (sem tokens da Neon/Vercel)
 
 1. Crie a instalação do cliente seguindo o [DEPLOY_VERCEL.md](../DEPLOY_VERCEL.md): banco vazio +
    `python scripts/migrar.py novo ...`, projetos Vercel da API e do frontend.

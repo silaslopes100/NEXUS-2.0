@@ -144,3 +144,72 @@ export interface RegistroAuditoria {
 
 export const dataHora = (valor?: string | null) =>
   valor ? new Date(valor).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '—';
+
+// ------------------------------------------------------------------ provisionamento e atualizações
+
+export type StatusJob = 'pendente' | 'em_andamento' | 'aguardando_acao' | 'concluido' | 'falhou' | 'cancelado';
+
+export interface EventoJob {
+  id: number;
+  passo: string | null;
+  nivel: 'info' | 'aviso' | 'erro';
+  mensagem: string;
+  criado_em: string;
+}
+
+export interface Job {
+  id: string;
+  tipo: 'provisionamento' | 'atualizacao';
+  cliente_id: string;
+  cliente_nome?: string | null;
+  lote_id: string | null;
+  status: StatusJob;
+  passo: string;
+  erro: string | null;
+  tentativas: number;
+  criado_em: string;
+  concluido_em: string | null;
+  tem_convite: boolean;
+  passos: { chave: string; titulo: string }[];
+  acao_manual?: string;
+  api_url?: string;
+  front_url?: string;
+  admin_email?: string;
+  versao?: string;
+  eventos?: EventoJob[];
+}
+
+export interface SituacaoProvedores {
+  pendencias: string[];
+  versao: string | null;
+  repositorio: string | null;
+  ref: string;
+  regiao_neon: string;
+}
+
+export interface ClienteProvisionado {
+  cliente_id: string;
+  nome: string;
+  slug: string;
+  api_url: string;
+  front_url: string | null;
+  status: 'ativo' | 'suspenso';
+  versao_publicada: string | null;
+  ultimo_status: (StatusInstalacao & { ok?: boolean }) | null;
+  ultimo_status_em: string | null;
+  tem_banco: boolean;
+  tem_projetos: boolean;
+}
+
+export interface PainelAtualizacoes {
+  versao: string | null;
+  ref: string;
+  pendencias: string[];
+  clientes: ClienteProvisionado[];
+  lotes: { lote_id: string; criado_em: string; total: number; concluidos: number; falhas: number; restantes: number; versao: string }[];
+}
+
+export interface Lote {
+  lote_id: string;
+  jobs: Job[];
+}

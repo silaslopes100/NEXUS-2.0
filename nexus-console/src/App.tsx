@@ -1,12 +1,13 @@
 import React from 'react';
 import { Link, NavLink, Navigate, Route, Routes } from 'react-router-dom';
-import { Building2, Loader2, LogOut, ScrollText, ShieldCheck } from 'lucide-react';
+import { Building2, Loader2, LogOut, RefreshCw, ScrollText, ShieldCheck } from 'lucide-react';
 import { useSessao } from '@/sessao';
 import { LoginPagina } from '@/paginas/LoginPagina';
 import { ClientesPagina } from '@/paginas/ClientesPagina';
 import { NovoClientePagina } from '@/paginas/NovoClientePagina';
 import { ClientePagina } from '@/paginas/ClientePagina';
 import { AuditoriaPagina } from '@/paginas/AuditoriaPagina';
+import { AtualizacoesPagina } from '@/paginas/AtualizacoesPagina';
 
 const itemMenu = ({ isActive }: { isActive: boolean }) =>
   `flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium ${isActive ? 'bg-slate-800 text-white' : 'text-slate-400 hover:text-white'}`;
@@ -32,6 +33,7 @@ export const App: React.FC = () => {
           </Link>
           <nav className="flex items-center gap-1">
             <NavLink to="/" end className={itemMenu}><Building2 className="h-4 w-4" /> Clientes</NavLink>
+            <NavLink to="/atualizacoes" className={itemMenu}><RefreshCw className="h-4 w-4" /> Atualizações</NavLink>
             <NavLink to="/auditoria" className={itemMenu}><ScrollText className="h-4 w-4" /> Auditoria</NavLink>
           </nav>
           <div className="flex items-center gap-3 text-sm text-slate-400">
@@ -47,6 +49,7 @@ export const App: React.FC = () => {
           <Route path="/" element={<ClientesPagina />} />
           <Route path="/clientes/novo" element={<NovoClientePagina />} />
           <Route path="/clientes/:clienteId/*" element={<ClientePagina />} />
+          <Route path="/atualizacoes" element={<AtualizacoesPagina />} />
           <Route path="/auditoria" element={<AuditoriaPagina />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
