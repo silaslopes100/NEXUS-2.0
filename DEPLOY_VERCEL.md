@@ -143,6 +143,42 @@ As rotinas em `nexus-backend/batch/` são scripts de execução separada e não
 viram processos persistentes ao publicar a API como função Vercel. Planeje sua
 execução fora do ciclo de requisição.
 
+## Escola nova: banco do zero e migrações rastreadas
+
+Uma escola nova começa num banco PostgreSQL **vazio**:
+
+```
+python scripts/migrar.py novo --dsn <DSN do banco vazio> --admin-email admin@escola.com.br     --admin-nome "Nome Sobrenome" --url-frontend https://app.escola.com.br
+```
+
+Em uma transação, o comando aplica [`db/base.sql`](./nexus-backend/db/base.sql) (estrutura final,
+sem dados nem tabelas do legado), [`db/seed.sql`](./nexus-backend/db/seed.sql) (perfis,
+permissões, gateways, regra de pagamento padrão, calendário padrão e conquistas) e cria o primeiro
+administrador **sem senha**: o comando imprime o link de convite (válido por 72 h) para ele definir
+a própria senha. Se algo falhar, o banco continua vazio. Em seguida aplica as migrações posteriores
+à base.
+
+O controle fica na tabela `schema_migrations`. Depois de publicar código com migrações novas:
+
+```
+python scripts/migrar.py status  --dsn <DSN>
+python scripts/migrar.py aplicar --dsn <DSN>
+```
+
+Regras para migrações novas (número maior que o indicado em `-- inclui-migracoes-ate:` no topo
+de `db/base.sql`): **sem `BEGIN`/`COMMIT`** (o `migrar.py` abre a transação e grava o registro
+junto; uma migração que falha não deixa nada para trás) e, de preferência, idempotentes. O
+`migrar.py` recusa bancos que existiam antes deste controle: a migração de clientes existentes é
+tratada caso a caso.
+
+A base é regenerada a partir de um banco atualizado com
+`python scripts/gerar_base.py --pg-dump <pg_dump 18> --ultima-migracao <última aplicada>`
+(conexão somente leitura). `--verificar` só compara e acusa se o banco divergiu de `db/base.sql`.
+
+Testes de integração com PostgreSQL real: defina `NEXUS_TEST_POSTGRES_DSN` com um servidor de
+**teste** em que o usuário possa criar bancos. `tests/test_escola_nova_postgres.py` cria uma escola
+do zero, testa o controle de migrações e chama todas as rotas GET da API como admin.
+
 ## Marca, tema e módulos da instalação (white-label)
 
 A marca (nome, logo, ícones, cores), a edição (Completo ou Só EAD) e os perfis e módulos
@@ -165,7 +201,8 @@ marca, em vez de publicar com a marca padrão. Depois de trocar nome, logo ou co
 deploy do frontend; o restante da marca (logo nas telas, cores, menus) é aplicado em até 1 minuto,
 sem deploy.
 
-Enquanto o Console não existe, publique com
+O Console (ferramenta interna da equipe, em [`nexus-console/`](./nexus-console/README.md)) cadastra os
+clientes e publica essa configuração com prévia, versões e auditoria. Sem ele, publique com
 `python scripts/publicar_config.py publicar --api <URL da API> --instalacao <INSTALACAO_ID> --config <arquivo.json>`
 (opções `--logo`, `--logo-negativo` e `--icone`), com a chave privada em `CONSOLE_PRIVATE_KEY`.
 
