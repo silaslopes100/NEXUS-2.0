@@ -13,7 +13,7 @@ import {
   Trophy,
   Zap,
 } from 'lucide-react';
-import { urlArquivo } from '@/lib/uploadDireto';
+import { UserAvatar } from '@/components/avatar/UserAvatar';
 import { Conquista, Nivel, RankingItem } from '../../alunoApi';
 
 const ICONES: Record<string, React.ElementType> = {
@@ -109,14 +109,16 @@ export const StreakChip: React.FC<{ dias: number; hoje: boolean }> = ({ dias, ho
 
 const MEDALHAS = ['#FACC15', '#CBD5E1', '#F59E0B'];
 
-const Avatar: React.FC<{ item: RankingItem; tamanho?: string }> = ({ item, tamanho = 'h-9 w-9' }) =>
-  item.foto_url ? (
-    <img src={urlArquivo(item.foto_url)} alt="" className={`${tamanho} shrink-0 rounded-full object-cover`} />
-  ) : (
-    <span className={`${tamanho} flex shrink-0 items-center justify-center rounded-full bg-blue-600/30 text-xs font-bold text-blue-100`}>
-      {item.nome.slice(0, 1).toUpperCase()}
-    </span>
-  );
+// A foto de perfil é servida pela API autenticada (foto_url é só o nome do arquivo): o UserAvatar busca com o token.
+const Avatar: React.FC<{ item: RankingItem; tamanho?: string }> = ({ item, tamanho = 'h-9 w-9' }) => (
+  <UserAvatar
+    usuarioId={item.usuario_id}
+    fotoUrl={item.foto_url}
+    nome={item.nome}
+    className={`${tamanho} shrink-0 rounded-full text-xs`}
+    fallbackClassName="bg-blue-600/30 font-bold text-blue-100"
+  />
+);
 
 /** Lista do ranking (com destaque para o próprio aluno). */
 export const RankingLista: React.FC<{ itens: RankingItem[]; minha?: RankingItem | null; compacto?: boolean }> = ({ itens, minha, compacto }) => (
