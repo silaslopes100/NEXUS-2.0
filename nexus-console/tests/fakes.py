@@ -107,3 +107,52 @@ class FakeVercel:
 
     async def excluir_projeto(self, projeto_id: str) -> None:
         self.projetos.pop(projeto_id)
+
+
+class FakeAsaas:
+    """Asaas simulado: clientes e cobranças em memória; ``pagar`` gera o corpo do webhook."""
+
+    def __init__(self):
+        from console.asaas import CobrancaAsaas
+
+        self._Cobranca = CobrancaAsaas
+        self.clientes: Dict[str, Dict[str, Any]] = {}
+        self.cobrancas: Dict[str, Dict[str, Any]] = {}
+        self.canceladas: List[str] = []
+        self.recebidas_em_dinheiro: List[str] = []
+
+    async def conferir_credenciais(self) -> None:
+        return None
+
+    async def obter_ou_criar_cliente(self, nome, documento, email, telefone, referencia) -> str:
+        for cid, c in self.clientes.items():
+            if c["documento"] == documento:
+                return cid
+        cid = f"cus_{uuid.uuid4().hex[:8]}"
+        self.clientes[cid] = {"nome": nome, "documento": documento, "email": email}
+        return cid
+
+    async def criar_cobranca(self, cliente_asaas, valor, vencimento, meio, descricao, referencia):
+        pid = f"pay_{uuid.uuid4().hex[:10]}"
+        self.cobrancas[pid] = {"cliente": cliente_asaas, "valor": valor, "vencimento": vencimento, "meio": meio,
+                               "descricao": descricao, "status": "PENDING"}
+        return self._Cobranca(id=pid, status="pendente", invoice_url=f"https://sandbox.asaas.com/i/{pid}",
+                              pix_copia_cola="000201PIX" if meio == "PIX" else None)
+
+    async def consultar(self, asaas_id: str) -> str:
+        from console.asaas import normalizar_status
+
+        return normalizar_status(self.cobrancas[asaas_id]["status"])
+
+    async def cancelar(self, asaas_id: str) -> None:
+        self.canceladas.append(asaas_id)
+        self.cobrancas[asaas_id]["status"] = "DELETED"
+
+    async def receber_em_dinheiro(self, asaas_id, data, valor) -> None:
+        self.recebidas_em_dinheiro.append(asaas_id)
+        self.cobrancas[asaas_id]["status"] = "RECEIVED_IN_CASH"
+
+    def pagar(self, asaas_id: str, evento: str = "PAYMENT_RECEIVED") -> Dict[str, Any]:
+        self.cobrancas[asaas_id]["status"] = "RECEIVED"
+        return {"id": f"evt_{uuid.uuid4().hex[:10]}", "event": evento,
+                "payment": {"id": asaas_id, "status": "RECEIVED", "billingType": "PIX"}}

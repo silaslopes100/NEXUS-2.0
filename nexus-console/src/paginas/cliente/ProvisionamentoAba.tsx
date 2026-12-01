@@ -9,7 +9,7 @@ export const ProvisionamentoAba: React.FC<{ cliente: Cliente; aoMudar: () => voi
   const [jobId, setJobId] = useState<string | null>(null);
   const [carregado, setCarregado] = useState(false);
   const [provedores, setProvedores] = useState<SituacaoProvedores | null>(null);
-  const [form, setForm] = useState({ admin_nome: '', admin_email: '', dominio_front: '', dominio_api: '', regiao: '' });
+  const [form, setForm] = useState({ admin_nome: '', admin_email: '', dominio_front: '', dominio_api: '', regiao: '', dias_teste: '30' });
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const { job, setJob } = useJob(jobId, (j) => { if (j.status === 'concluido') aoMudar(); });
@@ -47,6 +47,7 @@ export const ProvisionamentoAba: React.FC<{ cliente: Cliente; aoMudar: () => voi
         regiao: form.regiao || null,
         dominio_front: form.dominio_front || null,
         dominio_api: form.dominio_api || null,
+        dias_teste: Number(form.dias_teste) || 30,
       });
       setJobId(novo.id);
     } catch (err) {
@@ -89,6 +90,11 @@ export const ProvisionamentoAba: React.FC<{ cliente: Cliente; aoMudar: () => voi
           <div>
             <label className="rotulo" htmlFor="regiao">Região do banco (Neon)</label>
             <input id="regiao" className="campo font-mono" {...campo('regiao')} />
+          </div>
+          <div>
+            <label className="rotulo" htmlFor="dias-teste">Licença inicial (dias)</label>
+            <input id="dias-teste" className="campo" type="number" min={1} max={365} required {...campo('dias_teste')} />
+            <p className="mt-1 text-xs text-slate-500">Período de teste ou até o primeiro pagamento.</p>
           </div>
         </div>
         <p className="text-xs text-slate-500">

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Check, Minus, PackageCheck } from 'lucide-react';
 import { apiClient } from '@/api/client';
 import { useInstalacaoStore } from '@/stores/instalacaoStore';
+import { dataBr } from '@/components/licenca/Licenca';
 
 interface ModuloCatalogo {
   chave: string;
@@ -45,6 +46,15 @@ export const PlanoContratadoCard: React.FC = () => {
       <p className="mt-1 text-xs text-slate-500">
         Para incluir módulos ou perfis, fale com o suporte da plataforma.
       </p>
+      {config.licenca?.valida_ate && (
+        <p className="mt-2 text-xs">
+          <span className="text-slate-400">Licença de uso válida até </span>
+          <span className={config.licenca.situacao === 'ativa' ? 'font-semibold text-emerald-300' : 'font-semibold text-amber-300'}>
+            {dataBr(config.licenca.valida_ate)}
+          </span>
+          {config.licenca.situacao === 'carencia' && <span className="text-red-300"> (vencida)</span>}
+        </p>
+      )}
 
       {modulos.length > 0 && (
         <ul className="mt-4 grid gap-2 sm:grid-cols-2">

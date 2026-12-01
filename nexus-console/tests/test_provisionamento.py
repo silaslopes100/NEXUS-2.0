@@ -118,6 +118,7 @@ async def test_provisiona_um_cliente_do_zero(sessao, provedores, nexus):
     assert api["env"]["PG_DSN"]["type"] == "sensitive"
     assert api["env"]["CORS_ORIGINS"]["value"] == "https://nexus-escola-aurora.vercel.app,https://app.aurora.edu.br"
     assert api["env"]["CONSOLE_PUBLIC_KEY"]["value"]
+    assert api["env"]["LICENCA_OBRIGATORIA"]["value"] == "1"
     assert front["env"]["VITE_API_BASE_URL"]["value"] == "https://nexus-escola-aurora-api.vercel.app"
     assert front["env"]["MARCA_OBRIGATORIA"]["value"] == "1"
     assert "app.aurora.edu.br" in front["dominios"]
@@ -125,6 +126,13 @@ async def test_provisiona_um_cliente_do_zero(sessao, provedores, nexus):
 
     # Configuração publicada na instalação e instalação registrada no Console.
     assert nexus.atual["config"]["marca"]["nome"] == "Escola Aurora"
+    # Licença inicial (30 dias de teste por padrão) emitida e entregue à instalação.
+    from datetime import timedelta
+
+    from console import licencas
+
+    assert nexus.licencas.atual["numero"] == 1
+    assert nexus.licencas.atual["valida_ate"] == licencas.hoje() + timedelta(days=30)
     cliente = (await http.get(f"/api/clientes/{cliente_id}")).json()
     assert cliente["api_url"] == "https://nexus-escola-aurora-api.vercel.app" and cliente["versao_publicada"] == 1
     inst = repo.instalacao(cliente_id)

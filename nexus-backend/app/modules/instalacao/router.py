@@ -13,8 +13,11 @@ from app.core.config import settings
 from app.core.modulos import catalogo_publico
 from app.modules.instalacao import assets
 from app.modules.instalacao.assinatura import exigir_console
+from app.modules.instalacao.licenca import (
+    LicencaAntiga, LicencaInvalida, obter_licenca, salvar_licenca, situacao_atual,
+)
 from app.modules.instalacao.repository import get_instalacao_repository
-from app.modules.instalacao.schemas import ConfigPublica, InstalacaoConfig, TipoAsset, config_publica
+from app.modules.instalacao.schemas import ConfigPublica, InstalacaoConfig, LicencaEnvio, TipoAsset, config_publica
 from app.modules.instalacao.service import VersaoDesatualizada, obter_config, salvar_config
 
 router = APIRouter(prefix="/instalacao", tags=["Instalação (white-label)"])
@@ -22,8 +25,12 @@ router = APIRouter(prefix="/instalacao", tags=["Instalação (white-label)"])
 
 @router.get("/config", response_model=ConfigPublica, summary="Marca, tema e módulos ativos (público)")
 async def get_config(response: Response) -> ConfigPublica:
-    response.headers["Cache-Control"] = "public, max-age=60"
-    return config_publica(obter_config())
+    situacao = situacao_atual()
+    # Com licença, o desbloqueio após o pagamento precisa aparecer na hora: sem cache no navegador.
+    response.headers["Cache-Control"] = "no-cache" if situacao.obrigatoria else "public, max-age=60"
+    publica = config_publica(obter_config())
+    publica.licenca = situacao.publico()
+    return publica
 
 
 @router.get("/catalogo", summary="Catálogo de perfis, módulos e edições desta versão (público)")
@@ -80,6 +87,37 @@ async def put_asset(
     return {"tipo": tipo, "arquivo": nome}
 
 
+@router.put(
+    "/licenca",
+    dependencies=[Depends(exigir_console)],
+    summary="Grava uma nova licença de uso assinada pelo Console (somente Console)",
+)
+async def put_licenca(dados: LicencaEnvio) -> Dict[str, Any]:
+    try:
+        licenca = salvar_licenca(dados.token)
+    except LicencaInvalida as exc:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)) from None
+    except LicencaAntiga as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from None
+    situacao = situacao_atual()
+    return {"numero": licenca.numero, "valida_ate": licenca.valida_ate.isoformat(),
+            "obrigatoria": situacao.obrigatoria, "situacao": situacao.situacao}
+
+
+def _licenca_status() -> Dict[str, Any]:
+    situacao = situacao_atual()
+    try:
+        licenca = obter_licenca()
+    except Exception:
+        licenca = None
+    return {
+        "obrigatoria": situacao.obrigatoria,
+        "situacao": situacao.situacao,
+        "numero": licenca.numero if licenca else None,
+        "valida_ate": licenca.valida_ate.isoformat() if licenca else None,
+    }
+
+
 def _migracoes_aplicadas() -> Optional[list]:
     """Migrações registradas (tabela criada pelo scripts/migrar.py); None se ainda não existir."""
     if not settings.PG_DSN:
@@ -107,4 +145,5 @@ async def get_status() -> Dict[str, Any]:
         "edicao": cfg.edicao,
         "migracoes": _migracoes_aplicadas(),
         "historico": get_instalacao_repository().historico(10),
+        "licenca": _licenca_status(),
     }

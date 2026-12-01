@@ -52,7 +52,10 @@ def test_banco_novo_tem_esquema_dados_minimos_e_controle(escola):
 
     admin = _consulta(dsn, "SELECT u.email, p.nome AS perfil FROM usuarios u JOIN perfis p ON p.id = u.perfil_id")
     assert admin == [{"email": "admin@aurora.edu.br", "perfil": "admin"}]
-    assert criado.convite_token and criado.migracoes_posteriores == []
+    # Migrações mais novas que a base são aplicadas logo depois dela (a base é regenerada no release seguinte).
+    assert criado.convite_token
+    assert criado.migracoes_posteriores == [a.name for a in migrar.arquivos() if a.name > ultima]
+    assert _consulta(dsn, "SELECT to_regclass('instalacao_licenca') IS NOT NULL AS existe")[0]["existe"]
 
 
 def test_novo_recusa_banco_com_dados(escola):

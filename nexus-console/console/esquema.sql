@@ -143,3 +143,80 @@ CREATE TABLE IF NOT EXISTS job_eventos (
     criado_em TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS idx_job_eventos_job ON job_eventos (job_id, id);
+
+-- ---------------------------------------------------------------- Licença de uso e cobrança (Asaas)
+
+-- Contrato do cliente: plano, valor e quem paga (a escola paga à equipe do NEXUS).
+CREATE TABLE IF NOT EXISTS contratos (
+    cliente_id UUID PRIMARY KEY REFERENCES clientes(id) ON DELETE CASCADE,
+    plano VARCHAR(12) NOT NULL CHECK (plano IN ('mensal', 'trimestral', 'semestral', 'anual')),
+    valor NUMERIC(12, 2) NOT NULL CHECK (valor > 0),
+    meio VARCHAR(10) NOT NULL DEFAULT 'UNDEFINED' CHECK (meio IN ('BOLETO', 'PIX', 'UNDEFINED')),
+    carencia_dias SMALLINT NOT NULL DEFAULT 7 CHECK (carencia_dias BETWEEN 0 AND 60),
+    aviso_dias SMALLINT NOT NULL DEFAULT 15 CHECK (aviso_dias BETWEEN 0 AND 60),
+    -- Quantos dias antes do vencimento da licença o Console gera a cobrança do próximo período.
+    antecedencia_cobranca_dias SMALLINT NOT NULL DEFAULT 10 CHECK (antecedencia_cobranca_dias BETWEEN 1 AND 60),
+    pagador_nome VARCHAR(160) NOT NULL,
+    pagador_documento VARCHAR(14) NOT NULL,
+    pagador_email VARCHAR(255) NOT NULL,
+    pagador_telefone VARCHAR(20),
+    asaas_cliente_id VARCHAR(60),
+    -- Cobrança automática ligada (desligada = só ajustes manuais).
+    ativo BOOLEAN NOT NULL DEFAULT true,
+    criado_em TIMESTAMPTZ NOT NULL DEFAULT now(),
+    atualizado_em TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS cobrancas (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    cliente_id UUID NOT NULL REFERENCES clientes(id) ON DELETE CASCADE,
+    asaas_id VARCHAR(60) UNIQUE,
+    status VARCHAR(12) NOT NULL DEFAULT 'pendente'
+        CHECK (status IN ('pendente', 'pago', 'vencido', 'cancelado', 'estornado')),
+    valor NUMERIC(12, 2) NOT NULL,
+    vencimento DATE NOT NULL,
+    -- Período da licença que esta cobrança paga.
+    periodo_inicio DATE NOT NULL,
+    periodo_fim DATE NOT NULL,
+    meio VARCHAR(10),
+    invoice_url TEXT,
+    boleto_url TEXT,
+    pix_copia_cola TEXT,
+    pago_em TIMESTAMPTZ,
+    forma_pagamento VARCHAR(20),
+    -- Estorno/chargeback precisa de decisão do operador (a licença não é encurtada sozinha).
+    alerta TEXT,
+    criado_por UUID REFERENCES operadores(id),
+    criado_em TIMESTAMPTZ NOT NULL DEFAULT now(),
+    atualizado_em TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_cobrancas_cliente ON cobrancas (cliente_id, criado_em DESC);
+-- Uma cobrança em aberto ou paga por período (o cron pode rodar duas vezes sem duplicar).
+CREATE UNIQUE INDEX IF NOT EXISTS uq_cobrancas_periodo ON cobrancas (cliente_id, periodo_inicio)
+    WHERE status IN ('pendente', 'vencido', 'pago');
+
+CREATE TABLE IF NOT EXISTS licencas (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    cliente_id UUID NOT NULL REFERENCES clientes(id) ON DELETE CASCADE,
+    numero INTEGER NOT NULL,
+    valida_ate DATE NOT NULL,
+    motivo VARCHAR(12) NOT NULL CHECK (motivo IN ('inicial', 'pagamento', 'manual', 'cortesia')),
+    observacao TEXT,
+    cobranca_id UUID REFERENCES cobrancas(id) ON DELETE SET NULL,
+    -- Token assinado com CONSOLE_PRIVATE_KEY, exatamente o que a instalação recebe.
+    token TEXT NOT NULL,
+    emitida_por UUID REFERENCES operadores(id),
+    emitida_em TIMESTAMPTZ NOT NULL DEFAULT now(),
+    enviada_em TIMESTAMPTZ,
+    erro_envio TEXT,
+    UNIQUE (cliente_id, numero)
+);
+
+-- Eventos do webhook do Asaas já processados (o Asaas reenvia; cada evento vale uma vez).
+CREATE TABLE IF NOT EXISTS webhook_eventos (
+    evento_id VARCHAR(120) PRIMARY KEY,
+    tipo VARCHAR(60) NOT NULL,
+    asaas_id VARCHAR(60),
+    resultado TEXT,
+    recebido_em TIMESTAMPTZ NOT NULL DEFAULT now()
+);

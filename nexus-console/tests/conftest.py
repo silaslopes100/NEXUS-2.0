@@ -83,12 +83,18 @@ def nexus(monkeypatch, tmp_path):
     monkeypatch.setattr(settings, "CONSOLE_PUBLIC_KEY",
                         base64.b64encode(CHAVE.public_key().public_bytes_raw()).decode())
     monkeypatch.setattr(assets_nexus, "DIRETORIO", tmp_path)
+    from app.modules.instalacao.licenca import InMemoryLicencaRepository, set_licenca_repository
+
     repo = InMemoryInstalacaoRepository()
     set_instalacao_repository(repo)
+    repo.licencas = InMemoryLicencaRepository()
+    set_licenca_repository(repo.licencas)
+    monkeypatch.setattr(settings, "LICENCA_OBRIGATORIA", False)
     invalidar_cache()
     monkeypatch.setattr(instalacao_api, "transporte_para_testes", httpx.ASGITransport(app=nexus_app))
     yield repo
     set_instalacao_repository(None)
+    set_licenca_repository(None)
     invalidar_cache()
 
 

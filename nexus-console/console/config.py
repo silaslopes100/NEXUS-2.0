@@ -43,6 +43,12 @@ class Config:
         # A Vercel Cron envia "Authorization: Bearer <CRON_SECRET>" (nome fixo da variável).
         self.cron_segredo = os.getenv("CRON_SECRET", "").strip()
 
+        # --- Licença de uso e cobrança das escolas (conta Asaas da equipe do NEXUS) ---
+        self.asaas_token = os.getenv("CONSOLE_ASAAS_API_KEY", "").strip()
+        self.asaas_ambiente = os.getenv("CONSOLE_ASAAS_AMBIENTE", "sandbox").strip().lower()
+        # Token que o Asaas envia no cabeçalho asaas-access-token (definido ao cadastrar o webhook).
+        self.asaas_webhook_token = os.getenv("CONSOLE_ASAAS_WEBHOOK_TOKEN", "").strip()
+
         if self.producao:
             faltando = [
                 nome for nome, valor in (

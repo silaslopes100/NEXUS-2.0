@@ -8,6 +8,7 @@ import { InstalacaoAba } from '@/paginas/cliente/InstalacaoAba';
 import { ConfiguracaoAba } from '@/paginas/cliente/ConfiguracaoAba';
 import { VersoesAba } from '@/paginas/cliente/VersoesAba';
 import { ProvisionamentoAba } from '@/paginas/cliente/ProvisionamentoAba';
+import { LicencaAba } from '@/paginas/cliente/LicencaAba';
 
 const aba = ({ isActive }: { isActive: boolean }) =>
   `whitespace-nowrap border-b-2 px-3 py-2 text-sm font-medium ${isActive ? 'border-indigo-400 text-white' : 'border-transparent text-slate-400 hover:text-white'}`;
@@ -51,6 +52,8 @@ const Resumo: React.FC<{ cliente: Cliente; recarregar: () => void }> = ({ client
           descricao="Automática (banco, projetos e deploys) ou conectando uma instalação feita à mão." />
         <Passo feito={!!cliente.versao_publicada} titulo="Configuração publicada" para="versoes"
           descricao="Envia a versão para a instalação do cliente." />
+        <Passo feito={cliente.licenca_situacao !== 'sem_licenca'} titulo="Licença de uso" para="licenca"
+          descricao="Contrato, cobrança no Asaas e validade da licença." />
       </section>
 
       <section className="cartao space-y-3">
@@ -195,6 +198,7 @@ export const ClientePagina: React.FC = () => {
         <NavLink to="instalacao" className={aba}>Instalação</NavLink>
         <NavLink to="configuracao" className={aba}>Configuração</NavLink>
         <NavLink to="versoes" className={aba}>Versões</NavLink>
+        <NavLink to="licenca" className={aba}>Licença</NavLink>
         <NavLink to="auditoria" className={aba}>Auditoria</NavLink>
       </nav>
       <Routes>
@@ -203,6 +207,7 @@ export const ClientePagina: React.FC = () => {
         <Route path="instalacao" element={<InstalacaoAba cliente={cliente} aoSalvar={setCliente} />} />
         <Route path="configuracao" element={<ConfiguracaoAba cliente={cliente} aoSalvar={recarregar} />} />
         <Route path="versoes" element={<VersoesAba cliente={cliente} aoPublicar={recarregar} />} />
+        <Route path="licenca" element={<LicencaAba cliente={cliente} aoMudar={recarregar} />} />
         <Route path="auditoria" element={<TabelaAuditoria clienteId={cliente.id} />} />
       </Routes>
     </div>

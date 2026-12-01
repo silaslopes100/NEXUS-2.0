@@ -14,7 +14,7 @@ import logging
 import secrets
 import time
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any, Awaitable, Callable, Dict, List, Optional
 
 import httpx
@@ -38,7 +38,7 @@ LIMITE_DEPLOY_MIN = 25
 PASSOS: Dict[str, List[str]] = {
     "provisionamento": [
         "banco", "esquema", "projeto_api", "projeto_front", "dominios", "variaveis", "blob",
-        "deploy_api", "aguardar_api", "conectar", "configuracao", "deploy_front", "aguardar_front", "verificar",
+        "deploy_api", "aguardar_api", "conectar", "configuracao", "deploy_front", "aguardar_front", "licenca", "verificar",
     ],
     "atualizacao": ["migrar", "deploy_api", "aguardar_api", "deploy_front", "aguardar_front", "verificar"],
 }
@@ -57,6 +57,7 @@ TITULOS = {
     "configuracao": "Aplicar marca, tema e módulos",
     "deploy_front": "Publicar o frontend",
     "aguardar_front": "Aguardar o frontend ficar no ar",
+    "licenca": "Emitir a licença de uso",
     "verificar": "Verificação final",
     "migrar": "Aplicar migrações do banco",
 }
@@ -216,6 +217,8 @@ async def _variaveis(ctx: Contexto) -> str:
         "CRON_SECRET": ctx.segredos["cron_secret"],
         "CONSOLE_PUBLIC_KEY": chave_publica_b64(),
         "INSTALACAO_ID": instalacao_id,
+        # A plataforma avisa perto do vencimento e suspende o acesso sem licença válida.
+        "LICENCA_OBRIGATORIA": "1",
     }
     env_front = {"VITE_API_BASE_URL": ctx.dados["api_url"], "MARCA_OBRIGATORIA": "1"}
     await vercel.definir_env(ctx.dados["vercel_api_projeto_id"],
@@ -303,6 +306,31 @@ async def _configuracao(ctx: Contexto) -> str:
     return "ok"
 
 
+async def _licenca(ctx: Contexto) -> str:
+    """Licença inicial (período de teste). Sem ela, a instalação fica suspensa (LICENCA_OBRIGATORIA=1)."""
+    from console import licencas
+
+    cliente_id = str(ctx.cliente["id"])
+    if not ctx.dados.get("licenca_numero"):
+        existente = await run_in_threadpool(repo.ultima_licenca, cliente_id)
+        if existente:
+            ctx.dados["licenca_numero"] = existente["numero"]
+        else:
+            dias = int(ctx.parametros.get("dias_teste", 30))
+            criado_por = ctx.job.get("criado_por")
+            licenca = await licencas.emitir(cliente_id, licencas.hoje() + timedelta(days=dias), "inicial",
+                                            observacao=f"Período inicial de {dias} dias (provisionamento).",
+                                            operador_id=str(criado_por) if criado_por else None)
+            ctx.dados["licenca_numero"] = licenca["numero"]
+            ctx.log(f"Licença {licenca['numero']} emitida, válida até {licenca['valida_ate']:%d/%m/%Y}.")
+    ultima = await run_in_threadpool(repo.ultima_licenca, cliente_id)
+    if ultima and not ultima["enviada_em"]:
+        erro = await licencas.enviar(ultima)
+        if erro:
+            raise ErroPasso(f"A instalação não recebeu a licença: {erro}")
+    return "ok"
+
+
 async def _verificar(ctx: Contexto) -> str:
     cliente_id = str(ctx.cliente["id"])
     inst = await run_in_threadpool(repo.instalacao, cliente_id)
@@ -361,6 +389,7 @@ _PASSOS_FN: Dict[str, Dict[str, PassoFn]] = {
         "conectar": _conectar, "configuracao": _configuracao,
         "deploy_front": lambda c: _deploy(c, "front"),
         "aguardar_front": lambda c: _aguardar(c, "front", lambda x: _deploy(x, "front")),
+        "licenca": _licenca,
         "verificar": _verificar,
     },
     "atualizacao": {

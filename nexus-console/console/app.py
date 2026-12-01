@@ -33,7 +33,9 @@ app = FastAPI(title="NEXUS Console", docs_url=None if config.producao else "/api
 @app.middleware("http")
 async def protecao_csrf(request: Request, call_next):
     """Escritas exigem um cabeçalho que só o próprio frontend envia (formulários de outros sites não conseguem)."""
-    if request.method not in ("GET", "HEAD", "OPTIONS") and request.headers.get(HEADER_CSRF) != "1":
+    # O webhook do Asaas é chamado pelo Asaas (autenticado pelo token dele, sem cookie de sessão).
+    if (request.method not in ("GET", "HEAD", "OPTIONS") and request.headers.get(HEADER_CSRF) != "1"
+            and request.url.path != "/api/webhooks/asaas"):
         return JSONResponse({"detail": "Requisição recusada (cabeçalho de origem ausente)."}, status_code=403)
     resposta = await call_next(request)
     resposta.headers.setdefault("Cache-Control", "no-store")
@@ -135,7 +137,11 @@ def _cliente_ou_404(cliente_id: str) -> Dict[str, Any]:
 
 @privado.get("/clientes")
 async def listar_clientes() -> List[Dict[str, Any]]:
-    return await run_in_threadpool(repo.listar_clientes)
+    from console.licencas import resumo_lista
+
+    clientes = await run_in_threadpool(repo.listar_clientes)
+    resumo_lista(clientes)
+    return clientes
 
 
 @privado.post("/clientes", status_code=201)
@@ -151,7 +157,11 @@ async def criar_cliente(dados: ClienteNovo, request: Request,
 
 @privado.get("/clientes/{cliente_id}")
 async def obter_cliente(cliente_id: str) -> Dict[str, Any]:
-    return await run_in_threadpool(_cliente_ou_404, cliente_id)
+    from console.licencas import resumo_lista
+
+    cliente = await run_in_threadpool(_cliente_ou_404, cliente_id)
+    resumo_lista([cliente])
+    return cliente
 
 
 @privado.put("/clientes/{cliente_id}")
@@ -378,5 +388,9 @@ app.include_router(privado)
 # Provisionamento e atualizações (importado no fim: o módulo usa as dependências definidas acima).
 from console.rotas_jobs import cron, router as rotas_jobs  # noqa: E402
 
+from console.rotas_licencas import publico as rotas_licencas_publicas, router as rotas_licencas  # noqa: E402
+
 app.include_router(rotas_jobs)
 app.include_router(cron)
+app.include_router(rotas_licencas)
+app.include_router(rotas_licencas_publicas)

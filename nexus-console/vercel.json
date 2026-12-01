@@ -42,6 +42,10 @@
     {
       "path": "/api/cron/jobs",
       "schedule": "*/5 * * * *"
+    },
+    {
+      "path": "/api/cron/licencas",
+      "schedule": "0 11 * * *"
     }
   ]
 }

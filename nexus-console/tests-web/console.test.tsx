@@ -8,6 +8,7 @@ import { avisosDeContraste } from '@/lib/contraste';
 import { gerarSlug } from '@/paginas/NovoClientePagina';
 import { ConfiguracaoAba } from '@/paginas/cliente/ConfiguracaoAba';
 import { ClientePagina } from '@/paginas/ClientePagina';
+import { LicencaAba } from '@/paginas/cliente/LicencaAba';
 import catalogoJson from './catalogo.json';
 
 const catalogo = catalogoJson as Catalogo;
@@ -124,5 +125,45 @@ describe('excluir cliente', () => {
     const envio = chamadas.find((c) => c.url.endsWith('/excluir'))!;
     expect(envio.init?.method).toBe('POST');
     expect(JSON.parse(envio.init!.body as string)).toEqual({ confirmacao: 'instituto-aurora' });
+  });
+});
+
+describe('aba Licença', () => {
+  it('mostra a situação, as cobranças e só ajusta com o identificador', async () => {
+    const cliente = { id: 'c1', nome: 'Instituto Aurora', slug: 'instituto-aurora', api_url: 'https://api.aurora.dev' } as Cliente;
+    const painel = {
+      situacao: 'carencia', valida_ate: '2026-11-28', suspensao_em: '2026-12-06', numero: 3, envio_pendente: false, erro_envio: null,
+      asaas_configurado: true,
+      contrato: { plano: 'mensal', valor: '199.90', meio: 'PIX', carencia_dias: 7, aviso_dias: 15, antecedencia_cobranca_dias: 10,
+        pagador_nome: 'Instituto Aurora LTDA', pagador_documento: '12345678000195', pagador_email: 'fin@aurora.dev', pagador_telefone: null, ativo: true },
+      cobrancas: [{ id: 'cb1', asaas_id: 'pay_1', status: 'pendente', valor: '199.90', vencimento: '2026-12-02', periodo_inicio: '2026-11-29',
+        periodo_fim: '2026-12-28', invoice_url: 'https://asaas/i/pay_1', boleto_url: null, pix_copia_cola: '000201', pago_em: null,
+        forma_pagamento: null, alerta: null }],
+      licencas: [{ id: 'l3', numero: 3, valida_ate: '2026-11-28', motivo: 'pagamento', observacao: null, emitida_em: '2026-10-28T12:00:00Z',
+        enviada_em: '2026-10-28T12:00:01Z', erro_envio: null, emitida_por_nome: null }],
+    };
+    const chamadas: { url: string; init?: RequestInit }[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      chamadas.push({ url, init });
+      const corpo = url.endsWith('/licenca/ajustar') ? { numero: 4, valida_ate: '2027-01-31', erro_envio: null } : painel;
+      return new Response(JSON.stringify(corpo), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }));
+
+    render(<MemoryRouter><LicencaAba cliente={cliente} aoMudar={() => undefined} /></MemoryRouter>);
+    expect(await screen.findByText('Vencida (carência)')).toBeTruthy();
+    expect(screen.getByText('06/12/2026')).toBeTruthy();
+    expect(screen.getByText('29/11/2026 a 28/12/2026')).toBeTruthy();
+    expect((screen.getByRole('button', { name: /Gerar cobrança agora/ }) as HTMLButtonElement).disabled).toBe(true);
+
+    fireEvent.change(screen.getByLabelText('Válida até'), { target: { value: '2027-01-31' } });
+    fireEvent.change(screen.getByLabelText('Justificativa'), { target: { value: 'Negociação com a diretoria' } });
+    const emitir = screen.getByRole('button', { name: /Emitir licença/ }) as HTMLButtonElement;
+    expect(emitir.disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText(/para confirmar/), { target: { value: 'instituto-aurora' } });
+    expect(emitir.disabled).toBe(false);
+    fireEvent.click(emitir);
+    await waitFor(() => expect(screen.getByText(/Licença 4 válida até 31\/01\/2027 enviada/)).toBeTruthy());
+    const envio = chamadas.find((c) => c.url.endsWith('/licenca/ajustar'))!;
+    expect(JSON.parse(envio.init!.body as string)).toMatchObject({ valida_ate: '2027-01-31', motivo: 'manual', confirmacao: 'instituto-aurora' });
   });
 });
