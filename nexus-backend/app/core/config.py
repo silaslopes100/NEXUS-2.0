@@ -88,6 +88,9 @@ class Settings:
     # Chave pública Ed25519 do Console (base64 dos 32 bytes ou PEM). Sem ela, a instalação
     # não aceita alterações de configuração (usa a config gravada ou o padrão embutido).
     CONSOLE_PUBLIC_KEY: str = os.getenv("CONSOLE_PUBLIC_KEY", "").strip()
+    # Licença de uso emitida pelo Console. Com "1", a plataforma avisa perto do vencimento e
+    # suspende o acesso depois da carência. Sem a variável (instalação original), nunca bloqueia.
+    LICENCA_OBRIGATORIA: bool = os.getenv("LICENCA_OBRIGATORIA", "").strip().lower() in ("1", "true", "sim")
     # Versão do código publicada (o Console mostra e compara entre clientes).
     APP_VERSION: str = os.getenv("APP_VERSION", os.getenv("VERCEL_GIT_COMMIT_SHA", "dev"))[:40]
 

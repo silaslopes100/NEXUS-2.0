@@ -81,3 +81,7 @@ class ClienteInstalacao:
     async def publicar_config(self, dados: Dict[str, Any]) -> Dict[str, Any]:
         corpo = json.dumps(dados, ensure_ascii=False).encode()
         return await self._requisicao("PUT", "/instalacao/config", corpo, assinada=True)
+
+    async def enviar_licenca(self, token: str) -> Dict[str, Any]:
+        corpo = json.dumps({"token": token}).encode()
+        return await self._requisicao("PUT", "/instalacao/licenca", corpo, assinada=True)

@@ -1,6 +1,7 @@
 import React, { useCallback, useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { Sidebar } from '@/components/layout/Sidebar';
+import { AvisoLicenca } from '@/components/licenca/Licenca';
 import { Menu, Search } from 'lucide-react';
 import { normalizeUserRole, useAuthStore } from '@/stores/authStore';
 import { NotificacoesSino } from '@/features/solicitacoes/components/NotificacoesSino';
@@ -131,6 +132,8 @@ export const AppLayout: React.FC = () => {
             </div>
           </div>
         </header>
+
+        <AvisoLicenca />
 
         {/* Page Content */}
         <main className={`flex-1 min-w-0 overflow-x-hidden ${

@@ -137,6 +137,8 @@ class Provisionar(BaseModel):
     regiao: Optional[str] = Field(None, pattern=r"^[a-z0-9-]{3,40}$")
     dominio_api: Optional[str] = None
     dominio_front: Optional[str] = None
+    # Validade da licença inicial (período de teste ou até o primeiro pagamento).
+    dias_teste: int = Field(30, ge=1, le=365)
 
     @field_validator("admin_email")
     @classmethod
@@ -164,3 +166,60 @@ class Desfazer(BaseModel):
 
 class ConfirmacaoExclusao(BaseModel):
     confirmacao: str
+
+
+# ------------------------------------------------------------------ licença e cobrança
+
+
+def _so_digitos(valor: Optional[str]) -> Optional[str]:
+    return re.sub(r"\D", "", valor) if valor else valor
+
+
+class Contrato(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    plano: Literal["mensal", "trimestral", "semestral", "anual"]
+    valor: float = Field(gt=0, le=1_000_000)
+    meio: Literal["BOLETO", "PIX", "UNDEFINED"] = "UNDEFINED"
+    carencia_dias: int = Field(7, ge=0, le=60)
+    aviso_dias: int = Field(15, ge=0, le=60)
+    antecedencia_cobranca_dias: int = Field(10, ge=1, le=60)
+    pagador_nome: str = Field(min_length=3, max_length=160)
+    pagador_documento: str
+    pagador_email: str = Field(pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$", max_length=255)
+    pagador_telefone: Optional[str] = None
+    ativo: bool = True
+
+    @field_validator("pagador_documento")
+    @classmethod
+    def _documento(cls, v: str) -> str:
+        digitos = _so_digitos(v) or ""
+        if len(digitos) not in (11, 14):
+            raise ValueError("Informe o CPF (11 dígitos) ou o CNPJ (14 dígitos) de quem paga.")
+        return digitos
+
+    @field_validator("pagador_telefone")
+    @classmethod
+    def _telefone(cls, v: Optional[str]) -> Optional[str]:
+        digitos = _so_digitos(v)
+        if digitos and not 10 <= len(digitos) <= 13:
+            raise ValueError("Telefone inválido.")
+        return digitos or None
+
+    @field_validator("pagador_email")
+    @classmethod
+    def _email_min(cls, v: str) -> str:
+        return v.strip().lower()
+
+
+class AjusteLicenca(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    valida_ate: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+    motivo: Literal["manual", "cortesia"]
+    observacao: str = Field(min_length=5, max_length=500)
+    confirmacao: str
+
+
+class PagamentoManual(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    data: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+    observacao: str = Field(min_length=3, max_length=300)

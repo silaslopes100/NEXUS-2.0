@@ -82,7 +82,9 @@ _SELECT_CLIENTE = """
            i.ultimo_status, i.ultimo_status_em,
            pub.versao AS versao_publicada, pub.publicada_em, pub.dados->>'edicao' AS edicao,
            pub.dados->'marca'->>'nome' AS nome_plataforma,
-           ult.versao AS ultima_versao, ult.status AS ultima_status
+           ult.versao AS ultima_versao, ult.status AS ultima_status,
+           lic.valida_ate AS licenca_valida_ate, lic.numero AS licenca_numero,
+           ct.carencia_dias AS contrato_carencia_dias, ct.aviso_dias AS contrato_aviso_dias
       FROM clientes c
       LEFT JOIN instalacoes i ON i.cliente_id = c.id
       LEFT JOIN LATERAL (SELECT versao, publicada_em, dados FROM configuracoes
@@ -90,6 +92,9 @@ _SELECT_CLIENTE = """
                           ORDER BY versao DESC LIMIT 1) pub ON true
       LEFT JOIN LATERAL (SELECT versao, status FROM configuracoes
                           WHERE cliente_id = c.id ORDER BY versao DESC LIMIT 1) ult ON true
+      LEFT JOIN LATERAL (SELECT valida_ate, numero FROM licencas
+                          WHERE cliente_id = c.id ORDER BY numero DESC LIMIT 1) lic ON true
+      LEFT JOIN contratos ct ON ct.cliente_id = c.id
 """
 
 
@@ -402,3 +407,139 @@ def instalacoes_provisionadas() -> List[Dict[str, Any]]:
          ORDER BY c.nome
         """
     )
+
+
+# ------------------------------------------------------------------ licença de uso e cobrança
+
+_CAMPOS_CONTRATO = ("plano", "valor", "meio", "carencia_dias", "aviso_dias", "antecedencia_cobranca_dias",
+                    "pagador_nome", "pagador_documento", "pagador_email", "pagador_telefone", "ativo")
+
+
+def contrato(cliente_id: str) -> Optional[Dict[str, Any]]:
+    return _um("SELECT * FROM contratos WHERE cliente_id = %s", (cliente_id,))
+
+
+def salvar_contrato(cliente_id: str, dados: Dict[str, Any]) -> None:
+    valores = [dados[c] for c in _CAMPOS_CONTRATO]
+    colunas = ", ".join(_CAMPOS_CONTRATO)
+    marcadores = ", ".join(["%s"] * len(_CAMPOS_CONTRATO))
+    atualizacao = ", ".join(f"{c} = EXCLUDED.{c}" for c in _CAMPOS_CONTRATO)
+    # Trocar o documento do pagador desfaz o vínculo com o cliente do Asaas (outro pagador).
+    _exec(
+        f"INSERT INTO contratos (cliente_id, {colunas}) VALUES (%s, {marcadores}) "
+        f"ON CONFLICT (cliente_id) DO UPDATE SET {atualizacao}, atualizado_em = now(), "
+        "asaas_cliente_id = CASE WHEN contratos.pagador_documento = EXCLUDED.pagador_documento "
+        "THEN contratos.asaas_cliente_id END",
+        (cliente_id, *valores),
+    )
+
+
+def gravar_asaas_cliente(cliente_id: str, asaas_cliente_id: str) -> None:
+    _exec("UPDATE contratos SET asaas_cliente_id = %s WHERE cliente_id = %s", (asaas_cliente_id, cliente_id))
+
+
+def contratos_ativos() -> List[Dict[str, Any]]:
+    return _varios("SELECT ct.* FROM contratos ct JOIN instalacoes i ON i.cliente_id = ct.cliente_id "
+                   "JOIN clientes c ON c.id = ct.cliente_id WHERE ct.ativo ORDER BY c.nome")
+
+
+def ultima_licenca(cliente_id: str) -> Optional[Dict[str, Any]]:
+    """A licença vigente é a de maior número (um ajuste pode encurtar a validade)."""
+    return _um("SELECT * FROM licencas WHERE cliente_id = %s ORDER BY numero DESC LIMIT 1", (cliente_id,))
+
+
+def listar_licencas(cliente_id: str, limite: int = 50) -> List[Dict[str, Any]]:
+    return _varios(
+        "SELECT l.id, l.numero, l.valida_ate, l.motivo, l.observacao, l.cobranca_id, l.emitida_em, "
+        "l.enviada_em, l.erro_envio, o.nome AS emitida_por_nome "
+        "FROM licencas l LEFT JOIN operadores o ON o.id = l.emitida_por "
+        "WHERE l.cliente_id = %s ORDER BY l.numero DESC LIMIT %s",
+        (cliente_id, limite),
+    )
+
+
+def inserir_licenca(cliente_id: str, valida_ate, motivo: str, observacao: Optional[str],
+                    cobranca_id: Optional[str], operador_id: Optional[str], assinar) -> Dict[str, Any]:
+    """Próximo número do cliente + token assinado, numa transação (trava o cliente contra corrida)."""
+    with cursor() as cur:
+        cur.execute("SELECT id FROM clientes WHERE id = %s FOR UPDATE", (cliente_id,))
+        cur.execute("SELECT COALESCE(MAX(numero), 0) + 1 AS n FROM licencas WHERE cliente_id = %s", (cliente_id,))
+        numero = int(cur.fetchone()["n"])
+        token = assinar(numero)
+        cur.execute(
+            "INSERT INTO licencas (cliente_id, numero, valida_ate, motivo, observacao, cobranca_id, token, emitida_por) "
+            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s) RETURNING *",
+            (cliente_id, numero, valida_ate, motivo, observacao, cobranca_id, token, operador_id),
+        )
+        return dict(cur.fetchone())
+
+
+def marcar_licenca_enviada(licenca_id: str, erro: Optional[str]) -> None:
+    if erro:
+        _exec("UPDATE licencas SET erro_envio = %s WHERE id = %s", (erro[:500], licenca_id))
+    else:
+        _exec("UPDATE licencas SET enviada_em = now(), erro_envio = NULL WHERE id = %s", (licenca_id,))
+
+
+def licencas_nao_enviadas() -> List[Dict[str, Any]]:
+    """Última licença de cada cliente que ainda não chegou à instalação."""
+    return _varios(
+        "SELECT * FROM (SELECT DISTINCT ON (l.cliente_id) l.* FROM licencas l "
+        "ORDER BY l.cliente_id, l.numero DESC) ultima WHERE ultima.enviada_em IS NULL"
+    )
+
+
+def cobranca(cobranca_id: str) -> Optional[Dict[str, Any]]:
+    return _um("SELECT * FROM cobrancas WHERE id = %s", (cobranca_id,))
+
+
+def cobranca_por_asaas(asaas_id: str) -> Optional[Dict[str, Any]]:
+    return _um("SELECT * FROM cobrancas WHERE asaas_id = %s", (asaas_id,))
+
+
+def cobranca_do_periodo(cliente_id: str, periodo_inicio) -> Optional[Dict[str, Any]]:
+    return _um("SELECT * FROM cobrancas WHERE cliente_id = %s AND periodo_inicio = %s "
+               "AND status IN ('pendente', 'vencido', 'pago')", (cliente_id, periodo_inicio))
+
+
+def listar_cobrancas(cliente_id: str, limite: int = 50) -> List[Dict[str, Any]]:
+    return _varios("SELECT * FROM cobrancas WHERE cliente_id = %s ORDER BY periodo_inicio DESC, criado_em DESC LIMIT %s",
+                   (cliente_id, limite))
+
+
+def cobrancas_em_aberto() -> List[Dict[str, Any]]:
+    return _varios("SELECT * FROM cobrancas WHERE status IN ('pendente', 'vencido') AND asaas_id IS NOT NULL")
+
+
+def inserir_cobranca(cliente_id: str, dados: Dict[str, Any], operador_id: Optional[str]) -> Dict[str, Any]:
+    campos = ("asaas_id", "status", "valor", "vencimento", "periodo_inicio", "periodo_fim", "meio",
+              "invoice_url", "boleto_url", "pix_copia_cola")
+    linha = _um(
+        f"INSERT INTO cobrancas (cliente_id, {', '.join(campos)}, criado_por) "
+        f"VALUES (%s, {', '.join(['%s'] * len(campos))}, %s) RETURNING *",
+        (cliente_id, *[dados.get(c) for c in campos], operador_id),
+    )
+    return linha  # type: ignore[return-value]
+
+
+def atualizar_cobranca(cobranca_id: str, campos: Dict[str, Any], de: Optional[tuple] = None) -> Optional[Dict[str, Any]]:
+    """Atualiza; com ``de``, só se o status atual estiver na lista (transição atômica). None se não mudou."""
+    sets = ", ".join(f"{c} = %s" for c in campos)
+    condicao = " AND status = ANY(%s)" if de else ""
+    params = (*campos.values(), cobranca_id, *([list(de)] if de else []))
+    return _um(f"UPDATE cobrancas SET {sets}, atualizado_em = now() WHERE id = %s{condicao} RETURNING *", params)
+
+
+def registrar_evento_webhook(evento_id: str, tipo: str, asaas_id: Optional[str]) -> bool:
+    """False se o evento já foi recebido antes."""
+    return _um("INSERT INTO webhook_eventos (evento_id, tipo, asaas_id) VALUES (%s, %s, %s) "
+               "ON CONFLICT (evento_id) DO NOTHING RETURNING evento_id", (evento_id, tipo, asaas_id)) is not None
+
+
+def resultado_evento_webhook(evento_id: str, resultado: str) -> None:
+    _exec("UPDATE webhook_eventos SET resultado = %s WHERE evento_id = %s", (resultado[:500], evento_id))
+
+
+def esquecer_evento_webhook(evento_id: str) -> None:
+    """Processamento falhou: apaga o registro para o reenvio do Asaas ser processado."""
+    _exec("DELETE FROM webhook_eventos WHERE evento_id = %s", (evento_id,))

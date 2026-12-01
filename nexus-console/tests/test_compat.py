@@ -89,3 +89,33 @@ def test_copia_do_nexus_no_console_esta_em_dia():
         assert (nexus_db.COPIA / relativo).read_bytes() == (origem / relativo).read_bytes(), (
             f"{relativo} desatualizado. Rode: python -m console.cli sincronizar-nexus")
     assert nexus_db.catalogo_embutido() == nexus_db.catalogo_da_origem(origem)
+
+
+def test_licenca_emitida_pelo_console_e_aceita_pela_instalacao():
+    """Mesmo formato e mesmo domínio de assinatura nos dois lados; a instalação recusa se alterada."""
+    from datetime import date
+
+    from app.modules.instalacao import licenca as lado_nexus
+    from console import licencas as lado_console
+    from console.assinatura import chave_publica_b64
+
+    assert lado_console.DOMINIO == lado_nexus.DOMINIO
+    dados = {"instalacao_id": "escola-x", "numero": 4, "valida_ate": "2027-02-28", "carencia_dias": 5,
+             "aviso_dias": 10, "plano": "anual", "emitida_em": "2026-12-01T12:00:00+00:00"}
+    token = lado_console.emitir_token(CHAVE, dados)
+    lic = lado_nexus.ler_token(token, chave_publica_b64(CHAVE), "escola-x")
+    assert (lic.numero, lic.valida_ate, lic.carencia_dias, lic.aviso_dias) == (4, date(2027, 2, 28), 5, 10)
+    with pytest.raises(lado_nexus.LicencaInvalida):
+        lado_nexus.ler_token(token, chave_publica_b64(CHAVE), "escola-y")
+
+
+@pytest.mark.parametrize("dias", [40, 15, 3, 0, -1, -5, -6, -30])
+def test_situacao_da_licenca_igual_nos_dois_lados(dias):
+    from datetime import date, timedelta
+
+    from app.modules.instalacao import licenca as lado_nexus
+    from console import licencas as lado_console
+
+    hoje = date(2026, 12, 1)
+    lic = lado_nexus.Licenca("x", 1, hoje + timedelta(days=dias), 5, 15, "mensal", "")
+    assert lado_console.situacao(lic.valida_ate, 5, 15, hoje) == lado_nexus.calcular_situacao(lic, True, hoje).situacao

@@ -64,6 +64,38 @@ autorizado na integração GitHub da Vercel) e `CRON_SECRET`. Confira com `pytho
 Se um passo falhar, corrija a causa e **Tentar de novo**: o que já foi criado é reaproveitado. Um
 provisionamento não concluído pode ser **desfeito** (exclui os projetos da Vercel e o banco da Neon).
 
+## Licença de uso e cobrança
+
+Cada cliente provisionado tem `LICENCA_OBRIGATORIA=1` na API e recebe uma **licença assinada** pelo Console
+(mesma chave das publicações), com data de validade. A instalação confere a assinatura e decide sozinha:
+
+| Situação | Quando | O que acontece na plataforma |
+| --- | --- | --- |
+| Em dia | antes do aviso | nada |
+| Vence em breve | faltam `aviso_dias` (15) ou menos | faixa de aviso só para administradores |
+| Vencida (carência) | até `carencia_dias` (7) depois do vencimento | faixa de aviso para todos |
+| Suspensa | depois da carência, ou sem licença | tela "acesso suspenso" para todos, inclusive alunos; a API responde 402 |
+
+Webhooks e crons do financeiro da escola continuam funcionando durante a suspensão.
+
+**Na aba Licença** de cada cliente: contrato (plano mensal/trimestral/semestral/anual, valor, forma de
+pagamento, dados de quem paga), cobranças, "pago por fora", cancelamento, ajuste manual da validade
+(cortesia, teste) e o histórico das licenças. O provisionamento emite a licença inicial ("dias de teste",
+padrão 30).
+
+**Cobrança automática (Asaas)**:
+1. Configure `CONSOLE_ASAAS_API_KEY`, `CONSOLE_ASAAS_AMBIENTE` (`sandbox` para testar) e
+   `CONSOLE_ASAAS_WEBHOOK_TOKEN`.
+2. No Asaas, cadastre um webhook de **cobranças** para `https://<domínio do Console>/api/webhooks/asaas`,
+   com o mesmo token em "Token de autenticação".
+3. O cron diário (`/api/cron/licencas`, 8h) gera a cobrança do próximo período `antecedencia_cobranca_dias`
+   antes do vencimento (o próprio Asaas envia a fatura por e-mail), confere pagamentos que o webhook não
+   avisou e reenvia licenças que a instalação não recebeu.
+4. Pagamento confirmado → a validade vai até o fim do período pago e a licença nova chega à instalação na
+   hora. Se a escola já estava suspensa, o período pago conta a partir do dia do pagamento.
+5. Estorno ou contestação só marcam a cobrança com um alerta; a validade não é reduzida sozinha (use o
+   ajuste manual, que pode encurtar).
+
 ## Excluir um cliente
 
 **Resumo → Excluir cliente**, digitando o identificador para confirmar. Apaga do Console o cadastro,

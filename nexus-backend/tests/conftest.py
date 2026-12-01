@@ -11,13 +11,16 @@ def _instalacao_em_memoria():
     Sem isto, o middleware de módulos e a marca leriam a tabela ``instalacao_config`` do banco
     apontado pelo ``.env`` local. Cada teste começa com a config padrão (tudo ligado).
     """
+    from app.modules.instalacao.licenca import InMemoryLicencaRepository, set_licenca_repository
     from app.modules.instalacao.repository import InMemoryInstalacaoRepository, set_instalacao_repository
     from app.modules.instalacao.service import invalidar_cache
 
     set_instalacao_repository(InMemoryInstalacaoRepository())
+    set_licenca_repository(InMemoryLicencaRepository())
     invalidar_cache()
     yield
     set_instalacao_repository(None)
+    set_licenca_repository(None)
     invalidar_cache()
 
 

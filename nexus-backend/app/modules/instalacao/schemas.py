@@ -5,7 +5,7 @@ tudo ligado): uma instalação sem config gravada se comporta exatamente como an
 """
 from __future__ import annotations
 
-from typing import Dict, List, Literal, Optional
+from typing import Any, Dict, List, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -112,6 +112,14 @@ class ConfigPublica(BaseModel):
     icones: Dict[str, str]
     modulos_ativos: List[str]
     perfis_ativos: List[str]
+    # Situação da licença de uso (None quando a instalação não exige licença).
+    licenca: Optional[Dict[str, Any]] = None
+
+
+class LicencaEnvio(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    token: str = Field(min_length=20, max_length=4000)
 
 
 def config_publica(cfg: InstalacaoConfig) -> ConfigPublica:

@@ -11,6 +11,12 @@ const ROTULOS: Record<string, string> = {
   cliente_criado: 'Cliente cadastrado',
   cliente_editado: 'Cliente editado',
   cliente_excluido: 'Cliente excluído',
+  contrato_salvo: 'Contrato salvo',
+  cobranca_gerada: 'Cobrança gerada',
+  cobranca_cancelada: 'Cobrança cancelada',
+  pagamento_manual: 'Pagamento registrado à mão',
+  licenca_ajustada: 'Validade da licença ajustada',
+  webhook_asaas: 'Asaas avisou',
   instalacao_salva: 'Instalação salva',
   arquivo_enviado: 'Arquivo de marca enviado',
   config_salva: 'Configuração salva',
@@ -26,6 +32,10 @@ const resumo = (r: RegistroAuditoria) => {
   if (r.acao === 'arquivo_enviado') return String(d.tipo ?? '');
   if (r.acao === 'login_falhou') return String(d.email ?? '');
   if (r.acao === 'cliente_excluido') return `${d.nome} (${d.slug})`;
+  if (r.acao === 'licenca_ajustada') return `licença ${d.numero} até ${String(d.valida_ate).split('-').reverse().join('/')} · ${d.observacao}`;
+  if (r.acao === 'webhook_asaas') return `${d.evento}: ${d.resultado}`;
+  if (r.acao === 'pagamento_manual') return String(d.observacao ?? '');
+  if (r.acao === 'cobranca_gerada') return d.automatica ? 'automática (cron)' : '';
   return '';
 };
 

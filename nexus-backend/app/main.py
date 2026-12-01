@@ -38,7 +38,7 @@ from app.modules.professores import router as professores_router
 from app.modules.transferencias import router as transferencias_router
 from app.modules.turmas import router as turmas_router
 from app.modules.carga_horaria.router import router as carga_horaria_router
-from app.modules.instalacao.middleware import ModulosMiddleware
+from app.modules.instalacao.middleware import LicencaMiddleware, ModulosMiddleware
 from app.modules.instalacao.router import router as instalacao_router
 
 # Nota: os módulos legados de gestão `alunos` e `licencas` foram absorvidos por
@@ -63,6 +63,8 @@ app = FastAPI(
 # Módulos desligados nesta instalação respondem 404. Registrado antes do CORS para que o CORS
 # (middleware externo) também cubra essas respostas e continue tratando o preflight.
 app.add_middleware(ModulosMiddleware)
+# Licença suspensa (só com LICENCA_OBRIGATORIA=1) responde 402; também por dentro do CORS.
+app.add_middleware(LicencaMiddleware)
 
 # CORS
 app.add_middleware(

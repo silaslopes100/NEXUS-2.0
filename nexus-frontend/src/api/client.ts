@@ -48,6 +48,12 @@ apiClient.interceptors.response.use(
   async (error: AxiosError) => {
     const originalRequest = error.config as InternalAxiosRequestConfig & { _retry?: boolean };
 
+    // Licença de uso suspensa: a tela de suspensão assume (evento ouvido pelo instalacaoStore).
+    if (error.response?.status === 402 && (error.response.data as { codigo?: string } | undefined)?.codigo === 'licenca_suspensa') {
+      window.dispatchEvent(new Event('nexus:licenca-suspensa'));
+      return Promise.reject(error);
+    }
+
     // Se o erro não for 401 ou já foi feita tentativa de retry ou a rota era de login/refresh
     if (
       !error.response ||

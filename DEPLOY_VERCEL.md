@@ -193,6 +193,7 @@ A configuração só é alterada por requisições assinadas pelo Console (Ed255
 | --- | --- |
 | `INSTALACAO_ID` | Identificador do cliente no Console. Entra na assinatura: uma requisição para um cliente não vale para outro. |
 | `CONSOLE_PUBLIC_KEY` | Chave **pública** do Console. A privada nunca vai para a API do cliente. |
+| `LICENCA_OBRIGATORIA` | `1` nos clientes que pagam licença: sem licença válida (emitida pelo Console), a plataforma é suspensa depois da carência. Vazio = nunca bloqueia. |
 
 No frontend do cliente, o build lê `${VITE_API_BASE_URL}/instalacao/config` e grava título,
 favicon, ícones do app, `manifest.webmanifest` e página offline com a marca. Defina

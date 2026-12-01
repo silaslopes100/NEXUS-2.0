@@ -65,6 +65,9 @@ export interface Cliente {
   nome_plataforma: string | null;
   ultima_versao: number | null;
   ultima_status: string | null;
+  licenca_valida_ate: string | null;
+  licenca_numero: number | null;
+  licenca_situacao: SituacaoLicenca;
 }
 
 export interface StatusInstalacao {
@@ -213,3 +216,69 @@ export interface Lote {
   lote_id: string;
   jobs: Job[];
 }
+
+// ------------------------------------------------------------------ licença de uso e cobrança
+
+export type SituacaoLicenca = 'sem_licenca' | 'ativa' | 'aviso' | 'carencia' | 'suspensa';
+export type Plano = 'mensal' | 'trimestral' | 'semestral' | 'anual';
+
+export interface Contrato {
+  plano: Plano;
+  valor: number | string;
+  meio: 'BOLETO' | 'PIX' | 'UNDEFINED';
+  carencia_dias: number;
+  aviso_dias: number;
+  antecedencia_cobranca_dias: number;
+  pagador_nome: string;
+  pagador_documento: string;
+  pagador_email: string;
+  pagador_telefone: string | null;
+  ativo: boolean;
+}
+
+export interface Cobranca {
+  id: string;
+  asaas_id: string | null;
+  status: 'pendente' | 'pago' | 'vencido' | 'cancelado' | 'estornado';
+  valor: number | string;
+  vencimento: string;
+  periodo_inicio: string;
+  periodo_fim: string;
+  invoice_url: string | null;
+  boleto_url: string | null;
+  pix_copia_cola: string | null;
+  pago_em: string | null;
+  forma_pagamento: string | null;
+  alerta: string | null;
+}
+
+export interface LicencaEmitida {
+  id: string;
+  numero: number;
+  valida_ate: string;
+  motivo: 'inicial' | 'pagamento' | 'manual' | 'cortesia';
+  observacao: string | null;
+  emitida_em: string;
+  enviada_em: string | null;
+  erro_envio: string | null;
+  emitida_por_nome: string | null;
+}
+
+export interface PainelLicenca {
+  situacao: SituacaoLicenca;
+  valida_ate: string | null;
+  suspensao_em: string | null;
+  numero: number | null;
+  envio_pendente: boolean;
+  erro_envio: string | null;
+  contrato: Contrato | null;
+  licencas: LicencaEmitida[];
+  cobrancas: Cobranca[];
+  asaas_configurado: boolean;
+}
+
+/** "2026-12-31" -> "31/12/2026" (sem passar por Date, que mudaria o dia pelo fuso). */
+export const dataBr = (iso?: string | null) => (iso ? iso.slice(0, 10).split('-').reverse().join('/') : '—');
+
+export const moeda = (valor: number | string) =>
+  Number(valor).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });

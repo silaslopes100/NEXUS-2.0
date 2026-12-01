@@ -17,20 +17,9 @@ import { CentralPendencias } from './admin/CentralPendencias';
 import { KpiVariacao } from './admin/KpiVariacao';
 import { RankingPolos } from './admin/RankingPolos';
 import { VisualizadoresReais } from './admin/VisualizadoresReais';
-<<<<<<< HEAD
 import { fmtData, fmtInt, fmtPct, ultimos12Meses, variacaoPct } from './admin/formato';
 import { AtalhosPeriodo, CHAVES_PERIODO } from '@/components/filters/AtalhosPeriodo';
-=======
-import { fmtData, fmtInt, fmtPct, isoLocal, ultimos12Meses, variacaoPct } from './admin/formato';
 import { useModuloAtivo } from '@/stores/instalacaoStore';
-
-const CHAVES_PERIODO = ['data_inicio', 'data_fim', 'mes', 'semestre', 'ano'] as const;
-const ATALHOS = [
-  { rotulo: '30 dias', dias: 30 },
-  { rotulo: '90 dias', dias: 90 },
-  { rotulo: '12 meses', dias: 365 },
-] as const;
->>>>>>> 60a94540c7aea31e6afd80f11c9a47c320787ca2
 
 /** Receita: mesmo endpoint e critério da tela de Vendas, no período resolvido pelo painel. */
 interface Receita {
