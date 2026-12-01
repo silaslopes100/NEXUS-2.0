@@ -40,10 +40,11 @@ Interface e API ficam **no mesmo projeto e no mesmo domínio**: a sessão é um 
    O `vercel.json` encaminha `/api/*` para a função Python e o resto para a interface.
 4. Com `.env` apontando para o banco do Console:
    ```
-   python -m console.cli preparar-banco
    python -m console.cli criar-operador --nome "Seu Nome" --email voce@empresa.com
    ```
-   O segundo comando imprime o segredo TOTP para cadastrar no app autenticador.
+   O comando imprime o segredo TOTP para cadastrar no app autenticador. As tabelas do Console se criam
+   e se atualizam sozinhas: na primeira consulta depois de cada deploy, se o `console/esquema.sql` mudou,
+   o Console o aplica (idempotente, só acrescenta). `python -m console.cli preparar-banco` faz o mesmo à mão.
 5. Restrinja o acesso ao domínio do Console (Vercel → Deployment Protection, se possível).
 
 ## Cliente novo, automático

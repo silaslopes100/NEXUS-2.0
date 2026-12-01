@@ -2,7 +2,8 @@
 
     python -m console.cli gerar-chaves        Par Ed25519 (privada -> CONSOLE_PRIVATE_KEY; pública -> clientes)
                                              e uma CONSOLE_SECRETS_KEY nova.
-    python -m console.cli preparar-banco      Cria/atualiza as tabelas do Console (idempotente).
+    python -m console.cli preparar-banco      Cria/atualiza as tabelas do Console (idempotente; o Console
+                                              também faz isso sozinho na primeira consulta após um deploy).
     python -m console.cli criar-operador --nome "Nome" --email x@y.com
                                              Pede a senha (ou lê de CONSOLE_NOVA_SENHA) e imprime o segredo TOTP.
     python -m console.cli sincronizar-nexus  Copia base, migrações, migrar.py e catálogo do nexus-backend.
