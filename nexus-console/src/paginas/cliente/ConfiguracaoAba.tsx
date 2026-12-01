@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AlertTriangle, ImageUp, Loader2, Lock, Save, XCircle } from 'lucide-react';
 import { api, Catalogo, Cliente, DadosConfig, VersaoConfig } from '@/lib/api';
+import { rotaCliente } from '@/lib/rotas';
 import { desligarModulo, edicaoDe, errosSelecao, ligarModulo, NOMES_PERFIS, perfisValidos } from '@/lib/catalogo';
 import { avisosDeContraste } from '@/lib/contraste';
 import { hexValido } from '@/lib/tema';
@@ -138,7 +139,7 @@ export const ConfiguracaoAba: React.FC<{ cliente: Cliente; aoSalvar: () => void 
     <div className="space-y-5">
       <p className="text-sm text-slate-400">
         {baseVersao ? `Editando a partir da versão ${baseVersao}.` : 'Primeira configuração deste cliente.'} Salvar cria uma
-        nova versão; nada muda no cliente até você publicar em <Link to="../versoes" className="text-indigo-300 underline">Versões</Link>.
+        nova versão; nada muda no cliente até você publicar em <Link to={rotaCliente(cliente.id, 'versoes')} className="text-indigo-300 underline">Versões</Link>.
       </p>
 
       {/* Edição */}
@@ -292,7 +293,7 @@ export const ConfiguracaoAba: React.FC<{ cliente: Cliente; aoSalvar: () => void 
       <div className="flex flex-wrap items-center justify-end gap-3">
         {salva && (
           <p className="text-sm text-emerald-300">
-            Versão {salva} salva. <Link to="../versoes" className="underline">Publicar agora</Link>
+            Versão {salva} salva. <Link to={rotaCliente(cliente.id, 'versoes')} className="underline">Publicar agora</Link>
           </p>
         )}
         <button type="button" className="botao" onClick={() => void salvar()} disabled={salvando || bloqueante}>

@@ -5,6 +5,7 @@ import { api, Cliente, dataHora, TesteConexao } from '@/lib/api';
 import { SeloStatus } from '@/paginas/ClientesPagina';
 import { TabelaAuditoria } from '@/paginas/AuditoriaPagina';
 import { InstalacaoAba } from '@/paginas/cliente/InstalacaoAba';
+import { rotaCliente } from '@/lib/rotas';
 import { ConfiguracaoAba } from '@/paginas/cliente/ConfiguracaoAba';
 import { VersoesAba } from '@/paginas/cliente/VersoesAba';
 import { ProvisionamentoAba } from '@/paginas/cliente/ProvisionamentoAba';
@@ -45,14 +46,14 @@ const Resumo: React.FC<{ cliente: Cliente; recarregar: () => void }> = ({ client
     <div className="grid gap-5 lg:grid-cols-2">
       <section className="cartao space-y-1">
         <h2 className="mb-2 text-sm font-bold text-white">Primeiros passos</h2>
-        <Passo feito titulo="Cliente cadastrado" para="." descricao={`Identificador ${cliente.slug}`} />
-        <Passo feito={!!cliente.ultima_versao} titulo="Marca, tema e módulos definidos" para="configuracao"
+        <Passo feito titulo="Cliente cadastrado" para={rotaCliente(cliente.id)} descricao={`Identificador ${cliente.slug}`} />
+        <Passo feito={!!cliente.ultima_versao} titulo="Marca, tema e módulos definidos" para={rotaCliente(cliente.id, 'configuracao')}
           descricao="Nome da plataforma, cores, logo, edição, perfis e módulos." />
-        <Passo feito={!!cliente.api_url} titulo="Instalação criada" para={cliente.api_url ? 'instalacao' : 'provisionamento'}
+        <Passo feito={!!cliente.api_url} titulo="Instalação criada" para={rotaCliente(cliente.id, cliente.api_url ? 'instalacao' : 'provisionamento')}
           descricao="Automática (banco, projetos e deploys) ou conectando uma instalação feita à mão." />
-        <Passo feito={!!cliente.versao_publicada} titulo="Configuração publicada" para="versoes"
+        <Passo feito={!!cliente.versao_publicada} titulo="Configuração publicada" para={rotaCliente(cliente.id, 'versoes')}
           descricao="Envia a versão para a instalação do cliente." />
-        <Passo feito={cliente.licenca_situacao !== 'sem_licenca'} titulo="Licença de uso" para="licenca"
+        <Passo feito={cliente.licenca_situacao !== 'sem_licenca'} titulo="Licença de uso" para={rotaCliente(cliente.id, 'licenca')}
           descricao="Contrato, cobrança no Asaas e validade da licença." />
       </section>
 
@@ -193,13 +194,13 @@ export const ClientePagina: React.FC = () => {
         </p>
       </div>
       <nav className="flex gap-1 overflow-x-auto border-b border-slate-800">
-        <NavLink to="." end className={aba}>Resumo</NavLink>
-        <NavLink to="provisionamento" className={aba}>Provisionamento</NavLink>
-        <NavLink to="instalacao" className={aba}>Instalação</NavLink>
-        <NavLink to="configuracao" className={aba}>Configuração</NavLink>
-        <NavLink to="versoes" className={aba}>Versões</NavLink>
-        <NavLink to="licenca" className={aba}>Licença</NavLink>
-        <NavLink to="auditoria" className={aba}>Auditoria</NavLink>
+        <NavLink to={rotaCliente(cliente.id)} end className={aba}>Resumo</NavLink>
+        <NavLink to={rotaCliente(cliente.id, 'provisionamento')} className={aba}>Provisionamento</NavLink>
+        <NavLink to={rotaCliente(cliente.id, 'instalacao')} className={aba}>Instalação</NavLink>
+        <NavLink to={rotaCliente(cliente.id, 'configuracao')} className={aba}>Configuração</NavLink>
+        <NavLink to={rotaCliente(cliente.id, 'versoes')} className={aba}>Versões</NavLink>
+        <NavLink to={rotaCliente(cliente.id, 'licenca')} className={aba}>Licença</NavLink>
+        <NavLink to={rotaCliente(cliente.id, 'auditoria')} className={aba}>Auditoria</NavLink>
       </nav>
       <Routes>
         <Route index element={<Resumo cliente={cliente} recarregar={recarregar} />} />

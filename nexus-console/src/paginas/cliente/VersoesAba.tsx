@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CheckCircle2, Loader2, Send } from 'lucide-react';
 import { api, Cliente, dataHora, ResultadoPublicacao, VersaoConfig } from '@/lib/api';
+import { rotaCliente } from '@/lib/rotas';
 
 const SELO: Record<VersaoConfig['status'], string> = {
   rascunho: 'border-slate-600 text-slate-300',
@@ -38,7 +39,7 @@ export const VersoesAba: React.FC<{ cliente: Cliente; aoPublicar: () => void }> 
 
   if (!versoes) return erro ? <p className="text-sm text-red-300">{erro}</p> : <Loader2 className="h-5 w-5 animate-spin text-slate-400" />;
   if (!versoes.length) {
-    return <p className="cartao text-sm text-slate-400">Nenhuma versão ainda. Defina a <Link to="../configuracao" className="text-indigo-300 underline">configuração</Link>.</p>;
+    return <p className="cartao text-sm text-slate-400">Nenhuma versão ainda. Defina a <Link to={rotaCliente(cliente.id, 'configuracao')} className="text-indigo-300 underline">configuração</Link>.</p>;
   }
 
   return (
