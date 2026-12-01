@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Loader2, Rocket } from 'lucide-react';
 import { api, Cliente, Job, SituacaoProvedores } from '@/lib/api';
+import { rotaCliente } from '@/lib/rotas';
 import { ProgressoJob, useJob } from '@/componentes/ProgressoJob';
 
 /** Cria a instalação do cliente do zero: banco Neon, projetos Vercel, esquema, admin, marca e deploys. */
@@ -110,7 +111,7 @@ export const ProvisionamentoAba: React.FC<{ cliente: Cliente; aoMudar: () => voi
       <aside className="cartao space-y-3 text-sm">
         <h3 className="font-bold text-white">Antes de começar</h3>
         <p className={semConfig ? 'text-amber-300' : 'text-emerald-300'}>
-          {semConfig ? <>Defina a <Link to="../configuracao" className="underline">configuração</Link> (marca, edição e módulos).</> : '✓ Configuração definida.'}
+          {semConfig ? <>Defina a <Link to={rotaCliente(cliente.id, 'configuracao')} className="underline">configuração</Link> (marca, edição e módulos).</> : '✓ Configuração definida.'}
         </p>
         {provedores?.pendencias.length ? (
           <p className="text-amber-300">Falta configurar no Console: {provedores.pendencias.join(', ')}.</p>

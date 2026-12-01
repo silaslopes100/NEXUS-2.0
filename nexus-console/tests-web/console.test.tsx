@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Catalogo, Cliente } from '@/lib/api';
 import { desligarModulo, errosSelecao, ligarModulo, perfisValidos } from '@/lib/catalogo';
@@ -165,5 +165,42 @@ describe('aba Licença', () => {
     await waitFor(() => expect(screen.getByText(/Licença 4 válida até 31\/01\/2027 enviada/)).toBeTruthy());
     const envio = chamadas.find((c) => c.url.endsWith('/licenca/ajustar'))!;
     expect(JSON.parse(envio.init!.body as string)).toMatchObject({ valida_ate: '2027-01-31', motivo: 'manual', confirmacao: 'instituto-aurora' });
+  });
+});
+
+describe('navegação nas abas do cliente', () => {
+  const Endereco = () => <span data-testid="endereco">{useLocation().pathname}</span>;
+
+  it('cada aba e cada atalho levam ao endereço certo, de qualquer aba', async () => {
+    const cliente = {
+      id: 'c1', nome: 'Instituto Aurora', slug: 'instituto-aurora', status: 'ativo', api_url: null, front_url: null,
+      ultimo_status: null, ultima_versao: null, versao_publicada: null, edicao: null, licenca_situacao: 'sem_licenca',
+    } as unknown as Cliente;
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      const corpo = url.endsWith('/clientes/c1') ? cliente : url.endsWith('/provedores') ? { pendencias: [] } : [];
+      return new Response(JSON.stringify(corpo), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }));
+
+    render(
+      <MemoryRouter initialEntries={['/clientes/c1/auditoria']}>
+        <Routes><Route path="/clientes/:clienteId/*" element={<><ClientePagina /><Endereco /></>} /></Routes>
+      </MemoryRouter>,
+    );
+    const endereco = () => screen.getByTestId('endereco').textContent;
+    const nav = await screen.findByRole('navigation');
+    const aba = (nome: string) => Array.from(nav.querySelectorAll('a')).find((a) => a.textContent === nome)!;
+
+    for (const [nome, caminho] of [['Versões', '/clientes/c1/versoes'], ['Instalação', '/clientes/c1/instalacao'],
+      ['Auditoria', '/clientes/c1/auditoria'], ['Resumo', '/clientes/c1']] as const) {
+      fireEvent.click(aba(nome));
+      await waitFor(() => expect(endereco()).toBe(caminho));
+      expect(aba(nome).getAttribute('aria-current')).toBe('page');
+    }
+    // Atalho do Resumo, depois atalho de dentro de uma aba ("Versões" → "configuração").
+    fireEvent.click(await screen.findByText('Marca, tema e módulos definidos'));
+    await waitFor(() => expect(endereco()).toBe('/clientes/c1/configuracao'));
+    fireEvent.click(aba('Versões'));
+    fireEvent.click(await screen.findByRole('link', { name: 'configuração' }));
+    await waitFor(() => expect(endereco()).toBe('/clientes/c1/configuracao'));
   });
 });
