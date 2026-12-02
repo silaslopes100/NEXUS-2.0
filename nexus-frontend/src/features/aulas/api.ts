@@ -40,6 +40,8 @@ export interface MaterialAula {
   arquivo_mime_type?: string | null;
   arquivo_tamanho_bytes?: number | null;
   tem_arquivo: boolean;
+  /** false = oculto em "Materiais de Sala de Aula". */
+  visivel_aluno?: boolean;
 }
 
 export interface AlunoChamadaAula {

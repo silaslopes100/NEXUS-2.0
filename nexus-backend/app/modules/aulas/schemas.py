@@ -88,6 +88,8 @@ class MaterialAula(BaseModel):
     arquivo_mime_type: Optional[str] = None
     arquivo_tamanho_bytes: Optional[int] = None
     tem_arquivo: bool = False
+    # Aparece em "Materiais de Sala de Aula" para os alunos da turma.
+    visivel_aluno: bool = True
 
 
 class AlunoChamadaAula(BaseModel):

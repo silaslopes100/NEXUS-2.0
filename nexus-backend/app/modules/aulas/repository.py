@@ -296,7 +296,7 @@ class PostgresAulasRepository:
                 """
                 SELECT id::text AS id, descricao, arquivo_url, arquivo_nome,
                        arquivo_mime_type, arquivo_tamanho_bytes,
-                       arquivo_storage_key IS NOT NULL AS tem_arquivo
+                       arquivo_storage_key IS NOT NULL AS tem_arquivo, visivel_aluno
                 FROM professor_materiais
                 WHERE aula_id = %s
                 ORDER BY criado_em, id

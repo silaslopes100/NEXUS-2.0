@@ -4,6 +4,18 @@ import { authApi } from '@/features/auth/api';
 /** Nome do arquivo gravado em usuarios.foto_url pelo upload de foto (servido pela API autenticada). */
 const FOTO_FILENAME = /^[a-f0-9]{32}\.(?:jpg|png|webp)$/;
 
+/**
+ * Aceita o nome do arquivo (como vem do banco/login) ou a URL devolvida pelo upload
+ * (`/alunos/meu-perfil/foto?v=<arquivo>`, `/admin/usuarios/{id}/foto?v=<arquivo>`).
+ */
+export function arquivoDaFoto(fotoUrl?: string | null): string | null {
+  if (!fotoUrl) return null;
+  if (FOTO_FILENAME.test(fotoUrl)) return fotoUrl;
+  const v = /[?&]v=([^&#]+)/.exec(fotoUrl)?.[1];
+  const arquivo = v ? decodeURIComponent(v) : null;
+  return arquivo && FOTO_FILENAME.test(arquivo) ? arquivo : null;
+}
+
 // Uma busca por usuário/foto durante a sessão: listas e chat reaproveitam a mesma imagem.
 const cache = new Map<string, Promise<string | null>>();
 
@@ -16,12 +28,12 @@ function urlExterna(fotoUrl: string): string | null {
   }
 }
 
-function carregarFoto(usuarioId: string, fotoUrl: string): Promise<string | null> {
-  const chave = `${usuarioId}:${fotoUrl}`;
+function carregarFoto(usuarioId: string, arquivo: string): Promise<string | null> {
+  const chave = `${usuarioId}:${arquivo}`;
   let promessa = cache.get(chave);
   if (!promessa) {
     promessa = authApi
-      .getUsuarioFoto(usuarioId)
+      .getUsuarioFoto(usuarioId, arquivo)
       .then((blob) => URL.createObjectURL(blob))
       .catch(() => {
         cache.delete(chave); // permite tentar de novo numa próxima montagem
@@ -58,22 +70,23 @@ export const UserAvatar: React.FC<UserAvatarProps> = ({
 }) => {
   const nomeExibido = nome?.trim() || 'Usuário';
   const externa = fotoUrl ? urlExterna(fotoUrl) : null;
-  const local = Boolean(usuarioId && fotoUrl && FOTO_FILENAME.test(fotoUrl));
-  const chave = `${usuarioId}:${fotoUrl}`;
+  const arquivo = externa ? null : arquivoDaFoto(fotoUrl);
+  const local = Boolean(usuarioId && arquivo);
+  const chave = `${usuarioId}:${arquivo}`;
 
   const [carregada, setCarregada] = useState<{ chave: string; url: string | null } | null>(null);
   const [falhou, setFalhou] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!local || !usuarioId || !fotoUrl) return;
+    if (!local || !usuarioId || !arquivo) return;
     let ativo = true;
-    void carregarFoto(usuarioId, fotoUrl).then((url) => {
-      if (ativo) setCarregada({ chave: `${usuarioId}:${fotoUrl}`, url });
+    void carregarFoto(usuarioId, arquivo).then((url) => {
+      if (ativo) setCarregada({ chave: `${usuarioId}:${arquivo}`, url });
     });
     return () => {
       ativo = false;
     };
-  }, [local, usuarioId, fotoUrl]);
+  }, [local, usuarioId, arquivo]);
 
   const url = externa ?? (local && carregada?.chave === chave ? carregada.url : null);
 

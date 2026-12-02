@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import List, Literal, Optional
 
 from pydantic import BaseModel
@@ -105,3 +105,24 @@ class CursoAprendizadoResponse(BaseModel):
     id: str
     nome: str
     disciplinas: List[DisciplinaAprendizadoResponse]
+
+
+class MaterialSalaAulaResponse(BaseModel):
+    """Material publicado pelo professor para a turma (ata ou avulso)."""
+
+    id: str
+    descricao: Optional[str] = None
+    arquivo_url: Optional[str] = None
+    arquivo_nome: Optional[str] = None
+    arquivo_mime_type: Optional[str] = None
+    arquivo_tamanho_bytes: Optional[int] = None
+    tem_arquivo: bool = False
+    data_aula: Optional[date] = None
+    numero_aula: Optional[int] = None
+    avulso: bool = False
+    expira_em: Optional[datetime] = None
+    disciplina_id: str
+    disciplina_nome: str
+    turma_id: str
+    turma_nome: Optional[str] = None
+    professor_nome: Optional[str] = None

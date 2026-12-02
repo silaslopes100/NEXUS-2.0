@@ -194,6 +194,10 @@ class ProfessorMaterialResumo(BaseModel):
     arquivo_mime_type: Optional[str] = None
     arquivo_tamanho_bytes: Optional[int] = None
     tem_arquivo: bool = False
+    # Materiais de Sala de Aula: aparece para os alunos da turma (até expira_em, se houver).
+    visivel_aluno: bool = True
+    # Sem aula = material avulso publicado para a turma.
+    aula_id: Optional[str] = None
 
 
 class ProfessorDisciplinaConteudosResumo(BaseModel):

@@ -139,6 +139,11 @@ export const professoresApi = {
     return data;
   },
 
+  /** Exclui material avulso da turma (os das atas são excluídos pela aula no Diário). */
+  excluirMaterial: async (id: string): Promise<void> => {
+    await apiClient.delete(`/professores/me/materiais/${id}`);
+  },
+
   baixarConteudo: async (id: string): Promise<Blob> => {
     const { data } = await apiClient.get<Blob>(
       `/professores/me/conteudos/${id}/arquivo`,

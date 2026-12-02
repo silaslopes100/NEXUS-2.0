@@ -26,6 +26,7 @@ from app.modules.alunos_gestao.schemas import (
     AcademicoResponse,
     AlunoGestaoListResponse,
     CursoAprendizadoResponse,
+    MaterialSalaAulaResponse,
     MessageResponse,
     Observacao,
     ReingressoRequest,
@@ -225,6 +226,24 @@ async def meu_aprendizado(
     service: AlunosGestaoService = Depends(get_alunos_gestao_service),
 ):
     return service.aprendizado(current_user.id)
+
+
+@router_aprendizado.get("/materiais", response_model=List[MaterialSalaAulaResponse])
+async def materiais_sala_aula(
+    current_user: UserResponse = Depends(get_current_user),
+    service: AlunosGestaoService = Depends(get_alunos_gestao_service),
+):
+    """Materiais de Sala de Aula: o que os professores publicaram para as turmas presenciais do aluno."""
+    return service.materiais_sala_aula(current_user.id)
+
+
+@router_aprendizado.get("/materiais/{material_id}/arquivo")
+async def baixar_material_sala_aula(
+    material_id: uuid.UUID,
+    current_user: UserResponse = Depends(get_current_user),
+    service: AlunosGestaoService = Depends(get_alunos_gestao_service),
+):
+    return await academic_file_response(service.arquivo_material(current_user.id, str(material_id)))
 
 
 @router_aprendizado.get("/conteudos/{conteudo_id}/arquivo")

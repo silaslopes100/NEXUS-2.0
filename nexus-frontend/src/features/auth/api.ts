@@ -68,10 +68,14 @@ export const authApi = {
     return response.data;
   },
 
-  /** Foto de perfil de qualquer usuário (avatar no Chat, listas etc.). 404 quando não há foto. */
-  async getUsuarioFoto(usuarioId: string): Promise<Blob> {
+  /**
+   * Foto de perfil de qualquer usuário (avatar no Chat, listas etc.). 404 quando não há foto.
+   * `versao` (nome do arquivo da foto) muda a URL a cada troca de foto, para o navegador não reaproveitar a antiga.
+   */
+  async getUsuarioFoto(usuarioId: string, versao?: string): Promise<Blob> {
     const response = await apiClient.get<Blob>(`/auth/usuarios/${usuarioId}/foto`, {
       responseType: 'blob',
+      params: versao ? { v: versao } : undefined,
     });
     return response.data;
   },

@@ -39,6 +39,7 @@ export const ConteudoMaterialForm: React.FC<ConteudoMaterialFormProps> = ({
   const [url, setUrl] = useState(conteudo?.url_arquivo || material?.arquivo_url || '');
   const [dataAula, setDataAula] = useState(material?.data_aula?.slice(0, 10) || '');
   const [expiraEm, setExpiraEm] = useState(material?.expira_em?.slice(0, 16) || '');
+  const [visivelAluno, setVisivelAluno] = useState(material?.visivel_aluno ?? true);
   const [modo, setModo] = useState<'link' | 'arquivo'>(
     conteudo?.tem_arquivo || material?.tem_arquivo ? 'arquivo' : 'link'
   );
@@ -74,6 +75,7 @@ export const ConteudoMaterialForm: React.FC<ConteudoMaterialFormProps> = ({
       if (aulaId) form.append('aula_id', aulaId);
       else if (dataAula && !anexoDeAula) form.append('data_aula', dataAula);
       if (expiraEm) form.append('expira_em', expiraEm);
+      form.append('visivel_aluno', visivelAluno ? 'true' : 'false');
       if (!material) form.append('professor_disciplina_id', context.vinculoId);
     }
 
@@ -195,8 +197,21 @@ export const ConteudoMaterialForm: React.FC<ConteudoMaterialFormProps> = ({
                     onChange={(event) => setExpiraEm(event.target.value)}
                     className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white"
                   />
+                  <span className="block text-[11px] text-slate-500">Opcional. Depois dessa data o material some para os alunos.</span>
                 </label>
               </div>
+              <label className="flex items-start gap-2 rounded-lg border border-slate-800 bg-slate-950/50 p-3 text-sm text-slate-300">
+                <input
+                  type="checkbox"
+                  checked={visivelAluno}
+                  onChange={(event) => setVisivelAluno(event.target.checked)}
+                  className="mt-0.5 accent-amber-400"
+                />
+                <span>
+                  <span className="font-semibold text-white">Visível para os alunos</span>
+                  <span className="block text-xs text-slate-500">Aparece em &quot;Materiais de Sala de Aula&quot; para os alunos da turma.</span>
+                </span>
+              </label>
             </>
           )}
 

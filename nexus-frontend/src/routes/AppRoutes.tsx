@@ -23,6 +23,7 @@ import { PoloDashboardPage } from '@/pages/dashboard/PoloDashboardPage';
 import { EscolaDashboardPage } from '@/pages/dashboard/EscolaDashboardPage';
 import { ProfessorDashboardPage } from '@/pages/dashboard/ProfessorDashboardPage';
 import { ProfessorCalendarioPage } from '@/pages/dashboard/ProfessorCalendarioPage';
+import { MateriaisSalaAulaPage } from '@/features/alunos/pages/MateriaisSalaAulaPage';
 import { AlunoDashboardPage } from '@/pages/dashboard/AlunoDashboardPage';
 import { ModulePlaceholderPage } from '@/pages/dashboard/ModulePlaceholderPage';
 import { UsuariosInternosPage } from '@/features/admin/pages/UsuariosInternosPage';
@@ -239,6 +240,7 @@ export const AppRoutes: React.FC = () => {
             <Route path="/aluno/disciplinas" element={<MinhasDisciplinasPage />} />
             <Route path="/aluno/avaliacoes/:avaliacaoId" element={<RealizarAvaliacaoPage />} />
             <Route path="/aluno/presenca" element={<SemAlunoEad><MinhasPresencasPage /></SemAlunoEad>} />
+            <Route path="/aluno/materiais" element={<SemAlunoEad><MateriaisSalaAulaPage /></SemAlunoEad>} />
             <Route path="/aluno/estagio" element={<CentralEstagioAlunoPage />} />
           </Route>
           <Route element={<RequireAlunoEad />}>
@@ -249,7 +251,7 @@ export const AppRoutes: React.FC = () => {
             <Route path="/aluno/ava/ranking" element={<AvaRankingPage />} />
           </Route>
           <Route path="/aluno/historico" element={<HistoricoAlunoPage />} />
-          <Route path="/aluno/livros" element={<SemAlunoEad><ModulePlaceholderPage /></SemAlunoEad>} />
+          <Route path="/aluno/livros" element={<Navigate to="/aluno/materiais" replace />} />
           <Route element={<RequireAlunoEad />}>
             <Route path="/aluno/compras" element={<LojaEadPage />} />
           </Route>

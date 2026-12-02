@@ -300,6 +300,34 @@ class AlunosGestaoService:
             raise _erro(status.HTTP_404_NOT_FOUND, "Arquivo não encontrado nos seus cursos")
         return arquivo
 
+    # ---------- Materiais de Sala de Aula (alunos presenciais) ----------
+
+    def _aluno_presencial(self, usuario_id: str) -> Dict[str, Any]:
+        from app.modules.alunos_gestao import materiais  # consultas diretas no Postgres
+
+        aluno = self._aluno_do_usuario(usuario_id)
+        if aluno.get("modalidade") == "ead" and not materiais.tem_turma_presencial(str(aluno["id"])):
+            raise _erro(status.HTTP_403_FORBIDDEN,
+                        "Materiais de Sala de Aula são das turmas presenciais. No EAD, use Cursos & Matrículas EAD.")
+        return aluno
+
+    def materiais_sala_aula(self, usuario_id: str) -> List[Dict[str, Any]]:
+        from app.modules.alunos_gestao import materiais
+
+        aluno = self._aluno_presencial(usuario_id)
+        return materiais.listar(str(aluno["id"]))
+
+    def arquivo_material(self, usuario_id: str, material_id: str) -> Dict[str, Any]:
+        from app.modules.alunos_gestao import materiais
+
+        aluno = self._aluno_presencial(usuario_id)
+        if aluno.get("status") != "ativo":
+            raise _erro(status.HTTP_403_FORBIDDEN, "Regularize sua situação para continuar os estudos")
+        dados = materiais.arquivo(str(aluno["id"]), material_id)
+        if not dados:
+            raise _erro(status.HTTP_404_NOT_FOUND, "Material não encontrado nas suas turmas")
+        return dados
+
     def marcar_conteudo(self, usuario_id: str, conteudo_id: str, concluido: bool) -> None:
         aluno = self._aluno_do_usuario(usuario_id)
         if aluno.get("status") != "ativo":

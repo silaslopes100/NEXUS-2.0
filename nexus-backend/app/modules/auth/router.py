@@ -214,5 +214,6 @@ async def get_usuario_foto(
     return Response(
         content=content,
         media_type=perfil_aluno._photo_media_type(filename),
-        headers={"Cache-Control": "private, max-age=300"},
+        # no-cache: o navegador sempre confere com o servidor; com max-age a foto antiga voltava após trocar.
+        headers={"Cache-Control": "private, no-cache"},
     )
