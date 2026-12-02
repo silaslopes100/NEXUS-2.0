@@ -121,8 +121,31 @@ class ChatService:
     # ------------------------------------------------------------------
     # Consultas
     # ------------------------------------------------------------------
+    # ------------------------------------------------------------------
+    # Restrição do aluno EAD (só admins e professores das turmas dele)
+    # ------------------------------------------------------------------
+    def _aluno_ead(self, usuario_id: str, perfil: Optional[str]) -> bool:
+        return regras.eh_aluno(perfil) and self.repo.eh_aluno_ead(str(usuario_id))
+
+    def _ead_pode_falar_com(self, aluno_uid: str, outro_uid: str, outro_perfil: Optional[str]) -> bool:
+        papel = perfil_canonico(outro_perfil)
+        if papel == "admin":
+            return True
+        return papel == "professor" and str(outro_uid) in self.repo.professores_do_aluno(str(aluno_uid))
+
+    def _validar_grupo_ead(self, membros: Dict[str, Optional[str]]) -> None:
+        """Grupo livre com aluno EAD: todos os demais precisam ser admin ou professor das turmas dele."""
+        for uid, perfil in membros.items():
+            if not self._aluno_ead(uid, perfil):
+                continue
+            if any(not self._ead_pode_falar_com(uid, outro, p) for outro, p in membros.items() if outro != uid):
+                raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=regras.MSG_RESTRICAO_EAD)
+
     def contatos(self, user: UserResponse, busca: Optional[str], limite: int) -> List[Dict[str, Any]]:
         perfil = perfil_do_usuario(user)
+        if self._aluno_ead(user.id, perfil):
+            return self.repo.buscar_contatos(busca=(busca or "").strip() or None, perfis=[],
+                                             excluir_id=user.id, limite=limite, somente_aluno_ead=str(user.id))
         perfis = [p for p in regras.PERFIS_CHAT if regras.pode_conversar(perfil, p)]
         # Nomes do banco podem estar na forma longa (coordenador_polo / secretario_escola).
         nomes = set(perfis)
@@ -180,6 +203,10 @@ class ChatService:
         if not regras.pode_conversar(perfil, outro.get("perfil")):
             raise HTTPException(status.HTTP_403_FORBIDDEN,
                                 detail="Conversas entre alunos só são permitidas nos grupos das turmas.")
+        outro_perfil = outro.get("perfil")
+        if (self._aluno_ead(user.id, perfil) and not self._ead_pode_falar_com(user.id, outro_id, outro_perfil)) or (
+                self._aluno_ead(outro_id, outro_perfil) and not self._ead_pode_falar_com(outro_id, user.id, perfil)):
+            raise HTTPException(status.HTTP_403_FORBIDDEN, detail=regras.MSG_RESTRICAO_EAD)
 
         chave = regras.chave_individual(user.id, outro_id)
         conversa = self.repo.get_conversa_por_chave(chave)
@@ -215,6 +242,7 @@ class ChatService:
             raise HTTPException(status.HTTP_400_BAD_REQUEST,
                                 detail="Grupos livres aceitam no máximo um aluno. Alunos conversam entre si "
                                        "apenas nos grupos das turmas.")
+        self._validar_grupo_ead({str(user.id): perfil, **{uid: u.get("perfil") for uid, u in usuarios.items()}})
         chave = regras.chave_grupo_livre()
         conversa_id = regras.id_da_chave(chave)
         self.repo.criar_conversa(
@@ -291,6 +319,7 @@ class ChatService:
             atuais.update({uid: u.get("perfil") for uid, u in usuarios.items()})
             if not regras.grupo_livre_valido(atuais.values()):
                 raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="Grupos livres aceitam no máximo um aluno.")
+            self._validar_grupo_ead({str(k): v for k, v in atuais.items()})
         novos = self.repo.adicionar_membros(conversa_id, [(uid, "membro") for uid in usuarios])
         removidos = self.repo.remover_membros(conversa_id, dados.remover)
         if novos or removidos:

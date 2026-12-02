@@ -58,10 +58,41 @@ class PostgresChatRepository:
             )
             return {str(r["id"]): _limpar(r) for r in cur.fetchall()}
 
+    # Professores (usuarios.id) com vínculo ativo nas turmas ativas em que o aluno está matriculado.
+    _SQL_PROFESSORES_DO_ALUNO = """
+        SELECT DISTINCT pr.usuario_id
+          FROM alunos a
+          JOIN turma_alunos ta ON ta.aluno_id = a.id AND COALESCE(ta.status, 'ativo') = 'ativo'
+          JOIN turmas t ON t.id = ta.turma_id AND t.cancelada_em IS NULL
+          JOIN professor_disciplinas pd ON pd.turma_id = t.id AND pd.ativo
+          JOIN professores pr ON pr.id = pd.professor_id
+         WHERE a.usuario_id = %s"""
+
+    def eh_aluno_ead(self, usuario_id: str) -> bool:
+        if not uuid_valido(usuario_id):
+            return False
+        with get_db_cursor() as cur:
+            cur.execute("SELECT EXISTS (SELECT 1 FROM alunos WHERE usuario_id = %s AND modalidade = 'ead') AS ead",
+                        (str(usuario_id),))
+            return bool((cur.fetchone() or {}).get("ead"))
+
+    def professores_do_aluno(self, usuario_id: str) -> set:
+        if not uuid_valido(usuario_id):
+            return set()
+        with get_db_cursor() as cur:
+            cur.execute(self._SQL_PROFESSORES_DO_ALUNO, (str(usuario_id),))
+            return {str(r["usuario_id"]) for r in cur.fetchall()}
+
     def buscar_contatos(self, *, busca: Optional[str], perfis: Sequence[str], excluir_id: str,
-                        limite: int) -> List[Dict[str, Any]]:
-        filtros = ["u.status = 'ativo'", "u.id <> %s", "LOWER(p.nome) = ANY(%s)"]
-        params: List[Any] = [excluir_id, list(perfis)]
+                        limite: int, somente_aluno_ead: Optional[str] = None) -> List[Dict[str, Any]]:
+        if somente_aluno_ead:
+            # Aluno EAD: só admins e os professores das turmas dele.
+            filtros = ["u.status = 'ativo'", "u.id <> %s",
+                       f"(LOWER(p.nome) = 'admin' OR u.id IN ({self._SQL_PROFESSORES_DO_ALUNO}))"]
+            params: List[Any] = [excluir_id, somente_aluno_ead]
+        else:
+            filtros = ["u.status = 'ativo'", "u.id <> %s", "LOWER(p.nome) = ANY(%s)"]
+            params = [excluir_id, list(perfis)]
         if busca:
             filtros.append(f"({_NOME_USUARIO} ILIKE %s OR u.email ILIKE %s)")
             termo = f"%{busca.strip()}%"
