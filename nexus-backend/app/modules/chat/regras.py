@@ -45,6 +45,10 @@ def pode_conversar(perfil_a: Optional[str], perfil_b: Optional[str]) -> bool:
     return not (eh_aluno(perfil_a) and eh_aluno(perfil_b))
 
 
+# RN: aluno EAD conversa só com admins e com os professores das turmas dele (o grupo da turma continua).
+MSG_RESTRICAO_EAD = "Alunos EAD conversam apenas com a administração e com os professores das suas turmas."
+
+
 def grupo_livre_valido(perfis_membros: Iterable[Optional[str]]) -> bool:
     """Alunos só conversam entre si nos grupos de turma: grupo livre aceita no máximo 1 aluno."""
     return sum(1 for p in perfis_membros if eh_aluno(p)) <= 1
