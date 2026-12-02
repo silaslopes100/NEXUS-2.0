@@ -3,6 +3,7 @@ import { baixarArquivo } from '@/lib/download';
 import {
   AlunoUnidade, CalendarioAulas, ChamadaAula, EscolaDoPolo, Periodo, ProfessorDetalhe, ProfessorUnidade,
   ResumoAluno, ResumoUnidade, SerieMensalUnidade, TurmaFormacao,
+  DashboardFinanceiro, DashboardLogistica, SerieFinanceira, SerieLogistica,
 } from '@/types/dashboards';
 import { AlertaItem } from '@/types/polos';
 
@@ -55,6 +56,16 @@ export const dashboardsApi = {
   /** Alertas de licenças já existentes (RN-04): /polos|escolas/{id}/dashboard/alertas. */
   alertasLicencas: async (u: Unidade) =>
     (await apiClient.get<{ total: number; items: AlertaItem[] }>(`/${u.tipo === 'polo' ? 'polos' : 'escolas'}/${u.id}/dashboard/alertas`)).data,
+
+  /** Filtros do módulo financeiro (data_inicio/fim, mes, semestre, ano, polo_id, escola_id). */
+  financeiro: async (params: Record<string, string | undefined>) =>
+    (await apiClient.get<DashboardFinanceiro>('/dashboards/financeiro', { params, timeout: 30000 })).data,
+  financeiroSerie: async (params: Record<string, string | undefined>) =>
+    (await apiClient.get<SerieFinanceira[]>('/dashboards/financeiro/serie', { params })).data,
+  logistica: async (params: Record<string, string | undefined>) =>
+    (await apiClient.get<DashboardLogistica>('/dashboards/logistica', { params, timeout: 30000 })).data,
+  logisticaSerie: async (params: Record<string, string | undefined>) =>
+    (await apiClient.get<SerieLogistica[]>('/dashboards/logistica/serie', { params })).data,
 
   aluno: async () => (await apiClient.get<ResumoAluno>('/dashboards/aluno/me/resumo')).data,
 

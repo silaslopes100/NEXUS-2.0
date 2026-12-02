@@ -436,7 +436,7 @@ class EstoqueAjusteRequest(BaseModel):
 class EstoqueMovimentacaoResponse(BaseModel):
     id: str
     disciplina_id: str
-    tipo: Literal["entrada", "ajuste", "baixa_envio"]
+    tipo: Literal["entrada", "ajuste", "baixa_envio", "troca_entrada", "troca_saida"]
     quantidade: int
     saldo_apos: int
     pedido_id: Optional[str] = None

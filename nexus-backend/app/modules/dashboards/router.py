@@ -269,3 +269,74 @@ async def calendario(mes: str = Query(..., pattern=r"^\d{4}-\d{2}$"), polo_id: O
         raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="Informe polo_id, escola_id ou escopo")
     dias = _db(repo.calendario_aulas, inicio, fim, **kwargs)
     return {"mes": mes, "inicio": inicio.isoformat(), "fim": fim.isoformat(), "dias": dias}
+
+
+# ---------------------------------------------------------------------------
+# Finanças e Logística (filtros padrão do módulo financeiro)
+# ---------------------------------------------------------------------------
+
+from app.modules.auth.dependencies import require_area  # noqa: E402
+from app.modules.dashboards import financeiro_repository as fin  # noqa: E402
+from app.modules.financeiro.operacao_service import OperacaoService  # noqa: E402
+from app.modules.financeiro.router import filtros_periodo, get_operacao_service  # noqa: E402
+from app.modules.financeiro.schemas import FiltrosPeriodo  # noqa: E402
+from app.modules.financeiro.service import escopo_do_usuario  # noqa: E402
+
+
+def _variacao(atual: float, anterior: float) -> Optional[float]:
+    return round((atual - anterior) / anterior * 100, 1) if anterior else None
+
+
+@router.get("/financeiro", dependencies=[Depends(require_area("financeiro"))])
+async def dashboard_financeiro(filtros: FiltrosPeriodo = Depends(filtros_periodo),
+                               user: UserResponse = Depends(get_current_user),
+                               operacao: OperacaoService = Depends(get_operacao_service)):
+    """Vendas (data do pedido) com comparação ao período anterior, caixa (data do pagamento),
+    contas a receber por vencimento, inadimplência e ocorrências."""
+    atual, anterior = fin.resolver_periodo(filtros)
+    escopo = escopo_do_usuario(user)
+    vendas = operacao.kpis_vendas(atual, user).model_dump()
+    vendas_ant = operacao.kpis_vendas(anterior, user).model_dump()
+    caixa = _db(fin.caixa, atual, escopo)
+    caixa_ant = _db(fin.caixa, anterior, escopo)
+    receber = _db(fin.contas_a_receber, atual, escopo)
+    vencido_total = receber["vencido_1_30"] + receber["vencido_31_60"] + receber["vencido_60_mais"]
+    base_inad = float(caixa["recebido"] or 0) + float(receber["total_aberto"] or 0)
+    return {
+        "periodo": {"inicio": atual.data_inicio, "fim": atual.data_fim},
+        "periodo_anterior": {"inicio": anterior.data_inicio, "fim": anterior.data_fim},
+        "vendas": vendas,
+        "variacao": {
+            "receita_paga": _variacao(vendas["receita_paga"], vendas_ant["receita_paga"]),
+            "pedidos_pagos": _variacao(vendas["pedidos_pagos"], vendas_ant["pedidos_pagos"]),
+            "ticket_medio": _variacao(vendas["ticket_medio"], vendas_ant["ticket_medio"]),
+            "recebido": _variacao(float(caixa["recebido"] or 0), float(caixa_ant["recebido"] or 0)),
+        },
+        "caixa": caixa,
+        "contas_a_receber": {**receber, "vencido_total": round(vencido_total, 2)},
+        "inadimplencia_pct": round(vencido_total / base_inad * 100, 1) if base_inad else None,
+        "ocorrencias": _db(fin.ocorrencias, atual, escopo),
+        **_db(fin.receita_por_uf_e_disciplina, atual, escopo),
+    }
+
+
+@router.get("/financeiro/serie", dependencies=[Depends(require_area("financeiro"))])
+async def serie_financeira(filtros: FiltrosPeriodo = Depends(filtros_periodo),
+                           user: UserResponse = Depends(get_current_user)):
+    return _db(fin.serie_financeira, filtros, escopo_do_usuario(user))
+
+
+@router.get("/logistica", dependencies=[Depends(require_area("logistica"))])
+async def dashboard_logistica(filtros: FiltrosPeriodo = Depends(filtros_periodo),
+                              user: UserResponse = Depends(get_current_user)):
+    """Fila de envio e envelhecimento, trânsito, enviados/entregues no período, prazos, transportadoras,
+    destinos, trocas e estoque (ruptura)."""
+    atual, _ = fin.resolver_periodo(filtros)
+    dados = _db(fin.logistica, atual, escopo_do_usuario(user))
+    return {"periodo": {"inicio": atual.data_inicio, "fim": atual.data_fim}, **dados}
+
+
+@router.get("/logistica/serie", dependencies=[Depends(require_area("logistica"))])
+async def serie_logistica(filtros: FiltrosPeriodo = Depends(filtros_periodo),
+                          user: UserResponse = Depends(get_current_user)):
+    return _db(fin.serie_logistica, filtros, escopo_do_usuario(user))

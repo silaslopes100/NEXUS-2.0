@@ -277,3 +277,109 @@ export interface Periodo {
   data_inicio: string;
   data_fim: string;
 }
+
+/* ------------------------------------------------------------------ */
+/* Finanças e Logística                                                */
+/* ------------------------------------------------------------------ */
+
+export interface ValorPorChave { chave: string; qtd: number; valor: number }
+
+export interface DashboardFinanceiro {
+  periodo: { inicio: string; fim: string };
+  periodo_anterior: { inicio: string; fim: string };
+  vendas: import('@/features/financeiro/types').VendasKpis;
+  variacao: { receita_paga: number | null; pedidos_pagos: number | null; ticket_medio: number | null; recebido: number | null };
+  caixa: {
+    pagamentos: number;
+    recebido: number;
+    taxas_gateway: number;
+    dias_medio_pagamento: number | null;
+    por_meio: ValorPorChave[];
+    por_gateway: ValorPorChave[];
+  };
+  contas_a_receber: {
+    vencido_1_30: number;
+    vencido_31_60: number;
+    vencido_60_mais: number;
+    vencido_total: number;
+    a_vencer_7: number;
+    a_vencer_8_30: number;
+    a_vencer_30_mais: number;
+    cobrancas_vencidas: number;
+    cobrancas_abertas: number;
+    total_aberto: number;
+    devedores: { polo_id: string | null; polo_nome: string; cobrancas: number; valor: number; vencimento_mais_antigo: string | null }[];
+  };
+  inadimplencia_pct: number | null;
+  ocorrencias: {
+    pedidos_cancelados: number;
+    valor_cancelado: number;
+    cobrancas_canceladas: number;
+    segundas_vias: number;
+    estornos: number;
+    valor_estornado: number;
+    cobrancas_falhas: number;
+    webhooks_erro: number;
+  };
+  por_uf: { uf: string; pedidos: number; receita: number }[];
+  por_disciplina: { disciplina_id: string | null; nome: string | null; quantidade: number; receita: number }[];
+}
+
+export type SerieFinanceira = { mes: string; vendido: number; recebido: number; vencido: number };
+
+export interface PedidoFila {
+  id: string;
+  numero: string;
+  tipo: string;
+  status?: string;
+  valor_total?: number;
+  pago_em?: string | null;
+  criado_em?: string;
+  enviado_em?: string | null;
+  transportadora?: string | null;
+  codigo_rastreio?: string | null;
+  destino: string | null;
+  entrega_cidade: string | null;
+  entrega_uf: string | null;
+  dias: number;
+}
+
+export interface DashboardLogistica {
+  periodo: { inicio: string; fim: string };
+  fila_total: number;
+  fila_ate_2: number;
+  fila_3_7: number;
+  fila_mais_7: number;
+  fila_dias_mais_antigo: number | null;
+  fila_kit: number;
+  fila_livro: number;
+  fila_ead_livro: number;
+  fila_troca: number;
+  transito_total: number;
+  transito_mais_15: number;
+  transito_dias_medio: number | null;
+  enviados: number;
+  entregues: number;
+  trocas_concluidas: number;
+  dias_pago_envio: number | null;
+  mediana_pago_envio: number | null;
+  dias_envio_entrega: number | null;
+  mediana_envio_entrega: number | null;
+  etiquetas_pendentes: number;
+  mais_antigos: PedidoFila[];
+  transito_atrasado: PedidoFila[];
+  transportadoras: { transportadora: string; envios: number; volumes: number; peso_g: number }[];
+  destinos: { uf: string; cidade: string; envios: number }[];
+  trocas_por_motivo: { motivo: string; trocas: number; livros: number }[];
+  estoque: {
+    titulos: number;
+    unidades: number;
+    zerados: number;
+    negativos: number;
+    baixas_periodo: number;
+    ruptura: { disciplina_id: string; nome: string; sku: string | null; demanda: number; saldo: number; falta: number }[];
+    sem_saldo: { disciplina_id: string; nome: string; sku: string | null; saldo: number }[];
+  };
+}
+
+export type SerieLogistica = { mes: string; enviados: number; entregues: number; dias_pago_envio: number };

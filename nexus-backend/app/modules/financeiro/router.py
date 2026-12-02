@@ -221,10 +221,10 @@ async def recusar_troca(
 
 
 # ---------------------------------------------------------------------------
-# Estoque Central de livros (controle interno do Admin)
+# Estoque Central de livros (Admin e Logística)
 # ---------------------------------------------------------------------------
 
-@router.get("/estoque", response_model=EstoqueListResponse, dependencies=[Depends(require_role(["admin"]))])
+@router.get("/estoque", response_model=EstoqueListResponse, dependencies=[Depends(require_area("logistica"))])
 async def listar_estoque(
     q: Optional[str] = Query(None, max_length=100),
     curso_id: Optional[str] = None,
@@ -237,7 +237,7 @@ async def listar_estoque(
 @router.post(
     "/estoque/{disciplina_id}/entrada",
     response_model=EstoqueItemResponse,
-    dependencies=[Depends(require_role(["admin"]))],
+    dependencies=[Depends(require_area("logistica"))],
 )
 async def entrada_estoque(
     disciplina_id: str,
@@ -252,7 +252,7 @@ async def entrada_estoque(
 @router.post(
     "/estoque/{disciplina_id}/ajuste",
     response_model=EstoqueItemResponse,
-    dependencies=[Depends(require_role(["admin"]))],
+    dependencies=[Depends(require_area("logistica"))],
 )
 async def ajustar_estoque(
     disciplina_id: str,
@@ -267,7 +267,7 @@ async def ajustar_estoque(
 @router.get(
     "/estoque/{disciplina_id}/movimentacoes",
     response_model=list[EstoqueMovimentacaoResponse],
-    dependencies=[Depends(require_role(["admin"]))],
+    dependencies=[Depends(require_area("logistica"))],
 )
 async def movimentacoes_estoque(
     disciplina_id: str,
