@@ -19,6 +19,7 @@ import {
 import { alunosApi } from '@/features/alunos/api';
 import { cliqueEmControle, estadoVoltar, rotaFichaAluno } from '@/features/alunos/fichaAluno';
 import { EscolaEditModal } from '@/features/polos_escolas/components/EscolaEditModal';
+import { PoloEditModal } from '@/features/polos_escolas/components/PoloEditModal';
 import { SecretarioEscolaFields } from '@/features/polos_escolas/components/SecretarioEscolaFields';
 import { polosEscolasApi } from '@/features/polos_escolas/api';
 import { useCepAddress } from '@/features/polos_escolas/useCepAddress';
@@ -87,6 +88,16 @@ export const EscolasPage: React.FC = () => {
   const role = user?.perfil?.nome?.toLowerCase() || '';
   const isAdmin = role === 'admin';
   const location = useLocation();
+  // Polo edita os dados do próprio polo (antes ficava na tela "Escolas Vinculadas").
+  const [meuPolo, setMeuPolo] = useState<PoloItem | null>(null);
+  const [carregandoPolo, setCarregandoPolo] = useState(false);
+  const abrirMeuPolo = async () => {
+    if (!user?.polo_id) return;
+    setCarregandoPolo(true);
+    try { setMeuPolo(await polosEscolasApi.obterPolo(user.polo_id)); }
+    catch { setFeedback('Não foi possível carregar os dados do polo.'); }
+    finally { setCarregandoPolo(false); }
+  };
   const [searchParams, setSearchParams] = useSearchParams();
   const [schools, setSchools] = useState<EscolaItem[]>([]);
   const [poles, setPoles] = useState<PoloItem[]>([]);
@@ -338,6 +349,17 @@ export const EscolasPage: React.FC = () => {
           <h1 className="text-3xl font-extrabold text-white">Escolas</h1>
           <p className="mt-1 text-sm text-slate-400">Cadastre, consulte e gerencie as escolas da rede.</p>
         </div>
+        <div className="flex flex-wrap gap-2">
+        {!isAdmin && user?.polo_id && (
+          <button
+            type="button"
+            onClick={abrirMeuPolo}
+            disabled={carregandoPolo}
+            className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-700 bg-slate-900 px-4 py-2.5 text-sm font-semibold text-slate-200 hover:text-white disabled:opacity-60"
+          >
+            {carregandoPolo ? <Loader2 size={16} className="animate-spin" /> : <Edit2 size={16} />} Dados do polo
+          </button>
+        )}
         <button
           type="button"
           onClick={() => {
@@ -349,7 +371,15 @@ export const EscolasPage: React.FC = () => {
         >
           <Plus size={16} /> Cadastrar escola
         </button>
+        </div>
       </header>
+      {meuPolo && (
+        <PoloEditModal
+          polo={meuPolo}
+          onClose={() => setMeuPolo(null)}
+          onSuccess={() => { setMeuPolo(null); setFeedback('Dados do polo atualizados.'); }}
+        />
+      )}
 
       {feedback && (
         <div role="status" className="flex items-center justify-between rounded-xl border border-blue-500/30 bg-blue-500/10 p-3 text-sm text-blue-200">

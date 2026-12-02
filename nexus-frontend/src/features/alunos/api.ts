@@ -1,3 +1,5 @@
+import type { PayloadSecao } from '@/features/admin/api';
+import type { SecaoPessoal } from '@/features/admin/components/ficha/SecoesPessoais';
 import { apiClient } from '@/api/client';
 import type { UsuarioFicha } from '@/types/admin';
 
@@ -215,9 +217,18 @@ export const alunosGestaoApi = {
     return data;
   },
 
-  /** Ficha cadastral (somente leitura) para Polo e Escola; o admin usa /admin/usuarios/:id. */
+  /** Ficha cadastral para Polo e Escola; o admin usa /admin/usuarios/:id. */
   ficha: async (alunoId: string): Promise<UsuarioFicha> => {
     const { data } = await apiClient.get<UsuarioFicha>(`/alunos/gestao/${alunoId}/ficha`);
+    return data;
+  },
+
+  /**
+   * Polo e Escola editam os dados pessoais do aluno da própria unidade (identificação, dados pessoais,
+   * endereço e contato de emergência). Vínculo (polo, escola, modalidade, situação) só por Transferência.
+   */
+  salvarSecao: async <S extends SecaoPessoal>(alunoId: string, secao: S, payload: PayloadSecao[S]): Promise<UsuarioFicha> => {
+    const { data } = await apiClient.put<UsuarioFicha>(`/alunos/gestao/${alunoId}/${secao}`, payload);
     return data;
   },
 

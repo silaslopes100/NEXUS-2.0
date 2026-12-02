@@ -9,6 +9,12 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 
 from app.core.file_storage import academic_file_response
 from app.modules.admin.dependencies import get_admin_service
+from app.modules.admin.ficha_schemas import (
+    ContatoEmergenciaUpdate,
+    DadosPessoaisUpdate,
+    EnderecoUpdate,
+    IdentificacaoUpdate,
+)
 from app.modules.admin.schemas import UsuarioFichaResponse
 from app.modules.admin.service import AdminService
 from app.modules.alunos_gestao.pdf import gerar_boletim_pdf
@@ -84,6 +90,71 @@ async def ficha_aluno(
     admin_service: AdminService = Depends(get_admin_service),
 ):
     return service.ficha(ator_de(current_user), str(aluno_id), admin_service.get_usuario_ficha)
+
+
+# ---------- Edição dos dados pessoais pela unidade (Polo e Escola) ----------
+# Reaproveita as mesmas regras da ficha do admin (validação, e-mail/CPF únicos, auditoria).
+# Vínculo (polo, escola, modalidade, situação, matrícula) não é editável aqui: só por Transferência.
+
+
+def _salvar_secao(metodo: str, aluno_id: uuid.UUID, dados, current_user: UserResponse,
+                  service: AlunosGestaoService, admin_service: AdminService, ip: Optional[str]) -> UsuarioFichaResponse:
+    ator = ator_de(current_user)
+    usuario_id = service.usuario_editavel(ator, str(aluno_id))
+    getattr(admin_service, metodo)(usuario_id, dados, current_user.id, ip)
+    return service.ficha(ator, str(aluno_id), admin_service.get_usuario_ficha)
+
+
+@router.put("/{aluno_id}/identificacao", response_model=UsuarioFichaResponse,
+            dependencies=[Depends(require_role(_GESTAO))], summary="Nome, e-mail, CPF e telefones do aluno")
+async def editar_identificacao(
+    aluno_id: uuid.UUID,
+    dados: IdentificacaoUpdate,
+    current_user: UserResponse = Depends(get_current_user),
+    service: AlunosGestaoService = Depends(get_alunos_gestao_service),
+    admin_service: AdminService = Depends(get_admin_service),
+    ip: Optional[str] = Depends(get_client_ip),
+):
+    return _salvar_secao("atualizar_identificacao", aluno_id, dados, current_user, service, admin_service, ip)
+
+
+@router.put("/{aluno_id}/dados-pessoais", response_model=UsuarioFichaResponse,
+            dependencies=[Depends(require_role(_GESTAO))], summary="Nascimento, documentos e naturalidade do aluno")
+async def editar_dados_pessoais(
+    aluno_id: uuid.UUID,
+    dados: DadosPessoaisUpdate,
+    current_user: UserResponse = Depends(get_current_user),
+    service: AlunosGestaoService = Depends(get_alunos_gestao_service),
+    admin_service: AdminService = Depends(get_admin_service),
+    ip: Optional[str] = Depends(get_client_ip),
+):
+    return _salvar_secao("atualizar_dados_pessoais", aluno_id, dados, current_user, service, admin_service, ip)
+
+
+@router.put("/{aluno_id}/endereco", response_model=UsuarioFichaResponse,
+            dependencies=[Depends(require_role(_GESTAO))], summary="Endereço do aluno")
+async def editar_endereco(
+    aluno_id: uuid.UUID,
+    dados: EnderecoUpdate,
+    current_user: UserResponse = Depends(get_current_user),
+    service: AlunosGestaoService = Depends(get_alunos_gestao_service),
+    admin_service: AdminService = Depends(get_admin_service),
+    ip: Optional[str] = Depends(get_client_ip),
+):
+    return _salvar_secao("atualizar_endereco", aluno_id, dados, current_user, service, admin_service, ip)
+
+
+@router.put("/{aluno_id}/contato-emergencia", response_model=UsuarioFichaResponse,
+            dependencies=[Depends(require_role(_GESTAO))], summary="Contato de emergência do aluno")
+async def editar_contato_emergencia(
+    aluno_id: uuid.UUID,
+    dados: ContatoEmergenciaUpdate,
+    current_user: UserResponse = Depends(get_current_user),
+    service: AlunosGestaoService = Depends(get_alunos_gestao_service),
+    admin_service: AdminService = Depends(get_admin_service),
+    ip: Optional[str] = Depends(get_client_ip),
+):
+    return _salvar_secao("atualizar_contato_emergencia", aluno_id, dados, current_user, service, admin_service, ip)
 
 
 @router.get(

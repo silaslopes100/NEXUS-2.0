@@ -1,15 +1,15 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
   AlertCircle, ArrowLeft, ArrowLeftRight, BookOpen, Building2, CalendarDays, CreditCard, Eye, FileText,
-  GraduationCap, Loader2, MapPin, RefreshCw,
+  GraduationCap, Loader2, MapPin, PencilLine, RefreshCw,
 } from 'lucide-react';
 import { UserAvatar } from '@/components/avatar/UserAvatar';
 import { alunosGestaoApi } from '@/features/alunos/api';
 import { BoletimModal } from '@/features/alunos/components/BoletimModal';
 import { voltarDoEstado } from '@/features/alunos/fichaAluno';
 import { DadoItem, SecaoEditavel } from '@/features/admin/components/ficha/SecaoEditavel';
-import { SecoesPessoais } from '@/features/admin/components/ficha/SecoesPessoais';
+import { SalvarSecao, SecoesPessoais } from '@/features/admin/components/ficha/SecoesPessoais';
 import {
   MODALIDADE, formatarData, mensagemErro, rotuloStatus, statusBadge, vazio,
 } from '@/features/admin/components/ficha/fichaUtils';
@@ -54,8 +54,9 @@ const SecaoVinculoAluno: React.FC<{ ficha: UsuarioFicha }> = ({ ficha }) => {
 };
 
 /**
- * Ficha cadastral do aluno vista por Polo e Escola: somente leitura e restrita à
- * própria unidade (o backend valida). Edição continua com o admin em /admin/usuarios.
+ * Ficha cadastral do aluno vista por Polo e Escola, restrita à própria unidade (o backend valida).
+ * Dados pessoais são editáveis; o vínculo (polo, escola, modalidade, situação e matrícula) só muda por
+ * Transferência, para que a movimentação fique registrada.
  */
 export const AlunoFichaPage: React.FC = () => {
   const { alunoId } = useParams<{ alunoId: string }>();
@@ -68,6 +69,13 @@ export const AlunoFichaPage: React.FC = () => {
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState<string | null>(null);
   const [boletimAberto, setBoletimAberto] = useState(false);
+  const [aviso, setAviso] = useState<string | null>(null);
+
+  // Salva a seção pela Central de Alunos e já atualiza a ficha com a resposta.
+  const salvarSecao: SalvarSecao = async (secao, payload) => {
+    if (!alunoId) return;
+    setFicha(await alunosGestaoApi.salvarSecao(alunoId, secao, payload));
+  };
 
   const carregar = useCallback(async () => {
     if (!alunoId) return;
@@ -138,8 +146,11 @@ export const AlunoFichaPage: React.FC = () => {
                 <span className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border ${statusBadge(ficha.status)}`}>
                   {rotuloStatus(ficha.status)}
                 </span>
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold border border-emerald-500/30 bg-emerald-500/10 text-emerald-300">
+                  <PencilLine className="w-3 h-3" /> Dados pessoais editáveis
+                </span>
                 <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold border border-slate-700 bg-slate-800 text-slate-300">
-                  <Eye className="w-3 h-3" /> Somente leitura
+                  <Eye className="w-3 h-3" /> Vínculo somente leitura
                 </span>
               </div>
             </div>
@@ -166,11 +177,18 @@ export const AlunoFichaPage: React.FC = () => {
         </div>
 
         <p className="mt-5 text-xs text-slate-400">
-          Alterações cadastrais são feitas pela administração. Para mudar polo, escola ou modalidade, use Transferências.
+          Use o botão <strong className="text-slate-200">Editar</strong> de cada seção para alterar identificação, dados pessoais,
+          endereço e contato de emergência. Polo, escola, modalidade e situação só mudam por{' '}
+          <Link to={`/${area}/transferencias`} className="font-semibold text-nexus-yellow hover:underline">Transferências</Link>,
+          para que a movimentação fique registrada.
         </p>
       </div>
 
-      <SecoesPessoais ficha={ficha} />
+      {aviso && (
+        <p role="status" className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-200">{aviso}</p>
+      )}
+
+      <SecoesPessoais ficha={ficha} salvarSecao={salvarSecao} aoSalvar={(msg) => setAviso(msg)} />
       {ficha.aluno && <SecaoVinculoAluno ficha={ficha} />}
 
       {boletimAberto && alunoId && (
