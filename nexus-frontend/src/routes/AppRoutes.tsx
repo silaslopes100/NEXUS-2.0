@@ -151,7 +151,6 @@ export const AppRoutes: React.FC = () => {
           <Route path="/admin/execucoes-batch" element={<ExecucoesBatchPage />} />
           <Route path="/admin/chat" element={<ChatAdminPage />} />
           <Route path="/admin/etl" element={<ExecucoesBatchPage />} />
-          <Route path="/admin/estoque" element={<EstoquePage />} />
           <Route path="/admin/estagios" element={<CentralEstagioAdminPage />} />
           <Route path="/admin/feed/moderacao" element={<ModeracaoFeedPage />} />
           <Route path="/admin/treinamentos" element={<TreinamentosAdminPage />} />
@@ -176,6 +175,7 @@ export const AppRoutes: React.FC = () => {
           <Route path="/logistica/dashboard" element={<LogisticaDashboardPage />} />
           <Route path="/admin/logistica/pendentes" element={<LogisticaPage modo="pendentes" />} />
           <Route path="/admin/logistica/historico" element={<LogisticaPage modo="historico" />} />
+          <Route path="/admin/estoque" element={<EstoquePage />} />
           <Route path="/admin/pedidos-livros" element={<Navigate to="/admin/logistica/pendentes" replace />} />
         </Route>
 

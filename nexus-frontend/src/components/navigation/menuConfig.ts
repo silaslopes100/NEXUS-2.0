@@ -309,6 +309,7 @@ export const menuByRole: Record<UserRole, MenuGroup[]> = {
         { title: 'Dashboard Logística', path: '/logistica/dashboard', icon: LayoutDashboard },
         { title: 'Pendentes de envio', path: '/admin/logistica/pendentes', icon: Truck },
         { title: 'Histórico de pedidos', path: '/admin/logistica/historico', icon: History },
+        { title: 'Estoque de Livros', path: '/admin/estoque', icon: Package },
       ],
     },
     {

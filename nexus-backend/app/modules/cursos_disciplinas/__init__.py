@@ -198,7 +198,7 @@ def _calendario_inexistente() -> HTTPException:
 @router.get(
     "/cursos",
     response_model=List[CursoSchema],
-    dependencies=[Depends(require_role(["admin", "polo", "escola"]))],
+    dependencies=[Depends(require_role(["admin", "polo", "escola", "logistica"]))],
 )
 async def list_cursos():
     try:

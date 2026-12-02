@@ -56,7 +56,7 @@ export interface EstoqueItem {
   atualizado_em?: string | null;
 }
 
-export type TipoMovimentacaoEstoque = 'entrada' | 'ajuste' | 'baixa_envio';
+export type TipoMovimentacaoEstoque = 'entrada' | 'ajuste' | 'baixa_envio' | 'troca_entrada' | 'troca_saida';
 
 export interface EstoqueMovimentacao {
   id: string;
