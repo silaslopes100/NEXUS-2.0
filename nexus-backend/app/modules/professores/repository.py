@@ -119,6 +119,8 @@ class ProfessoresRepositoryInterface(Protocol):
 
     def update_material(self, material_id: str, data: Dict[str, Any]) -> Optional[Dict[str, Any]]: ...
 
+    def delete_material(self, material_id: str) -> bool: ...
+
     def get_vinculo_academico(self, vinculo_id: str) -> Optional[Dict[str, Any]]: ...
 
     def list_vinculos_academicos_por_usuario(self, usuario_id: str) -> List[Dict[str, Any]]: ...
@@ -531,7 +533,9 @@ class PostgresProfessoresRepository:
                        material.arquivo_nome,
                        material.arquivo_mime_type,
                        material.arquivo_tamanho_bytes,
-                       material.arquivo_storage_key IS NOT NULL AS tem_arquivo
+                       material.arquivo_storage_key IS NOT NULL AS tem_arquivo,
+                       material.visivel_aluno,
+                       material.aula_id::text AS aula_id
                 FROM professor_materiais material
                 JOIN professor_disciplinas vinculo
                     ON vinculo.id = material.professor_disciplina_id
@@ -632,7 +636,8 @@ class PostgresProfessoresRepository:
                        material.arquivo_url, material.data_aula, material.descricao,
                        material.expira_em, material.arquivo_storage_key,
                        material.arquivo_nome, material.arquivo_mime_type,
-                       material.arquivo_tamanho_bytes
+                       material.arquivo_tamanho_bytes, material.visivel_aluno,
+                       material.aula_id::text AS aula_id
                 FROM professor_materiais material
                 JOIN professor_disciplinas vinculo
                     ON vinculo.id = material.professor_disciplina_id
@@ -671,8 +676,8 @@ class PostgresProfessoresRepository:
                 INSERT INTO professor_materiais (
                     id, professor_disciplina_id, arquivo_url, data_aula, descricao,
                     expira_em, arquivo_storage_key, arquivo_nome, arquivo_mime_type,
-                    arquivo_tamanho_bytes, criado_em, atualizado_em{coluna_aula}
-                ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, now(), now(){valor_aula})
+                    arquivo_tamanho_bytes, visivel_aluno, criado_em, atualizado_em{coluna_aula}
+                ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, now(), now(){valor_aula})
                 """,
                 (
                     material_id,
@@ -685,6 +690,7 @@ class PostgresProfessoresRepository:
                     data.get("arquivo_nome"),
                     data.get("arquivo_mime_type"),
                     data.get("arquivo_tamanho_bytes"),
+                    bool(data.get("visivel_aluno", True)),
                     *([data["aula_id"]] if com_aula else []),
                 ),
             )
@@ -700,6 +706,7 @@ class PostgresProfessoresRepository:
                 SET arquivo_url = %s, data_aula = %s, descricao = %s,
                     expira_em = %s, arquivo_storage_key = %s, arquivo_nome = %s,
                     arquivo_mime_type = %s, arquivo_tamanho_bytes = %s,
+                    visivel_aluno = COALESCE(%s, visivel_aluno),
                     atualizado_em = now()
                 WHERE id = %s
                 RETURNING id::text AS id
@@ -713,12 +720,18 @@ class PostgresProfessoresRepository:
                     data.get("arquivo_nome"),
                     data.get("arquivo_mime_type"),
                     data.get("arquivo_tamanho_bytes"),
+                    data.get("visivel_aluno"),
                     str(material_id),
                 ),
             )
             if not cur.fetchone():
                 return None
         return self.get_material(material_id)
+
+    def delete_material(self, material_id: str) -> bool:
+        with get_db_cursor() as cur:
+            cur.execute("DELETE FROM professor_materiais WHERE id = %s RETURNING id", (str(material_id),))
+            return cur.fetchone() is not None
 
     # ---------- Listagem ----------
 
@@ -1540,6 +1553,11 @@ class InMemoryProfessoresRepository:
             return None
         row.update(data)
         return self.get_material(material_id)
+
+    def delete_material(self, material_id: str) -> bool:
+        antes = len(self.professor_materiais)
+        self.professor_materiais = [m for m in self.professor_materiais if str(m.get("id")) != str(material_id)]
+        return len(self.professor_materiais) < antes
 
     def list_vinculos_academicos_por_usuario(self, usuario_id: str) -> List[Dict[str, Any]]:
         professor = next(

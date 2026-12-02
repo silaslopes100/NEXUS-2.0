@@ -272,7 +272,41 @@ export const alunosGestaoApi = {
     );
     return data;
   },
+
+  /** Materiais de Sala de Aula: o que os professores publicaram para as turmas presenciais do aluno. */
+  materiaisSalaAula: async (): Promise<MaterialSalaAula[]> => {
+    const { data } = await apiClient.get<MaterialSalaAula[]>('/alunos/aprendizado/materiais');
+    return data;
+  },
+
+  baixarMaterialSalaAula: async (materialId: string): Promise<Blob> => {
+    const { data } = await apiClient.get<Blob>(`/alunos/aprendizado/materiais/${materialId}/arquivo`, {
+      responseType: 'blob',
+      timeout: 60000,
+    });
+    return data;
+  },
 };
+
+export interface MaterialSalaAula {
+  id: string;
+  descricao: string | null;
+  arquivo_url: string | null;
+  arquivo_nome: string | null;
+  arquivo_mime_type: string | null;
+  arquivo_tamanho_bytes: number | null;
+  tem_arquivo: boolean;
+  data_aula: string | null;
+  numero_aula: number | null;
+  /** Publicado para a turma, sem aula específica. */
+  avulso: boolean;
+  expira_em: string | null;
+  disciplina_id: string;
+  disciplina_nome: string;
+  turma_id: string;
+  turma_nome: string | null;
+  professor_nome: string | null;
+}
 
 export const apiErrorMessage = (err: unknown, fallback: string): string => {
   const detail = (err as { response?: { data?: { detail?: unknown } } })?.response?.data?.detail;

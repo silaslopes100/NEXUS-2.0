@@ -148,6 +148,10 @@ export interface ProfessorMaterialResumo {
   arquivo_mime_type?: string | null;
   arquivo_tamanho_bytes?: number | null;
   tem_arquivo: boolean;
+  /** Aparece em "Materiais de Sala de Aula" para os alunos da turma (até `expira_em`). */
+  visivel_aluno?: boolean;
+  /** Sem aula = material avulso publicado para a turma. */
+  aula_id?: string | null;
 }
 
 export interface ProfessorDisciplinaConteudosResumo {

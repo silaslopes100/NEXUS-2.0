@@ -24,6 +24,7 @@ import { AulaDetalhe, AulaResumo, AulasPendentes, aulasApi, dataLocalHoje } from
 import { ROTULO_TIPO_AULA, TIPOS_QUE_ABATEM, TipoAula, fmtHoras } from '@/features/carga_horaria/api';
 import { normalizeUserRole, useAuthStore } from '@/stores/authStore';
 import { MaterialItem, SeloAta, SeloPresenca } from '@/features/aulas/components/AulaComponentes';
+import { MateriaisTurmaPanel } from '@/features/aulas/components/MateriaisTurmaPanel';
 
 const PAGE_SIZE = 20;
 const campo =
@@ -288,6 +289,8 @@ export const DiarioAulasPage: React.FC = () => {
           </footer>
         )}
       </section>
+
+      <MateriaisTurmaPanel vinculos={vinculos} vinculoInicial={filtroVinculo} />
 
       {editor && (
         <AulaEditor

@@ -36,7 +36,14 @@ export const MaterialItem: React.FC<{
       <div className="flex min-w-0 items-center gap-2">
         <FileText className="h-4 w-4 shrink-0 text-emerald-300" />
         <div className="min-w-0">
-          <p className="truncate text-sm text-slate-200">{nome}</p>
+          <p className="truncate text-sm text-slate-200">
+            {nome}
+            {material.visivel_aluno === false && (
+              <span className="ml-2 rounded-full border border-slate-700 bg-slate-800 px-2 py-0.5 text-[10px] font-semibold text-slate-400">
+                Oculto para alunos
+              </span>
+            )}
+          </p>
           {material.tem_arquivo && material.arquivo_nome && (
             <p className="truncate text-xs text-slate-500">{material.arquivo_nome}</p>
           )}

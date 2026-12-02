@@ -482,6 +482,7 @@ async def criar_meu_material(
     data_aula: Optional[date] = Form(None),
     expira_em: Optional[datetime] = Form(None),
     aula_id: Optional[uuid.UUID] = Form(None),
+    visivel_aluno: bool = Form(True),
     arquivo: Optional[UploadFile] = File(None),
     current_user: UserResponse = Depends(get_current_user),
     service: ProfessoresService = Depends(get_professores_service),
@@ -507,6 +508,7 @@ async def criar_meu_material(
         "descricao": descricao.strip(),
         "data_aula": data_aula,
         "expira_em": expira_em,
+        "visivel_aluno": visivel_aluno,
         **source,
     }
     if aula_id:
@@ -532,6 +534,8 @@ async def atualizar_meu_material(
     url_arquivo: Optional[str] = Form(None),
     data_aula: Optional[date] = Form(None),
     expira_em: Optional[datetime] = Form(None),
+    # Ausente = mantém como está (clientes antigos não enviam o campo).
+    visivel_aluno: Optional[bool] = Form(None),
     arquivo: Optional[UploadFile] = File(None),
     current_user: UserResponse = Depends(get_current_user),
     service: ProfessoresService = Depends(get_professores_service),
@@ -557,6 +561,8 @@ async def atualizar_meu_material(
         "expira_em": expira_em,
         **source,
     }
+    if visivel_aluno is not None:
+        data["visivel_aluno"] = visivel_aluno
     new_storage_key = data.get("arquivo_storage_key")
     try:
         result = service.update_material(str(material_id), data)
@@ -567,6 +573,28 @@ async def atualizar_meu_material(
     if replaced_storage_key and replaced_storage_key != new_storage_key:
         await _cleanup_replaced_file(replaced_storage_key)
     return result
+
+
+@router.delete(
+    "/me/materiais/{material_id}",
+    dependencies=[Depends(require_role(["admin", "professor"]))],
+    summary="Exclui material avulso da turma (os da ata são excluídos pelo Diário de Aulas)",
+)
+async def excluir_meu_material(
+    material_id: uuid.UUID,
+    current_user: UserResponse = Depends(get_current_user),
+    service: ProfessoresService = Depends(get_professores_service),
+):
+    atual = service.get_material(str(material_id))
+    _validar_vinculo_com_turma(current_user, str(atual["professor_disciplina_id"]), service)
+    if atual.get("aula_id"):
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            detail="Este material pertence a uma aula. Exclua-o pela aula no Diário de Aulas.",
+        )
+    service.delete_material(str(material_id))
+    await _cleanup_replaced_file(atual.get("arquivo_storage_key"))
+    return {"message": "Material excluído"}
 
 
 @router.get(

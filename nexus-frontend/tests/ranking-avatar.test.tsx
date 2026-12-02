@@ -25,7 +25,8 @@ describe('avatar do ranking EAD', () => {
 
     const img = await screen.findByRole('img', { name: 'Maria Souza' });
     expect(img.getAttribute('src')).toBe('blob:foto-maria');
-    expect(authApi.getUsuarioFoto).toHaveBeenCalledWith('u-1');
+    // A versão (nome do arquivo) vai na URL para o navegador não reaproveitar a foto antiga.
+    expect(authApi.getUsuarioFoto).toHaveBeenCalledWith('u-1', `${'a'.repeat(32)}.jpg`);
   });
 
   it('sem foto mostra a inicial e não faz requisição', async () => {

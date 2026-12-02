@@ -640,6 +640,10 @@ class ProfessoresService:
     def get_vinculo_academico(self, vinculo_id: str) -> Optional[Dict[str, Any]]:
         return self.repo.get_vinculo_academico(vinculo_id)
 
+    def delete_material(self, material_id: str) -> None:
+        if not self.repo.delete_material(material_id):
+            raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Material não encontrado")
+
     @staticmethod
     def _conteudo_response(row: Dict[str, Any]) -> ProfessorConteudoItem:
         return ProfessorConteudoItem(
@@ -671,6 +675,8 @@ class ProfessoresService:
             arquivo_mime_type=row.get("arquivo_mime_type"),
             arquivo_tamanho_bytes=row.get("arquivo_tamanho_bytes"),
             tem_arquivo=bool(row.get("tem_arquivo") or row.get("arquivo_storage_key")),
+            visivel_aluno=row.get("visivel_aluno") is not False,
+            aula_id=str(row["aula_id"]) if row.get("aula_id") else None,
         )
 
     # ------------------------------------------------------------------

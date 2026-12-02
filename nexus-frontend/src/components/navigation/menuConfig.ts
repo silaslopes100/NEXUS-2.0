@@ -21,6 +21,7 @@ import {
   MessageSquare,
   ScrollText,
   BookMarked,
+  FolderOpen,
   Sliders,
   Database,
   ClipboardList,
@@ -629,10 +630,10 @@ export const menuByRole: Record<UserRole, MenuGroup[]> = {
           contador: 'estagios',
         },
         {
-          title: 'Material Didático & Livros',
-          path: '/aluno/livros',
-          icon: BookMarked,
-          isPlaceholder: true,
+          // Repositório dos materiais que os professores publicam (atas e avulsos). Aluno EAD usa o AVA.
+          title: 'Materiais de Sala de Aula',
+          path: '/aluno/materiais',
+          icon: FolderOpen,
           ocultarEad: true,
         },
         {
