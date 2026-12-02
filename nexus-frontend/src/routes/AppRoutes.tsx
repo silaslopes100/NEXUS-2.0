@@ -183,7 +183,7 @@ export const AppRoutes: React.FC = () => {
         <Route element={<RequireRole roles={['admin', 'polo']} />}>
           <Route path="/polo/dashboard" element={<PoloDashboardPage />} />
           <Route path="/polo/cursos" element={<CursosPage />} />
-          <Route path="/polo/escolas" element={<PolosEscolasPage />} />
+          <Route path="/polo/escolas" element={<Navigate to="/polo/escolas/gestao" replace />} />
           <Route path="/polo/escolas/gestao" element={<EscolasPage />} />
           <Route path="/polo/escolas/:escolaId/licencas" element={<LicencasEscolaPage />} />
           <Route path="/polo/alunos" element={<AlunosPage />} />

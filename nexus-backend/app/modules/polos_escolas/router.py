@@ -767,7 +767,9 @@ async def list_alunos_polo(
     return service.list_alunos_polo(polo_id, q, escola_id, status_filter, limit, offset)
 
 
-@router.put("/polos/{polo_id}/alunos/{aluno_id}", response_model=MessageResponse, dependencies=[Depends(require_role(_PERFIS_ESCOLA))])
+# Só admin: altera escola/modalidade/situação direto. Polo e Escola editam dados pessoais em
+# PUT /alunos/gestao/{id}/<secao>; vínculo muda só por Transferência.
+@router.put("/polos/{polo_id}/alunos/{aluno_id}", response_model=MessageResponse, dependencies=[Depends(require_role(["admin"]))])
 async def update_aluno(
     polo_id: str,
     aluno_id: str,

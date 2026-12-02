@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   CalendarDays, Clock, CreditCard, HeartPulse, Home, IdCard, Loader2, Mail, Phone, Smartphone, UserRound,
 } from 'lucide-react';
-import { adminApi } from '@/features/admin/api';
+import { PayloadSecao, adminApi } from '@/features/admin/api';
 import { formatCep, formatPhone, onlyDigits } from '@/features/alunos/profileSchema';
 import { lookupAddressByCep } from '@/features/alunos/viacep';
 import { mascaraCpf } from '@/features/admin/components/UsuarioFormModal';
@@ -14,9 +14,18 @@ import {
 
 interface Props {
   ficha: UsuarioFicha;
-  /** Sem ela as seções ficam somente leitura (ficha vista por Polo/Escola). */
+  /** Sem ela as seções ficam somente leitura. */
   aoSalvar?: (mensagem: string) => void;
+  /**
+   * Grava uma seção. Padrão: rota do admin (PUT /admin/usuarios/{id}/{secao}).
+   * Polo/Escola passam a rota da Central de Alunos (PUT /alunos/gestao/{aluno_id}/{secao}).
+   */
+  salvarSecao?: SalvarSecao;
 }
+
+export type SecaoPessoal = 'identificacao' | 'dados-pessoais' | 'endereco' | 'contato-emergencia';
+export type SalvarSecao = <S extends SecaoPessoal>(secao: S, payload: PayloadSecao[S]) => Promise<unknown>;
+const salvarPadrao = (usuarioId: string): SalvarSecao => (secao, payload) => adminApi.salvarSecaoFicha(usuarioId, secao, payload);
 
 const SelectUf: React.FC<{ value: string; onChange: (v: string) => void; id?: string }> = ({ value, onChange, id }) => (
   <select id={id} className={inputCls} value={value} onChange={(e) => onChange(e.target.value)}>
@@ -27,7 +36,7 @@ const SelectUf: React.FC<{ value: string; onChange: (v: string) => void; id?: st
 
 // ---------- Identificação ----------
 
-const SecaoIdentificacao: React.FC<Props> = ({ ficha, aoSalvar }) => {
+const SecaoIdentificacao: React.FC<Props> = ({ ficha, aoSalvar, salvarSecao }) => {
   const [f, setF] = useState({ nome: '', sobrenome: '', email: '', cpf: '', telefone: '', celular: '' });
   return (
     <SecaoEditavel
@@ -39,7 +48,7 @@ const SecaoIdentificacao: React.FC<Props> = ({ ficha, aoSalvar }) => {
         celular: formatPhone(ficha.celular || ''),
       })}
       aoSalvar={aoSalvar && (async () => {
-        await adminApi.salvarSecaoFicha(ficha.id, 'identificacao', {
+        await (salvarSecao || salvarPadrao(ficha.id))('identificacao', {
           nome: f.nome.trim(), sobrenome: f.sobrenome.trim(), email: f.email.trim(),
           cpf: ouNull(onlyDigits(f.cpf)), telefone: ouNull(onlyDigits(f.telefone)), celular: ouNull(onlyDigits(f.celular)),
         });
@@ -87,7 +96,7 @@ const SecaoIdentificacao: React.FC<Props> = ({ ficha, aoSalvar }) => {
 
 // ---------- Dados pessoais ----------
 
-const SecaoDadosPessoais: React.FC<Props> = ({ ficha, aoSalvar }) => {
+const SecaoDadosPessoais: React.FC<Props> = ({ ficha, aoSalvar, salvarSecao }) => {
   const d = ficha.dados;
   const novo = () => ({
     data_nascimento: d.data_nascimento || '', rg: d.rg || '', rg_orgao_emissor: d.rg_orgao_emissor || '',
@@ -104,7 +113,7 @@ const SecaoDadosPessoais: React.FC<Props> = ({ ficha, aoSalvar }) => {
       icone={<IdCard className="w-4 h-4" />}
       aoEditar={() => setF(novo())}
       aoSalvar={aoSalvar && (async () => {
-        await adminApi.salvarSecaoFicha(ficha.id, 'dados-pessoais', {
+        await (salvarSecao || salvarPadrao(ficha.id))('dados-pessoais', {
           data_nascimento: ouNull(f.data_nascimento), rg: ouNull(f.rg), rg_orgao_emissor: ouNull(f.rg_orgao_emissor),
           rg_uf: ouNull(f.rg_uf), sexo: ouNull(f.sexo), estado_civil: ouNull(f.estado_civil),
           naturalidade_cidade: ouNull(f.naturalidade_cidade), naturalidade_uf: ouNull(f.naturalidade_uf),
@@ -169,7 +178,7 @@ const SecaoDadosPessoais: React.FC<Props> = ({ ficha, aoSalvar }) => {
 
 // ---------- Endereço ----------
 
-const SecaoEndereco: React.FC<Props> = ({ ficha, aoSalvar }) => {
+const SecaoEndereco: React.FC<Props> = ({ ficha, aoSalvar, salvarSecao }) => {
   const d = ficha.dados;
   const novo = () => ({
     cep: formatCep(d.cep || ''), logradouro: d.logradouro || '', numero: d.numero || '',
@@ -219,7 +228,7 @@ const SecaoEndereco: React.FC<Props> = ({ ficha, aoSalvar }) => {
         setCepStatus({ carregando: false, msg: '' });
       }}
       aoSalvar={aoSalvar && (async () => {
-        await adminApi.salvarSecaoFicha(ficha.id, 'endereco', {
+        await (salvarSecao || salvarPadrao(ficha.id))('endereco', {
           cep: ouNull(onlyDigits(f.cep)), logradouro: ouNull(f.logradouro), numero: ouNull(f.numero),
           complemento: ouNull(f.complemento), bairro: ouNull(f.bairro), cidade: ouNull(f.cidade), uf: ouNull(f.uf),
         });
@@ -272,7 +281,7 @@ const SecaoEndereco: React.FC<Props> = ({ ficha, aoSalvar }) => {
 
 // ---------- Contato de emergência ----------
 
-const SecaoContatoEmergencia: React.FC<Props> = ({ ficha, aoSalvar }) => {
+const SecaoContatoEmergencia: React.FC<Props> = ({ ficha, aoSalvar, salvarSecao }) => {
   const d = ficha.dados;
   const novo = () => ({
     nome: d.contato_emergencia_nome || '', parentesco: d.contato_emergencia_parentesco || '',
@@ -285,7 +294,7 @@ const SecaoContatoEmergencia: React.FC<Props> = ({ ficha, aoSalvar }) => {
       icone={<HeartPulse className="w-4 h-4" />}
       aoEditar={() => setF(novo())}
       aoSalvar={aoSalvar && (async () => {
-        await adminApi.salvarSecaoFicha(ficha.id, 'contato-emergencia', {
+        await (salvarSecao || salvarPadrao(ficha.id))('contato-emergencia', {
           contato_emergencia_nome: ouNull(f.nome), contato_emergencia_parentesco: ouNull(f.parentesco),
           contato_emergencia_telefone: ouNull(onlyDigits(f.telefone)),
         });

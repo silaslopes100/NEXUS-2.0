@@ -57,17 +57,18 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('AlunoFichaPage (Polo/Escola)', () => {
-  it('mostra a ficha do aluno sem permitir edição', async () => {
+  it('mostra a ficha com dados pessoais editáveis e vínculo só leitura', async () => {
     vi.mocked(alunosGestaoApi.ficha).mockResolvedValue(ficha as never);
     renderizar();
 
     expect(await screen.findByRole('heading', { name: 'Bruna Lima' })).toBeTruthy();
     expect(alunosGestaoApi.ficha).toHaveBeenCalledWith('a1');
-    expect(screen.getByText('Somente leitura')).toBeTruthy();
+    expect(screen.getByText('Dados pessoais editáveis')).toBeTruthy();
     expect(screen.getByText('Maria Lima')).toBeTruthy();
     expect(screen.getByText('Polo Centro')).toBeTruthy();
     expect(screen.getByText('2026001')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /Editar/ })).toBeNull();
+    // Identificação, dados pessoais, endereço e contato de emergência; o vínculo não tem Editar.
+    expect(screen.getAllByRole('button', { name: /Editar/ })).toHaveLength(4);
     expect(screen.getByRole('button', { name: /Voltar para alunos/ })).toBeTruthy();
   });
 

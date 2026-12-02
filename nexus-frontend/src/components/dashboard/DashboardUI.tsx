@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { ChevronRight, Loader2, RefreshCw, X } from 'lucide-react';
 
@@ -141,7 +142,11 @@ export const Banner: React.FC<{ titulo: string; subtitulo: string; onRecarregar?
   </header>
 );
 
-/** Modal simples (fecha com Esc ou clique fora). */
+/**
+ * Modal simples (fecha com Esc ou clique fora).
+ * Renderizado via portal no <body>: dentro de um cartão `.glass` (backdrop-filter) o `position: fixed`
+ * ficaria preso ao cartão e o modal apareceria cortado.
+ */
 export const Modal: React.FC<{ titulo: React.ReactNode; onFechar: () => void; largura?: string; children: React.ReactNode }> = ({
   titulo, onFechar, largura = 'max-w-5xl', children,
 }) => {
@@ -150,16 +155,22 @@ export const Modal: React.FC<{ titulo: React.ReactNode; onFechar: () => void; la
     window.addEventListener('keydown', esc);
     return () => window.removeEventListener('keydown', esc);
   }, [onFechar]);
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-2 sm:p-6" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) onFechar(); }}>
-      <section role="dialog" aria-modal="true" className={`glass max-h-[94vh] w-full ${largura} overflow-y-auto rounded-2xl border border-slate-700 bg-slate-900 shadow-2xl`}>
+  useEffect(() => {
+    const anterior = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { document.body.style.overflow = anterior; };
+  }, []);
+  return createPortal(
+    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/75 p-2 sm:p-6" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) onFechar(); }}>
+      <section role="dialog" aria-modal="true" className={`glass max-h-[94dvh] w-full ${largura} overflow-y-auto rounded-2xl border border-slate-700 bg-slate-900 shadow-2xl`}>
         <header className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-slate-800 bg-slate-900/95 p-4 backdrop-blur sm:p-5">
           <div className="min-w-0 text-lg font-extrabold text-white">{titulo}</div>
           <button type="button" aria-label="Fechar" onClick={onFechar} className="rounded-xl border border-slate-700 p-2 text-slate-400 hover:text-white"><X className="h-5 w-5" /></button>
         </header>
         <div className="p-4 sm:p-5">{children}</div>
       </section>
-    </div>
+    </div>,
+    document.body,
   );
 };
 

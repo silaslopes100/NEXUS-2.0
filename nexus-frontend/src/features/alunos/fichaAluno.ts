@@ -16,8 +16,8 @@ export const voltarDoEstado = (state: unknown, padrao: VoltarPara): VoltarPara =
 
 /**
  * Ficha cadastral de um aluno conforme o perfil de quem abre:
- * admin → ficha completa e editável do usuário; Polo/Escola → ficha somente leitura
- * da própria área (o backend restringe à unidade). Outros perfis não abrem ficha.
+ * admin → ficha completa e editável do usuário; Polo/Escola → ficha da própria área com dados
+ * pessoais editáveis e vínculo só leitura (o backend restringe à unidade). Outros perfis não abrem ficha.
  */
 export const rotaFichaAluno = (
   perfil: string | null | undefined,

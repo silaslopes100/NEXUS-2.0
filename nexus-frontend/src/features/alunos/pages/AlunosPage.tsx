@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { CheckCircle2, ChevronDown, FileText, Loader2, Plus, Search } from 'lucide-react';
+import { CheckCircle2, ChevronDown, FileText, Loader2, PencilLine, Plus, Search } from 'lucide-react';
 import {
   alunosApi,
   alunosGestaoApi,
@@ -165,7 +165,8 @@ export const AlunosPage: React.FC = () => {
     return estadoVoltar(`${location.pathname}${query ? `?${query}` : ''}`, 'Voltar para alunos');
   }, [isAdmin, poloId, escolaFiltro, escolaFixaId, observacao, buscaAplicada, location.pathname]);
 
-  const colunas = isAdmin ? 11 : 10;
+  // Polo e Escola também têm a coluna Ações (Editar dados do aluno).
+  const colunas = 11;
 
   return (
     <div className="space-y-6">
@@ -280,7 +281,7 @@ export const AlunosPage: React.FC = () => {
               <th className="p-4">Observações</th>
               <th className="p-4">Status</th>
               <th className="p-4 text-center">Histórico</th>
-              {isAdmin && <th className="p-4 text-right">Ações</th>}
+              <th className="p-4 text-right">Ações</th>
             </tr>
           </thead>
           <tbody>
@@ -372,6 +373,20 @@ export const AlunosPage: React.FC = () => {
                           <FileText size={16} />
                         </button>
                       </td>
+                      {!isAdmin && (
+                        <td className="p-4 text-right">
+                          {ficha && (
+                            <button
+                              type="button"
+                              onClick={() => navigate(ficha, { state: estadoFicha })}
+                              title="Editar dados pessoais do aluno"
+                              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-700 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:bg-slate-800 hover:text-white"
+                            >
+                              <PencilLine size={14} /> Editar
+                            </button>
+                          )}
+                        </td>
+                      )}
                       {isAdmin && (
                         <td className="p-4 text-right">
                           {a.status === 'desistente' && (

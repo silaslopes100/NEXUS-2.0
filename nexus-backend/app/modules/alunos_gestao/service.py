@@ -164,6 +164,18 @@ class AlunosGestaoService:
         ficha = carregar_ficha(usuario_id)
         return ficha.model_copy(update={"permissoes": [], "professor": None})
 
+    def usuario_editavel(self, ator: Ator, aluno_id: str) -> str:
+        """Conta de usuário do aluno que a equipe da unidade pode editar (dados pessoais apenas).
+
+        Polo e Escola só editam alunos da própria unidade. Polo, escola, modalidade, situação e
+        matrícula não passam por aqui: mudam só por Transferência (ou pelo admin).
+        """
+        aluno = self._aluno_no_escopo(ator, aluno_id)
+        usuario_id = _texto(aluno.get("usuario_id"))
+        if not usuario_id:
+            raise _erro(status.HTTP_404_NOT_FOUND, "Aluno sem conta de usuário vinculada")
+        return usuario_id
+
     def academico(self, ator: Ator, aluno_id: str) -> AcademicoResponse:
         aluno = self._aluno_no_escopo(ator, aluno_id)
         cursos: Dict[str, CursoAcademicoResponse] = {}

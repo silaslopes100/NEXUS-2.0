@@ -332,12 +332,6 @@ export const menuByRole: Record<UserRole, MenuGroup[]> = {
           icon: LayoutDashboard,
         },
         {
-          title: 'Escolas Vinculadas',
-          path: '/polo/escolas',
-          icon: Building2,
-          isPlaceholder: true,
-        },
-        {
           title: 'Gestão de Escolas',
           path: '/polo/escolas/gestao',
           icon: Building2,
