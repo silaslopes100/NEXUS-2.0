@@ -274,6 +274,7 @@ export const CursosPage: React.FC = () => {
       nome: form.nome.trim(),
       descricao: form.descricao.trim(),
       nivel_academico: form.nivel_academico as NivelAcademico,
+      calendario_id: form.calendario_id || null,
     };
     try {
       if (editing) {
@@ -604,21 +605,24 @@ export const CursosPage: React.FC = () => {
               </label>
 
               <label className="space-y-1.5 text-sm text-slate-300">
-                <span>Calendário Acadêmico *</span>
+                <span>Calendário Acadêmico</span>
                 <select
-                  required
                   className={inputClass}
-                  value={form.calendario_id}
+                  value={form.calendario_id ?? ''}
                   onChange={(event) => setForm({ ...form, calendario_id: event.target.value })}
                 >
-                  <option value="">Selecione</option>
+                  <option value="">Sem calendário</option>
                   {calendarios.map((c) => (
                     <option key={c.id} value={c.id} disabled={!c.ativo && c.id !== form.calendario_id}>
                       {c.nome}{c.ativo ? '' : ' (inativo)'}
                     </option>
                   ))}
                 </select>
-                <span className="block text-xs text-slate-500">O curso segue as datas e regras deste calendário.</span>
+                <span className="block text-xs text-slate-500">
+                  {form.calendario_id
+                    ? 'O curso segue as datas e regras deste calendário.'
+                    : 'Sem calendário vinculado, não é possível criar turmas para este curso.'}
+                </span>
               </label>
 
               <div className="space-y-1.5 text-sm text-slate-300">
