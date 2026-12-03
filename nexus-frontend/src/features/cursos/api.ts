@@ -12,6 +12,28 @@ export type NivelAcademico =
 export type ModalidadeCurso = 'hibrido' | 'presencial' | 'ead' | 'polo';
 export type StatusCurso = 'ativo' | 'cancelado' | 'inativo';
 
+export const ROTULO_NIVEL: Record<NivelAcademico, string> = {
+  bacharelado: 'Bacharelado',
+  licenciatura: 'Licenciatura',
+  tecnologo: 'Tecnólogo',
+  pos_graduacao: 'Pós-graduação',
+  curso_livre: 'Curso livre',
+  mestrado: 'Mestrado',
+};
+
+export const ROTULO_MODALIDADE_CURSO: Record<ModalidadeCurso, string> = {
+  hibrido: 'Híbrido',
+  presencial: 'Presencial',
+  ead: 'EAD (Online)',
+  polo: 'Polo (legado)',
+};
+
+export const ROTULO_STATUS_CURSO: Record<StatusCurso, string> = {
+  ativo: 'Ativo',
+  cancelado: 'Cancelado',
+  inativo: 'Inativo',
+};
+
 export interface Curso {
   id: string;
   nome: string;
@@ -23,8 +45,10 @@ export interface Curso {
   aulas_previstas_total?: number | null;
   semestres?: number | null;
   status?: StatusCurso | null;
-  /** Calendário Acadêmico que o curso segue obrigatoriamente. */
+  /** Calendário Acadêmico que o curso segue (vazio: curso sem calendário). */
   calendario_id?: string | null;
+  /** Só vem no detalhe (cursosApi.obter). */
+  calendario_nome?: string | null;
 }
 
 export interface CursosPagina {
@@ -99,7 +123,11 @@ export interface ProfessorVinculadoDisciplina {
 
 export interface Turma {
   id: string;
+  codigo?: string | null;
   nome: string;
+  modalidade?: 'presencial' | 'ead';
+  situacao?: 'planejada' | 'em_andamento' | 'concluida' | 'cancelada';
+  total_alunos?: number;
   data_inicio?: string | null;
   data_fim?: string | null;
   polo_id?: string | null;
@@ -126,6 +154,11 @@ export const cursosApi = {
       '/cursos-disciplinas/cursos/paginados',
       { params }
     );
+    return data;
+  },
+
+  obter: async (cursoId: string): Promise<Curso> => {
+    const { data } = await apiClient.get<Curso>(`/cursos-disciplinas/cursos/${cursoId}`);
     return data;
   },
 

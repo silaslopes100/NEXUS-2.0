@@ -43,6 +43,7 @@ class CursoSchema(BaseModel):
     status: str = "ativo"
     nivel_academico: Optional[NivelAcademico] = None
     calendario_id: Optional[str] = None
+    calendario_nome: Optional[str] = None  # só preenchido no detalhe (GET /cursos/{id})
 
 
 class CursoCreateSchema(CursoSchema):
@@ -284,6 +285,37 @@ async def list_cursos_paginados(
             "limit": limit,
             "offset": offset,
         }
+
+
+@router.get(
+    "/cursos/{curso_id}",
+    response_model=CursoSchema,
+    dependencies=[Depends(require_role(["admin", "polo", "escola"]))],
+)
+async def get_curso(curso_id: uuid.UUID):
+    uid = str(curso_id)
+    if not settings.PG_DSN:
+        curso = _cursos_db.get(uid)
+        if curso is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Curso não encontrado")
+        return curso
+
+    with get_db_cursor() as cur:
+        cur.execute(
+            """
+            SELECT c.id, c.nome, c.descricao, c.modalidade, c.carga_horaria_total, c.aulas_previstas_total,
+                   c.semestres, c.status, c.nivel_academico, c.calendario_id::text AS calendario_id,
+                   ca.nome AS calendario_nome
+              FROM cursos c
+              LEFT JOIN calendarios_academicos ca ON ca.id = c.calendario_id
+             WHERE c.id = %s
+            """,
+            (uid,),
+        )
+        row = cur.fetchone()
+    if row is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Curso não encontrado")
+    return dict(row)
 
 
 @router.post("/cursos", response_model=CursoSchema, status_code=status.HTTP_201_CREATED, dependencies=[Depends(require_role(["admin"]))])

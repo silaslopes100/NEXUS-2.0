@@ -379,6 +379,29 @@ async def test_create_course_without_calendar(monkeypatch):
 
 
 @pytest.mark.asyncio
+async def test_get_course_returns_calendar_name(monkeypatch):
+    row = {"id": str(COURSE_ID), "nome": "Curso", "calendario_id": "cal", "calendario_nome": "Calendário 2026"}
+    cursor = _CourseCursor(fetchone_rows=[row])
+    _use_course_cursor(monkeypatch, cursor)
+
+    course = await cursos_disciplinas.get_curso(COURSE_ID)
+
+    assert course["calendario_nome"] == "Calendário 2026"
+    assert "LEFT JOIN calendarios_academicos" in cursor.executions[0][0]
+    assert cursor.executions[0][1] == (str(COURSE_ID),)
+
+
+@pytest.mark.asyncio
+async def test_get_missing_course_returns_404(monkeypatch):
+    _use_course_cursor(monkeypatch, _CourseCursor())
+
+    with pytest.raises(HTTPException) as exc_info:
+        await cursos_disciplinas.get_curso(COURSE_ID)
+
+    assert exc_info.value.status_code == 404
+
+
+@pytest.mark.asyncio
 async def test_update_missing_course_returns_404(monkeypatch):
     cursor = _CourseCursor()
     _use_course_cursor(monkeypatch, cursor)

@@ -51,6 +51,7 @@ import { FrequenciaUnidadePage } from '@/features/presencas/pages/FrequenciaUnid
 import { DiarioAulasPage } from '@/features/aulas/pages/DiarioAulasPage';
 import { AulasAuditoriaPage } from '@/features/aulas/pages/AulasAuditoriaPage';
 import { CursosPage } from '@/features/cursos/pages/CursosPage';
+import { CursoDetalhePage } from '@/features/cursos/pages/CursoDetalhePage';
 import { DisciplinasPage } from '@/features/cursos/pages/DisciplinasPage';
 import { TransferenciasPage } from '@/features/transferencias/pages/TransferenciasPage';
 import { MinhasDisciplinasPage } from '@/features/alunos/pages/MinhasDisciplinasPage';
@@ -130,6 +131,7 @@ export const AppRoutes: React.FC = () => {
           <Route path="/admin/escolas/:escolaId/licencas" element={<LicencasEscolaPage />} />
           <Route path="/admin/professores" element={<ProfessoresPage />} />
           <Route path="/admin/cursos" element={<CursosPage />} />
+          <Route path="/admin/cursos/:cursoId" element={<CursoDetalhePage />} />
           <Route path="/admin/disciplinas" element={<DisciplinasPage />} />
           <Route path="/admin/aulas" element={<AulasAuditoriaPage />} />
           <Route path="/admin/turmas-calendarios" element={<TurmasPage />} />
@@ -184,6 +186,7 @@ export const AppRoutes: React.FC = () => {
         <Route element={<RequireRole roles={['admin', 'polo']} />}>
           <Route path="/polo/dashboard" element={<PoloDashboardPage />} />
           <Route path="/polo/cursos" element={<CursosPage />} />
+          <Route path="/polo/cursos/:cursoId" element={<CursoDetalhePage />} />
           <Route path="/polo/escolas" element={<Navigate to="/polo/escolas/gestao" replace />} />
           <Route path="/polo/escolas/gestao" element={<EscolasPage />} />
           <Route path="/polo/escolas/:escolaId/licencas" element={<LicencasEscolaPage />} />
@@ -205,6 +208,7 @@ export const AppRoutes: React.FC = () => {
         <Route element={<RequireRole roles={['admin', 'escola']} />}>
           <Route path="/escola/dashboard" element={<EscolaDashboardPage />} />
           <Route path="/escola/cursos" element={<CursosPage />} />
+          <Route path="/escola/cursos/:cursoId" element={<CursoDetalhePage />} />
           <Route path="/escola/alunos" element={<AlunosPage />} />
           <Route path="/escola/alunos/:alunoId/ficha" element={<AlunoFichaPage />} />
           <Route path="/escola/turmas" element={<TurmasPage />} />

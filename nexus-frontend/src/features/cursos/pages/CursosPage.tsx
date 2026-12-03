@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Calendario, cargaHorariaApi } from '@/features/carga_horaria/api';
 import {
   AlertCircle,
@@ -21,19 +22,12 @@ import {
   Disciplina,
   ModalidadeCurso,
   NivelAcademico,
+  ROTULO_NIVEL,
   StatusCurso,
-  Turma,
 } from '@/features/cursos/api';
 import { useAuthStore } from '@/stores/authStore';
 
-const nivelLabel: Record<NivelAcademico, string> = {
-  bacharelado: 'Bacharelado',
-  licenciatura: 'Licenciatura',
-  tecnologo: 'Tecnólogo',
-  pos_graduacao: 'Pós-graduação',
-  curso_livre: 'Curso livre',
-  mestrado: 'Mestrado',
-};
+const nivelLabel = ROTULO_NIVEL;
 
 const inputClass =
   'w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-white outline-none placeholder:text-slate-500 focus:border-blue-500';
@@ -56,6 +50,11 @@ const initialForm: CursoForm = {
 export const CursosPage: React.FC = () => {
   const { perfil } = useAuthStore();
   const isAdmin = perfil?.nome?.toLowerCase() === 'admin';
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const [params, setParams] = useSearchParams();
+  // Edição aberta a partir da página de detalhe (?editar=<id>): ao salvar, volta para o detalhe.
+  const [voltarParaDetalhe, setVoltarParaDetalhe] = useState<string | null>(null);
   const [cursos, setCursos] = useState<Curso[]>([]);
   const [totalCursos, setTotalCursos] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
@@ -63,12 +62,6 @@ export const CursosPage: React.FC = () => {
   const [search, setSearch] = useState('');
   const [buscaAplicada, setBuscaAplicada] = useState('');
   const [offset, setOffset] = useState(0);
-  const [selectedCurso, setSelectedCurso] = useState<Curso | null>(null);
-  const [activeTab, setActiveTab] = useState<'disciplinas' | 'turmas'>('disciplinas');
-  const [disciplinas, setDisciplinas] = useState<Disciplina[]>([]);
-  const [turmas, setTurmas] = useState<Turma[]>([]);
-  const [detailsLoading, setDetailsLoading] = useState(false);
-  const [detailsError, setDetailsError] = useState('');
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [editing, setEditing] = useState<Curso | null>(null);
@@ -156,47 +149,12 @@ export const CursosPage: React.FC = () => {
     };
   }, [disciplinasCarregadas, editing, isFormOpen]);
 
-  useEffect(() => {
-    if (!selectedCurso) return;
-    let active = true;
-    setDetailsLoading(true);
-    setDetailsError('');
-    cursosApi
-      .detalhesCurso(selectedCurso.id)
-      .then(({ disciplinas: disciplinasItems, turmas: turmasItems }) => {
-        if (active) {
-          setDisciplinas(disciplinasItems);
-          setTurmas(turmasItems);
-        }
-      })
-      .catch((err: unknown) => {
-        if (active) {
-          setDetailsError(
-            cursosApiErrorMessage(err, 'Não foi possível carregar as disciplinas e turmas.')
-          );
-        }
-      })
-      .finally(() => {
-        if (active) setDetailsLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [selectedCurso]);
-
   const disciplinasFiltradas = useMemo(() => {
     const termo = buscaDisciplina.trim().toLocaleLowerCase('pt-BR');
     return disciplinasDisponiveis.filter((disciplina) =>
       disciplina.nome.toLocaleLowerCase('pt-BR').includes(termo)
     );
   }, [buscaDisciplina, disciplinasDisponiveis]);
-
-  const abrirDetalhes = (curso: Curso, tab: 'disciplinas' | 'turmas') => {
-    setDisciplinas([]);
-    setTurmas([]);
-    setActiveTab(tab);
-    setSelectedCurso(curso);
-  };
 
   const abrirCadastro = () => {
     setEditing(null);
@@ -237,6 +195,38 @@ export const CursosPage: React.FC = () => {
     // Recarrega para marcar os vínculos atuais do curso a partir de dados atualizados.
     setDisciplinasCarregadas(false);
     setIsFormOpen(true);
+  };
+
+  const editarId = params.get('editar');
+  useEffect(() => {
+    if (!editarId || !isAdmin) return;
+    let active = true;
+    cursosApi
+      .obter(editarId)
+      .then((curso) => {
+        if (!active) return;
+        setVoltarParaDetalhe(curso.id);
+        abrirEdicao(curso);
+      })
+      .catch((err: unknown) => {
+        if (active) setFeedback({ type: 'error', message: cursosApiErrorMessage(err, 'Curso não encontrado.') });
+      });
+    const next = new URLSearchParams(params);
+    next.delete('editar');
+    setParams(next, { replace: true });
+    return () => {
+      active = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editarId, isAdmin]);
+
+  const fecharFormulario = () => {
+    setIsFormOpen(false);
+    if (voltarParaDetalhe) {
+      const id = voltarParaDetalhe;
+      setVoltarParaDetalhe(null);
+      navigate(`${pathname}/${id}`);
+    }
   };
 
   const excluirCurso = async (curso: Curso) => {
@@ -285,8 +275,8 @@ export const CursosPage: React.FC = () => {
         await cursosApi.atualizar(editing.id, payload);
         setDisciplinasCarregadas(false);
         setReloadKey((current) => current + 1);
-        setIsFormOpen(false);
         setFeedback({ type: 'success', message: 'Curso atualizado com sucesso.' });
+        fecharFormulario();
         return;
       }
       const cursoCriado = await cursosApi.criar(dados);
@@ -404,7 +394,11 @@ export const CursosPage: React.FC = () => {
               <tbody className="divide-y divide-slate-800">
                 {cursos.map((curso) => (
                   <tr key={curso.id} className="text-slate-300 hover:bg-slate-800/40">
-                    <td className="p-4 font-semibold text-white">{curso.nome}</td>
+                    <td className="p-4">
+                      <Link to={`${pathname}/${curso.id}`} className="font-semibold text-white hover:text-nexus-yellow">
+                        {curso.nome}
+                      </Link>
+                    </td>
                     <td className="max-w-sm p-4 text-slate-400">
                       <span className="line-clamp-2">{curso.descricao || '—'}</span>
                     </td>
@@ -412,24 +406,22 @@ export const CursosPage: React.FC = () => {
                       {curso.nivel_academico ? nivelLabel[curso.nivel_academico] : 'Não informado'}
                     </td>
                     <td className="p-4 text-center">
-                      <button
-                        type="button"
-                        onClick={() => abrirDetalhes(curso, 'disciplinas')}
+                      <Link
+                        to={`${pathname}/${curso.id}?aba=disciplinas`}
                         className="inline-flex items-center gap-2 rounded-lg border border-blue-500/30 bg-blue-500/10 px-3 py-1.5 text-xs font-semibold text-blue-200 hover:bg-blue-500/20"
                       >
                         <BookOpen size={14} />
                         Ver disciplinas
-                      </button>
+                      </Link>
                     </td>
                     <td className="p-4 text-center">
-                      <button
-                        type="button"
-                        onClick={() => abrirDetalhes(curso, 'turmas')}
+                      <Link
+                        to={`${pathname}/${curso.id}?aba=turmas`}
                         className="inline-flex items-center gap-2 rounded-lg border border-indigo-500/30 bg-indigo-500/10 px-3 py-1.5 text-xs font-semibold text-indigo-200 hover:bg-indigo-500/20"
                       >
                         <CalendarDays size={14} />
                         Ver turmas
-                      </button>
+                      </Link>
                     </td>
                     {isAdmin && (
                       <td className="p-4">
@@ -507,7 +499,7 @@ export const CursosPage: React.FC = () => {
         <div
           className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/70 p-4"
           onMouseDown={(event) => {
-            if (event.target === event.currentTarget && !isSaving) setIsFormOpen(false);
+            if (event.target === event.currentTarget && !isSaving) fecharFormulario();
           }}
         >
           <form
@@ -528,7 +520,7 @@ export const CursosPage: React.FC = () => {
                 type="button"
                 aria-label="Fechar formulário"
                 disabled={isSaving}
-                onClick={() => setIsFormOpen(false)}
+                onClick={fecharFormulario}
                 className="rounded-lg p-2 text-slate-400 hover:bg-slate-800 hover:text-white disabled:opacity-50"
               >
                 <X size={20} />
@@ -746,7 +738,7 @@ export const CursosPage: React.FC = () => {
               <button
                 type="button"
                 disabled={isSaving}
-                onClick={() => setIsFormOpen(false)}
+                onClick={fecharFormulario}
                 className="rounded-xl border border-slate-700 px-4 py-2.5 text-sm font-semibold text-slate-300 hover:bg-slate-800 disabled:opacity-50"
               >
                 Cancelar
@@ -761,113 +753,6 @@ export const CursosPage: React.FC = () => {
               </button>
             </footer>
           </form>
-        </div>
-      )}
-
-      {selectedCurso && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) setSelectedCurso(null);
-          }}
-        >
-          <section
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="curso-detalhes-titulo"
-            className="glass max-h-[85vh] w-full max-w-3xl overflow-hidden rounded-2xl border border-slate-700 bg-slate-900 shadow-2xl"
-          >
-            <header className="flex items-start justify-between gap-4 border-b border-slate-800 p-5 sm:p-6">
-              <div>
-                <p className="text-xs font-bold uppercase tracking-wider text-blue-300">Detalhes do curso</p>
-                <h2 id="curso-detalhes-titulo" className="mt-1 text-xl font-bold text-white">
-                  {selectedCurso.nome}
-                </h2>
-                <p className="mt-1 text-sm text-slate-400">
-                  {selectedCurso.nivel_academico ? nivelLabel[selectedCurso.nivel_academico] : 'Nível não informado'}
-                </p>
-              </div>
-              <button
-                type="button"
-                aria-label="Fechar detalhes"
-                onClick={() => setSelectedCurso(null)}
-                className="rounded-lg p-2 text-slate-400 hover:bg-slate-800 hover:text-white"
-              >
-                <X size={20} />
-              </button>
-            </header>
-
-            <div className="flex gap-2 border-b border-slate-800 px-5 pt-4 sm:px-6">
-              <button
-                type="button"
-                onClick={() => setActiveTab('disciplinas')}
-                className={`rounded-t-lg px-4 py-2 text-sm font-semibold ${
-                  activeTab === 'disciplinas'
-                    ? 'border-b-2 border-blue-400 text-white'
-                    : 'text-slate-400 hover:text-white'
-                }`}
-              >
-                Disciplinas ({disciplinas.length})
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab('turmas')}
-                className={`rounded-t-lg px-4 py-2 text-sm font-semibold ${
-                  activeTab === 'turmas'
-                    ? 'border-b-2 border-indigo-400 text-white'
-                    : 'text-slate-400 hover:text-white'
-                }`}
-              >
-                Turmas ({turmas.length})
-              </button>
-            </div>
-
-            <div className="max-h-[55vh] overflow-y-auto p-5 sm:p-6">
-              {detailsError && (
-                <div role="alert" className="mb-4 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-200">
-                  {detailsError}
-                </div>
-              )}
-              {detailsLoading ? (
-                <div className="flex justify-center py-12 text-blue-400">
-                  <Loader2 className="animate-spin" />
-                </div>
-              ) : activeTab === 'disciplinas' ? (
-                <div className="space-y-3">
-                  {disciplinas.map((disciplina) => (
-                    <article key={disciplina.id} className="rounded-xl border border-slate-800 bg-slate-950/60 p-4">
-                      <h3 className="font-semibold text-white">{disciplina.nome}</h3>
-                      <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-400">
-                        {disciplina.semestre != null && <span>Semestre {disciplina.semestre}</span>}
-                        {disciplina.carga_horaria != null && <span>{disciplina.carga_horaria} horas</span>}
-                        {disciplina.qtd_aulas_prevista != null && (
-                          <span>{disciplina.qtd_aulas_prevista} aulas previstas</span>
-                        )}
-                      </div>
-                    </article>
-                  ))}
-                  {!detailsError && disciplinas.length === 0 && (
-                    <p className="py-10 text-center text-sm text-slate-500">Nenhuma disciplina vinculada ao curso.</p>
-                  )}
-                </div>
-              ) : (
-                <div className="space-y-3">
-                  {turmas.map((turma) => (
-                    <article key={turma.id} className="rounded-xl border border-slate-800 bg-slate-950/60 p-4">
-                      <h3 className="font-semibold text-white">{turma.nome}</h3>
-                      <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-400">
-                        <span>Início: {turma.data_inicio || 'Não informado'}</span>
-                        <span>Fim: {turma.data_fim || 'Não informado'}</span>
-                      </div>
-                    </article>
-                  ))}
-                  {!detailsError && turmas.length === 0 && (
-                    <p className="py-10 text-center text-sm text-slate-500">Nenhuma turma vinculada ao curso.</p>
-                  )}
-                </div>
-              )}
-            </div>
-          </section>
         </div>
       )}
     </div>
