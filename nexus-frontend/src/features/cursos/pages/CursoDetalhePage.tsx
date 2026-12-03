@@ -11,6 +11,7 @@ import {
   ROTULO_STATUS_CURSO,
   Turma,
 } from '@/features/cursos/api';
+import { CursoFormModal } from '@/features/cursos/components/CursoFormModal';
 import { formatarData, ROTULO_MODALIDADE } from '@/features/turmas/api';
 import { baseTurmas, SeloSituacao } from '@/features/turmas/pages/TurmasPage';
 import { normalizeUserRole, useAuthStore } from '@/stores/authStore';
@@ -49,6 +50,9 @@ export const CursoDetalhePage: React.FC = () => {
   const [erroVinculos, setErroVinculos] = useState('');
   const [confirmandoExclusao, setConfirmandoExclusao] = useState(false);
   const [excluindo, setExcluindo] = useState(false);
+  const [editando, setEditando] = useState(false);
+  const [aviso, setAviso] = useState('');
+  const [versao, setVersao] = useState(0);
 
   useEffect(() => {
     if (!cursoId) return;
@@ -68,7 +72,7 @@ export const CursoDetalhePage: React.FC = () => {
     return () => {
       ativo = false;
     };
-  }, [cursoId]);
+  }, [cursoId, versao]);
 
   const abas: { id: Aba; rotulo: string }[] = [
     { id: 'dados', rotulo: 'Dados' },
@@ -130,7 +134,7 @@ export const CursoDetalhePage: React.FC = () => {
           </div>
           {isAdmin && (
             <div className="flex flex-wrap gap-2">
-              <button type="button" onClick={() => navigate(`${base}?editar=${curso.id}`)}
+              <button type="button" onClick={() => { setAviso(''); setEditando(true); }}
                 className="flex items-center gap-1.5 rounded-xl bg-nexus-yellow px-4 py-2 text-xs font-bold text-ink hover:bg-nexus-yellow-hover">
                 <Edit2 className="h-3.5 w-3.5" /> Editar curso
               </button>
@@ -149,6 +153,9 @@ export const CursoDetalhePage: React.FC = () => {
         )}
         {erro && (
           <p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-200">{erro}</p>
+        )}
+        {aviso && !erro && (
+          <p role="status" className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-200">{aviso}</p>
         )}
       </header>
 
@@ -278,6 +285,20 @@ export const CursoDetalhePage: React.FC = () => {
           </div>
         )}
       </div>
+
+      {editando && (
+        <CursoFormModal
+          curso={curso}
+          onClose={() => setEditando(false)}
+          onSaved={() => {
+            setEditando(false);
+            setErro('');
+            setAviso('Curso atualizado com sucesso.');
+            // Recarrega curso (nome do calendário, totais) e disciplinas/turmas vinculadas.
+            setVersao((v) => v + 1);
+          }}
+        />
+      )}
 
       {confirmandoExclusao && (
         <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/70 p-4">
