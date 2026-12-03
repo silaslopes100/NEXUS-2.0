@@ -153,6 +153,26 @@ async def test_vagas_lotacao_e_reducao(client, turmas_setup):
 
 
 @pytest.mark.asyncio
+async def test_matricula_em_lote_tudo_ou_nada(client, turmas_setup):
+    admin = _auth(*ADMIN)
+    t = (await client.post("/turmas", json=_turma(modalidade="ead", vagas=3), headers=admin)).json()
+    url = f"/turmas/{t['id']}/matricular-alunos"
+
+    lote = await client.post(url, json={"aluno_ids": ["a1", "a2", "a1"]}, headers=admin)
+    assert lote.status_code == 200 and lote.json() == {"matriculados": 2, "ja_matriculados": 0}
+
+    # 1 vaga livre para 2 novos: ninguém entra.
+    lotada = await client.post(url, json={"aluno_ids": ["a2", "a3", "a4"]}, headers=admin)
+    assert lotada.status_code == 409 and "restam 1 vaga" in lotada.json()["detail"]
+    alunos = (await client.get(f"/turmas/{t['id']}/alunos", headers=admin)).json()
+    assert alunos["total"] == 2
+
+    ok = await client.post(url, json={"aluno_ids": ["a2", "a3"]}, headers=admin)
+    assert ok.json() == {"matriculados": 1, "ja_matriculados": 1}
+    assert (await client.post(url, json={"aluno_ids": []}, headers=admin)).status_code == 422
+
+
+@pytest.mark.asyncio
 async def test_cancelar_deixa_so_leitura_e_admin_reabre(client, turmas_setup):
     admin, polo = _auth(*ADMIN), _auth(*POLO_CURTO)
     t = (await client.post("/turmas", json=_turma(), headers=polo)).json()

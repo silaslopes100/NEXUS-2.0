@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Loader2, Plus, Trash2, X } from 'lucide-react';
+import { Loader2, Trash2, UserPlus, X } from 'lucide-react';
 import { apiErrorMessage } from '@/features/alunos/api';
 import { AlunoFormModal } from '@/features/alunos/components/AlunoFormModal';
 import { AlunoTurma, Turma, turmasApi } from '@/features/turmas/api';
@@ -30,6 +30,10 @@ export const TurmaAlunosPanel: React.FC<TurmaAlunosPanelProps> = ({
   const [alterado, setAlterado] = useState(false);
   const [erro, setErro] = useState('');
   const [cadastrandoAluno, setCadastrandoAluno] = useState(false);
+  // Seleção mantida entre buscas: dá para buscar, marcar, buscar de novo e marcar mais.
+  const [selecionados, setSelecionados] = useState<Map<string, AlunoTurma>>(new Map());
+  const [matriculando, setMatriculando] = useState(false);
+  const [aviso, setAviso] = useState('');
 
   useEffect(() => {
     let ativo = true;
@@ -68,6 +72,7 @@ export const TurmaAlunosPanel: React.FC<TurmaAlunosPanelProps> = ({
     async (alunoId: string, acao: () => Promise<void>, mensagemErro: string) => {
       setProcessandoId(alunoId);
       setErro('');
+      setAviso('');
       try {
         await acao();
         setAlterado(true);
@@ -83,8 +88,41 @@ export const TurmaAlunosPanel: React.FC<TurmaAlunosPanelProps> = ({
     [onAlterado]
   );
 
-  const matricular = (alunoId: string) =>
-    void executar(alunoId, () => turmasApi.matricularAluno(turma.id, alunoId), 'Não foi possível matricular o aluno.');
+  const alternar = (aluno: AlunoTurma) =>
+    setSelecionados((atual) => {
+      const novo = new Map(atual);
+      if (novo.has(aluno.aluno_id)) novo.delete(aluno.aluno_id); else novo.set(aluno.aluno_id, aluno);
+      return novo;
+    });
+
+  const todosVisiveisMarcados = disponiveis.length > 0 && disponiveis.every((a) => selecionados.has(a.aluno_id));
+  const alternarVisiveis = () =>
+    setSelecionados((atual) => {
+      const novo = new Map(atual);
+      disponiveis.forEach((a) => (todosVisiveisMarcados ? novo.delete(a.aluno_id) : novo.set(a.aluno_id, a)));
+      return novo;
+    });
+
+  const matricularSelecionados = async () => {
+    if (selecionados.size === 0) return;
+    setMatriculando(true);
+    setErro('');
+    setAviso('');
+    try {
+      const r = await turmasApi.matricularAlunos(turma.id, [...selecionados.keys()]);
+      setAviso(
+        `${r.matriculados} aluno(s) matriculado(s)` + (r.ja_matriculados ? `; ${r.ja_matriculados} já estava(m) na turma.` : '.')
+      );
+      setSelecionados(new Map());
+      setAlterado(true);
+      setVersao((atual) => atual + 1);
+      onAlterado?.();
+    } catch (e) {
+      setErro(apiErrorMessage(e, 'Não foi possível matricular os alunos.'));
+    } finally {
+      setMatriculando(false);
+    }
+  };
 
   const remover = (alunoId: string) =>
     void executar(alunoId, () => turmasApi.removerAluno(turma.id, alunoId), 'Não foi possível remover o aluno.');
@@ -99,6 +137,11 @@ export const TurmaAlunosPanel: React.FC<TurmaAlunosPanelProps> = ({
             {erro}
           </div>
         )}
+        {aviso && !erro && (
+          <div role="status" className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-200">
+            {aviso}
+          </div>
+        )}
 
         {!somenteLeitura && (
         <div className="space-y-2">
@@ -108,7 +151,7 @@ export const TurmaAlunosPanel: React.FC<TurmaAlunosPanelProps> = ({
             </p>
           ) : null}
           <label className="block space-y-1.5 text-sm text-slate-300">
-            <span>Matricular aluno</span>
+            <span>Matricular alunos</span>
             <input
               className={inputCls}
               placeholder="Buscar por nome ou matrícula"
@@ -116,34 +159,77 @@ export const TurmaAlunosPanel: React.FC<TurmaAlunosPanelProps> = ({
               onChange={(e) => setBusca(e.target.value)}
             />
           </label>
-          <ul className="max-h-48 divide-y divide-slate-800 overflow-y-auto rounded-xl border border-slate-800">
-            {buscando && (
-              <li className="p-3 text-center">
-                <Loader2 className="mx-auto animate-spin text-slate-400" size={16} />
-              </li>
+          <div className="overflow-hidden rounded-xl border border-slate-800">
+            {!buscando && disponiveis.length > 0 && (
+              <label className="flex cursor-pointer items-center gap-3 border-b border-slate-800 bg-slate-950/60 px-3 py-2 text-xs font-semibold text-slate-400">
+                <input
+                  type="checkbox"
+                  className="h-4 w-4 accent-blue-500"
+                  checked={todosVisiveisMarcados}
+                  onChange={alternarVisiveis}
+                />
+                Selecionar todos os {disponiveis.length} da lista
+              </label>
             )}
-            {!buscando && disponiveis.length === 0 && (
-              <li className="p-3 text-center text-sm text-slate-500">Nenhum aluno disponível. Usuários ainda sem cadastro acadêmico podem ser vinculados abaixo.</li>
-            )}
-            {!buscando &&
-              disponiveis.map((aluno) => (
-                <li key={aluno.aluno_id} className="flex items-center justify-between gap-3 p-3 text-sm">
-                  <span className="min-w-0">
-                    <span className="block truncate font-semibold text-white">{aluno.nome || aluno.email}</span>
-                    <span className="block truncate text-xs text-slate-500">{aluno.numero_matricula || 'Sem matrícula'}</span>
-                  </span>
-                  <button
-                    type="button"
-                    disabled={processandoId !== null}
-                    onClick={() => matricular(aluno.aluno_id)}
-                    className="flex shrink-0 items-center gap-1 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-on-accent hover:bg-blue-500 disabled:opacity-60"
-                  >
-                    {processandoId === aluno.aluno_id ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />}
-                    Matricular
-                  </button>
+            <ul className="max-h-60 divide-y divide-slate-800 overflow-y-auto">
+              {buscando && (
+                <li className="p-3 text-center">
+                  <Loader2 className="mx-auto animate-spin text-slate-400" size={16} />
                 </li>
-              ))}
-          </ul>
+              )}
+              {!buscando && disponiveis.length === 0 && (
+                <li className="p-3 text-center text-sm text-slate-500">Nenhum aluno disponível. Usuários ainda sem cadastro acadêmico podem ser vinculados abaixo.</li>
+              )}
+              {!buscando &&
+                disponiveis.map((aluno) => (
+                  <li key={aluno.aluno_id}>
+                    <label className={`flex cursor-pointer items-center gap-3 p-3 text-sm hover:bg-slate-800/40 ${selecionados.has(aluno.aluno_id) ? 'bg-blue-500/10' : ''}`}>
+                      <input
+                        type="checkbox"
+                        className="h-4 w-4 shrink-0 accent-blue-500"
+                        checked={selecionados.has(aluno.aluno_id)}
+                        onChange={() => alternar(aluno)}
+                      />
+                      <span className="min-w-0">
+                        <span className="block truncate font-semibold text-white">{aluno.nome || aluno.email}</span>
+                        <span className="block truncate text-xs text-slate-500">{aluno.numero_matricula || 'Sem matrícula'}</span>
+                      </span>
+                    </label>
+                  </li>
+                ))}
+            </ul>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs text-slate-400">
+              {selecionados.size === 0
+                ? 'Marque os alunos e matricule todos de uma vez. A seleção é mantida entre buscas.'
+                : `${selecionados.size} aluno(s) selecionado(s)`}
+              {vagas && selecionados.size > Math.max(vagas - total, 0) ? (
+                <span className="ml-1 text-amber-300">— só restam {Math.max(vagas - total, 0)} vaga(s).</span>
+              ) : null}
+            </span>
+            <span className="flex gap-2">
+              {selecionados.size > 0 && (
+                <button
+                  type="button"
+                  disabled={matriculando}
+                  onClick={() => setSelecionados(new Map())}
+                  className="rounded-lg border border-slate-700 px-3 py-1.5 text-xs font-semibold text-slate-300 hover:bg-slate-800 disabled:opacity-60"
+                >
+                  Limpar seleção
+                </button>
+              )}
+              <button
+                type="button"
+                disabled={selecionados.size === 0 || matriculando}
+                onClick={() => void matricularSelecionados()}
+                className="flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-on-accent hover:bg-blue-500 disabled:opacity-50"
+              >
+                {matriculando ? <Loader2 size={14} className="animate-spin" /> : <UserPlus size={14} />}
+                Matricular selecionados{selecionados.size ? ` (${selecionados.size})` : ''}
+              </button>
+            </span>
+          </div>
           {turma.polo_id && (
             <button type="button" onClick={() => setCadastrandoAluno(true)} className="text-sm text-blue-300 hover:text-blue-200">
               Vincular usuário aluno existente
