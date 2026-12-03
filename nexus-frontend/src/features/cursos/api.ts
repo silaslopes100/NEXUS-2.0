@@ -41,7 +41,7 @@ export interface CursoCreate {
   modalidade: ModalidadeCurso;
   semestres: number;
   status: StatusCurso;
-  calendario_id: string;
+  calendario_id: string | null; // null: curso sem Calendário Acadêmico
   disciplina_ids: string[];
 }
 

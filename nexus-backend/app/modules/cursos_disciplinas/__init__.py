@@ -53,8 +53,8 @@ class CursoCreateSchema(CursoSchema):
     semestres: int = Field(gt=0)
     status: StatusCurso
     nivel_academico: NivelAcademico
-    # O curso segue obrigatoriamente as regras do Calendário Acadêmico vinculado.
-    calendario_id: uuid.UUID
+    # Com calendário vinculado, o curso segue as regras dele. Sem calendário (None), não é possível criar turmas.
+    calendario_id: Optional[uuid.UUID] = None
     disciplina_ids: List[uuid.UUID] = Field(default_factory=list)
 
 
@@ -66,7 +66,8 @@ class CursoUpdateSchema(BaseModel):
     semestres: int = Field(gt=0)
     status: StatusCursoEdicao
     nivel_academico: NivelAcademico
-    calendario_id: uuid.UUID
+    # None desvincula o Calendário Acadêmico do curso.
+    calendario_id: Optional[uuid.UUID] = None
     # None mantém os vínculos atuais; uma lista substitui todos os vínculos do curso.
     disciplina_ids: Optional[List[uuid.UUID]] = None
 
@@ -191,6 +192,10 @@ def _vincular_disciplinas(cur: Any, curso_id: str, disciplina_ids: List[str]) ->
     return linhas
 
 
+def _calendario_str(calendario_id: Optional[uuid.UUID]) -> Optional[str]:
+    return str(calendario_id) if calendario_id else None
+
+
 def _calendario_inexistente() -> HTTPException:
     return HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Calendário Acadêmico não encontrado")
 
@@ -287,7 +292,7 @@ async def create_curso(dados: CursoCreateSchema):
     disciplina_ids = list(dict.fromkeys(str(disciplina_id) for disciplina_id in dados.disciplina_ids))
     c_dict = dados.model_dump(exclude={"disciplina_ids"})
     c_dict["id"] = new_id
-    c_dict["calendario_id"] = str(dados.calendario_id)
+    c_dict["calendario_id"] = _calendario_str(dados.calendario_id)
     if not settings.PG_DSN:
         missing_ids = [disciplina_id for disciplina_id in disciplina_ids if disciplina_id not in _disciplinas_db]
         if missing_ids:
@@ -319,7 +324,7 @@ async def create_curso(dados: CursoCreateSchema):
                     dados.semestres,
                     dados.status,
                     dados.nivel_academico,
-                    str(dados.calendario_id),
+                    _calendario_str(dados.calendario_id),
                 ),
             )
             vinculadas = _vincular_disciplinas(cur, new_id, disciplina_ids) if disciplina_ids else []
@@ -357,7 +362,7 @@ async def update_curso(curso_id: uuid.UUID, dados: CursoUpdateSchema):
                 elif disciplina.get("curso_id") == uid:
                     disciplina["curso_id"] = None
         current.update(dados.model_dump(exclude={"disciplina_ids", "carga_horaria_total"}))
-        current["calendario_id"] = str(dados.calendario_id)
+        current["calendario_id"] = _calendario_str(dados.calendario_id)
         current.update(_totais([d for d in _disciplinas_db.values() if d.get("curso_id") == uid]))
         return current
 
@@ -376,7 +381,7 @@ async def update_curso(curso_id: uuid.UUID, dados: CursoUpdateSchema):
                     dados.nome,
                     dados.descricao,
                     dados.modalidade,
-                    str(dados.calendario_id),
+                    _calendario_str(dados.calendario_id),
                     dados.semestres,
                     dados.status,
                     dados.nivel_academico,
@@ -399,6 +404,9 @@ async def update_curso(curso_id: uuid.UUID, dados: CursoUpdateSchema):
                 vinculadas = _vincular_disciplinas(cur, uid, disciplina_ids) if disciplina_ids else []
                 # O trigger recalcula no banco; a resposta já reflete os novos vínculos.
                 resultado.update(_totais(vinculadas))
+            if dados.calendario_id is None:
+                # Desvinculado: turmas abertas mantêm as datas atuais.
+                return resultado
             # Turmas abertas do curso seguem a vigência do calendário (que pode ter mudado agora).
             cur.execute(
                 """
@@ -419,7 +427,7 @@ async def update_curso(curso_id: uuid.UUID, dados: CursoUpdateSchema):
                        now(), now()
                   FROM alteradas a
                 """,
-                (str(dados.calendario_id), uid),
+                (_calendario_str(dados.calendario_id), uid),
             )
             return resultado
     except ForeignKeyViolation as exc:
