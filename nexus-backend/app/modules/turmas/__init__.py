@@ -114,9 +114,13 @@ class AlunosTurmaPaginaSchema(BaseModel):
     offset: int
 
 
+class TurmaDoCursoSchema(TurmaSchema):
+    total_alunos: int = 0
+
+
 class CursoDetalhesSchema(BaseModel):
     disciplinas: List[Dict[str, Any]]
-    turmas: List[TurmaSchema]
+    turmas: List[TurmaDoCursoSchema]
 
 
 class CancelarTurmaRequest(BaseModel):
@@ -652,7 +656,7 @@ async def get_detalhes_curso(
         cur.execute(
             """
             SELECT id, curso_id, semestre, nome, ordem, carga_horaria,
-                   qtd_aulas_prevista, tipo, eh_extra_grade
+                   qtd_aulas_prevista, tipo, eh_extra_grade, ativo
             FROM disciplinas
             WHERE curso_id = %s
             ORDER BY ordem, id
@@ -662,9 +666,9 @@ async def get_detalhes_curso(
         disciplinas = [dict(row) for row in cur.fetchall()]
 
         cur.execute(
-            """
+            f"""
             SELECT id, codigo, curso_id, polo_id, escola_id, nome, modalidade, data_inicio, data_fim,
-                   concluida_em, cancelada_em
+                   concluida_em, cancelada_em, {_ALUNOS_ATIVOS_SQL}::int AS total_alunos
             FROM turmas t
             WHERE """
             + " AND ".join(turma_conditions),
