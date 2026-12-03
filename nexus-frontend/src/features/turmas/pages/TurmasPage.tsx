@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
-  AlertTriangle, Ban, CheckCircle2, ChevronLeft, ChevronRight, Clock, Loader2, Plus, PlayCircle, Search, X,
+  AlertTriangle, Ban, CheckCircle2, ChevronLeft, ChevronRight, Clock, Loader2, Plus, PlayCircle, Search, Trash2, X,
 } from 'lucide-react';
 import { apiErrorMessage } from '@/features/alunos/api';
 import {
@@ -10,6 +10,7 @@ import {
   ROTULO_MODALIDADE,
   ROTULO_SITUACAO_TURMA,
   SituacaoTurma,
+  somenteLeitura,
   Turma,
   turmasApi,
 } from '@/features/turmas/api';
@@ -70,6 +71,31 @@ export const TurmasPage: React.FC = () => {
   const [busca, setBusca] = useState(filtro('q'));
   const [loading, setLoading] = useState(true);
   const [erro, setErro] = useState('');
+  const [aviso, setAviso] = useState('');
+  const [excluindo, setExcluindo] = useState<Turma | null>(null);
+  const [processando, setProcessando] = useState(false);
+  const [recarregar, setRecarregar] = useState(0);
+
+  // Mesma regra do detalhe: só turmas abertas e sem alunos (o backend também barra notas e professores).
+  const podeExcluir = (t: Turma) => !somenteLeitura(t) && t.total_alunos === 0;
+
+  const excluir = async () => {
+    if (!excluindo) return;
+    setProcessando(true);
+    setErro('');
+    setAviso('');
+    try {
+      await turmasApi.excluir(excluindo.id);
+      setAviso(`Turma "${excluindo.nome}" excluída.`);
+      if (turmas.length === 1 && page > 1) definir({ page: String(page - 1) });
+      else setRecarregar((n) => n + 1);
+    } catch (e) {
+      setErro(apiErrorMessage(e, 'Não foi possível excluir a turma.'));
+    } finally {
+      setExcluindo(null);
+      setProcessando(false);
+    }
+  };
 
   const definir = (mudancas: Partial<Record<Filtro | 'page', string>>) => {
     const next = new URLSearchParams(params);
@@ -114,7 +140,7 @@ export const TurmasPage: React.FC = () => {
       ativo = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [chave]);
+  }, [chave, recarregar]);
 
   const temFiltro = FILTROS.some((k) => filtro(k));
   const totalPaginas = Math.max(1, Math.ceil(total / PAGE_SIZE));
@@ -149,6 +175,11 @@ export const TurmasPage: React.FC = () => {
       {(erro || erroOpcoes) && (
         <div role="alert" className="rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-200">
           {erro || erroOpcoes}
+        </div>
+      )}
+      {aviso && (
+        <div role="status" className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-200">
+          {aviso}
         </div>
       )}
 
@@ -233,19 +264,20 @@ export const TurmasPage: React.FC = () => {
               <th className="p-4">Situação</th>
               <th className="p-4 text-right">Alunos</th>
               <th className="p-4 text-right">Andamento</th>
+              <th className="p-4 text-right"><span className="sr-only">Ações</span></th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-800 text-slate-300">
             {loading && (
               <tr>
-                <td colSpan={8} className="p-8 text-center">
+                <td colSpan={9} className="p-8 text-center">
                   <Loader2 className="mx-auto animate-spin text-slate-400" />
                 </td>
               </tr>
             )}
             {!loading && turmas.length === 0 && (
               <tr>
-                <td colSpan={8} className="p-8 text-center text-slate-500">
+                <td colSpan={9} className="p-8 text-center text-slate-500">
                   {temFiltro ? 'Nenhuma turma com esses filtros.' : 'Nenhuma turma cadastrada.'}
                 </td>
               </tr>
@@ -279,6 +311,22 @@ export const TurmasPage: React.FC = () => {
                   <td className="p-4 text-right tabular-nums">
                     {turma.andamento_pct != null ? `${turma.andamento_pct.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%` : '—'}
                   </td>
+                  <td className="p-4 text-right">
+                    {podeExcluir(turma) && (
+                      <button
+                        type="button"
+                        aria-label={`Excluir turma ${turma.nome}`}
+                        title="Excluir turma (sem alunos)"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setExcluindo(turma);
+                        }}
+                        className="rounded-lg p-1.5 text-slate-400 hover:bg-red-500/15 hover:text-red-400"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    )}
+                  </td>
                 </tr>
               ))}
           </tbody>
@@ -309,6 +357,31 @@ export const TurmasPage: React.FC = () => {
           </button>
         </span>
       </footer>
+
+      {excluindo && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+          <div role="dialog" aria-modal="true" aria-labelledby="excluir-turma-lista-titulo"
+            className="w-full max-w-md space-y-4 rounded-2xl border border-slate-800 bg-slate-900 p-6">
+            <h2 id="excluir-turma-lista-titulo" className="flex items-center gap-2 text-lg font-bold text-white">
+              <Trash2 className="h-5 w-5 text-red-400" /> Excluir turma
+            </h2>
+            <p className="text-sm text-slate-300">
+              Excluir <strong className="text-white">{excluindo.nome}</strong>? Só é possível sem alunos, notas ou professores;
+              caso contrário, cancele a turma. Esta ação não pode ser desfeita.
+            </p>
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => setExcluindo(null)} disabled={processando}
+                className="rounded-xl px-4 py-2 text-sm text-slate-300 hover:bg-slate-800">
+                Voltar
+              </button>
+              <button type="button" onClick={() => void excluir()} disabled={processando}
+                className="flex items-center gap-1.5 rounded-xl bg-red-600 px-4 py-2 text-sm font-bold text-white hover:bg-red-500 disabled:opacity-60">
+                {processando && <Loader2 size={14} className="animate-spin" />} Excluir
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
