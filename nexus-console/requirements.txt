@@ -1,10 +1,16 @@
-fastapi>=0.110.0
-uvicorn>=0.29.0
-pydantic>=2.0.0
-python-dotenv>=1.0.1
-python-multipart>=0.0.9
-psycopg2-binary>=2.9.9
-argon2-cffi>=23.1.0
-pyjwt>=2.8.0
-httpx>=0.27.0
-cryptography>=42.0.0
+# Versões FIXADAS (iguais às do nexus-backend): com faixas abertas (>=) o build da Vercel
+# puxava o fastapi mais novo, cuja telemetria nativa quebra no runtime Python da Vercel
+# (TypeError: get_logger() takes 1 positional argument...). Para atualizar, suba aqui,
+# rode a suíte e teste num deploy de preview.
+fastapi==0.141.1
+starlette==1.6.0
+uvicorn==0.52.4
+pydantic==2.13.5
+python-dotenv==1.2.3
+python-multipart==0.0.32
+psycopg2-binary==2.9.12
+argon2-cffi==25.1.0
+PyJWT==2.13.0
+httpx==0.28.1
+cryptography==50.0.2
+anyio==4.15.1
