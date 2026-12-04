@@ -129,6 +129,25 @@ async def test_ciclo_de_status(client):
 
 
 @pytest.mark.asyncio
+async def test_excluir_aula(client):
+    aula = (await _criar(client)).json()
+    url = f"/ao-vivo/{aula['id']}"
+    # Outro professor não exclui; aula no ar também não.
+    assert (await client.delete(url, headers=_h("bruno"))).status_code == 403
+    await client.post(f"{url}/iniciar", headers=_h("ana"))
+    assert (await client.delete(url, headers=_h("ana"))).status_code == 409
+
+    await client.post(f"{url}/encerrar", headers=_h("ana"))
+    assert (await client.delete(url, headers=_h("ana"))).status_code == 204
+    assert (await client.get(url, headers=_h("ana"))).status_code == 404
+    assert (await client.delete(url, headers=_h("ana"))).status_code == 404
+
+    # Admin exclui aula de qualquer professor, mesmo ainda em preparo.
+    outra = (await _criar(client, titulo="Aula 2")).json()
+    assert (await client.delete(f"/ao-vivo/{outra['id']}", headers=_h("admin-1"))).status_code == 204
+
+
+@pytest.mark.asyncio
 async def test_link_da_live_precisa_ser_do_youtube(client):
     aula = (await _criar(client)).json()
     ruim = await client.patch(f"/ao-vivo/{aula['id']}", json={"youtube_url": "https://vimeo.com/123456"},

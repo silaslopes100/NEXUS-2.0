@@ -67,6 +67,7 @@ export const aoVivoApi = {
     apiClient.patch<AulaAoVivo>(`${B}/${id}`, dados).then((r) => r.data),
   iniciar: (id: string) => apiClient.post<AulaAoVivo>(`${B}/${id}/iniciar`).then((r) => r.data),
   encerrar: (id: string) => apiClient.post<AulaAoVivo>(`${B}/${id}/encerrar`).then((r) => r.data),
+  excluir: (id: string) => apiClient.delete(`${B}/${id}`).then(() => undefined),
   tokenRelay: (id: string) => apiClient.post<TokenRelay>(`${B}/${id}/token-relay`).then((r) => r.data),
 
   slides: (turmaId: string) =>

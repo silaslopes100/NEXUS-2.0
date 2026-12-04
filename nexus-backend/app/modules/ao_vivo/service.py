@@ -136,6 +136,13 @@ class AoVivoService:
         self.repo.atualizar_aula(aula_id, campos)
         return _saida(self.repo.obter_aula(aula_id))
 
+    def excluir(self, user: UserResponse, aula_id: str) -> None:
+        aula = self._aula_do_docente(user, aula_id)
+        if aula["status"] == "ao_vivo":
+            raise HTTPException(status.HTTP_409_CONFLICT,
+                                detail="A aula está no ar. Encerre a transmissão antes de excluir.")
+        self.repo.excluir_aula(aula_id)
+
     def token_relay(self, user: UserResponse, aula_id: str) -> Dict[str, Any]:
         aula = self._aula_do_docente(user, aula_id)
         if aula["status"] == "encerrada":

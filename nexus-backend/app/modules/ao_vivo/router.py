@@ -126,6 +126,14 @@ async def atualizar(aula_id: uuid.UUID, dados: AulaUpdate, user: UserResponse = 
     return service.atualizar(user, str(aula_id), dados)
 
 
+@router.delete("/{aula_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=_docente)
+async def excluir(aula_id: uuid.UUID, user: UserResponse = Depends(get_current_user),
+                  service: AoVivoService = Depends(get_service)):
+    """Exclui a aula (não pode estar no ar). Os slides são da turma e continuam disponíveis."""
+    service.excluir(user, str(aula_id))
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
 @router.post("/{aula_id}/iniciar", response_model=AulaOut, dependencies=_docente)
 async def iniciar(aula_id: uuid.UUID, user: UserResponse = Depends(get_current_user),
                   service: AoVivoService = Depends(get_service)):

@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Loader2, Plus, Radio, Search } from 'lucide-react';
+import { Loader2, Plus, Radio, Search, Trash2 } from 'lucide-react';
 import { erroApi } from '@/features/chat/api';
 import { useAuthStore } from '@/stores/authStore';
 import { AulaAoVivo, StatusAula, Vinculo, aoVivoApi } from '../api';
@@ -24,6 +24,7 @@ export const AoVivoListaPage: React.FC = () => {
   const [titulo, setTitulo] = useState('');
   const [criando, setCriando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+  const [excluindo, setExcluindo] = useState<string | null>(null);
 
   useEffect(() => {
     aoVivoApi.listar().then(setAulas).catch((e) => setErro(erroApi(e)));
@@ -50,6 +51,20 @@ export const AoVivoListaPage: React.FC = () => {
     } catch (err) {
       setErro(erroApi(err, 'Não foi possível criar a aula.'));
       setCriando(false);
+    }
+  };
+
+  const excluir = async (a: AulaAoVivo) => {
+    if (!window.confirm(`Excluir a aula "${a.titulo}"? Esta ação não pode ser desfeita.`)) return;
+    setExcluindo(a.id);
+    setErro(null);
+    try {
+      await aoVivoApi.excluir(a.id);
+      setAulas((atual) => atual?.filter((x) => x.id !== a.id) ?? null);
+    } catch (err) {
+      setErro(erroApi(err, 'Não foi possível excluir a aula.'));
+    } finally {
+      setExcluindo(null);
     }
   };
 
@@ -148,6 +163,16 @@ export const AoVivoListaPage: React.FC = () => {
                     Abrir estúdio
                   </Link>
                 )}
+                <button
+                  type="button"
+                  onClick={() => excluir(a)}
+                  disabled={a.status === 'ao_vivo' || excluindo === a.id}
+                  title={a.status === 'ao_vivo' ? 'Encerre a transmissão antes de excluir' : 'Excluir aula'}
+                  aria-label={`Excluir a aula ${a.titulo}`}
+                  className="rounded-xl border border-slate-700 bg-slate-800 p-2 text-slate-300 hover:border-red-800 hover:bg-red-950 hover:text-red-300 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-slate-700 disabled:hover:bg-slate-800 disabled:hover:text-slate-300"
+                >
+                  {excluindo === a.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+                </button>
               </li>
             ))}
           </ul>
