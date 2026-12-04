@@ -543,9 +543,6 @@ export const menuByRole: Record<UserRole, MenuGroup[]> = {
           badgeColor: 'emerald',
         },
         {
-<<<<<<< HEAD
-          title: 'Materiais para a turma',
-=======
           title: 'Aulas ao Vivo',
           path: '/professor/ao-vivo',
           icon: Radio,
@@ -553,8 +550,7 @@ export const menuByRole: Record<UserRole, MenuGroup[]> = {
           badgeColor: 'emerald',
         },
         {
-          title: 'Conteúdos AVA',
->>>>>>> b28650bfbe043b0ba8437f60eda37a60f73dac38
+          title: 'Materiais para a turma',
           path: '/professor/conteudos',
           icon: FolderKanban,
         },
