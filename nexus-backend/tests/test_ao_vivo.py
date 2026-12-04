@@ -233,3 +233,231 @@ async def test_modulo_desligado_responde_404(client):
                                    perfis_ativos=perfis))
     assert (await client.get("/ao-vivo/minhas-turmas", headers=_h("ana"))).status_code == 404
     assert (await client.get("/ao-vivo/aluno/ativas", headers=_h("aluno-a"))).status_code == 404
+
+
+# ---------------------------------------------------------------------------
+# Agendamento no YouTube (canal da escola), com um Google falso
+# ---------------------------------------------------------------------------
+
+import json as _json  # noqa: E402
+from datetime import datetime, timedelta, timezone  # noqa: E402
+from urllib.parse import parse_qs, urlparse  # noqa: E402
+
+import httpx  # noqa: E402
+from cryptography.fernet import Fernet  # noqa: E402
+
+from app.modules.ao_vivo import service as ao_vivo_service  # noqa: E402
+from app.modules.ao_vivo import youtube as yt  # noqa: E402
+
+PNG = b"\x89PNG\r\n\x1a\n" + b"0" * 32
+
+
+class GoogleFalso:
+    """Responde como o OAuth do Google e a YouTube Data API; registra as chamadas."""
+
+    def __init__(self) -> None:
+        self.chamadas: list[tuple[str, str, dict, bytes]] = []
+        self.falhas: dict[str, tuple[int, dict]] = {}  # "MÉTODO caminho" -> resposta de erro
+        self.contador = 0
+
+    def __call__(self, req: httpx.Request) -> httpx.Response:
+        chave = f"{req.method} {req.url.path}"
+        params = dict(req.url.params)
+        self.chamadas.append((req.method, req.url.path, params, req.content))
+        if chave in self.falhas:
+            codigo, corpo = self.falhas[chave]
+            return httpx.Response(codigo, json=corpo)
+        if req.url.path == "/token":
+            form = parse_qs(req.content.decode())
+            if form["grant_type"] == ["authorization_code"]:
+                return httpx.Response(200, json={"access_token": "acc-1", "refresh_token": "refresh-secreto",
+                                                 "expires_in": 3600})
+            return httpx.Response(200, json={"access_token": "acc-2", "expires_in": 3600})
+        if req.url.path == "/revoke":
+            return httpx.Response(200)
+        if chave == "GET /youtube/v3/channels":
+            return httpx.Response(200, json={"items": [{"id": "UC123", "snippet": {
+                "title": "Escola Teste", "thumbnails": {"default": {"url": "https://yt3.ggpht.com/x"}}}}]})
+        if chave == "POST /youtube/v3/liveBroadcasts":
+            self.contador += 1
+            return httpx.Response(200, json={"id": f"BROADCAST{self.contador:02d}"})
+        if chave == "POST /youtube/v3/liveStreams":
+            return httpx.Response(200, json={"id": f"STREAM{self.contador}"})
+        if chave == "GET /youtube/v3/liveStreams":
+            return httpx.Response(200, json={"items": [{"cdn": {"ingestionInfo": {
+                "ingestionAddress": "rtmp://a.rtmp.youtube.com/live2", "streamName": "abcd-efgh-ijkl"}}}]})
+        if req.method in ("POST", "PUT", "DELETE"):
+            return httpx.Response(200 if req.method != "DELETE" else 204, json={} if req.method != "DELETE" else None)
+        return httpx.Response(404, json={"error": {"message": "rota falsa"}})
+
+    def feitas(self, metodo: str, caminho: str) -> list:
+        return [c for c in self.chamadas if c[0] == metodo and c[1] == caminho]
+
+
+@pytest.fixture
+def google(monkeypatch, tmp_path):
+    from app.core import blob_upload
+
+    falso = GoogleFalso()
+    ao_vivo_service.set_youtube_transport(httpx.MockTransport(falso))
+    yt._cache_access.clear()
+    monkeypatch.setattr(settings, "YOUTUBE_CLIENT_ID", "cliente.apps.googleusercontent.com")
+    monkeypatch.setattr(settings, "YOUTUBE_CLIENT_SECRET", "segredo-google")
+    monkeypatch.setattr(settings, "YOUTUBE_TOKEN_KEY", Fernet.generate_key().decode())
+    monkeypatch.setattr(settings, "YOUTUBE_REDIRECT_URI", "http://api.teste/ao-vivo/youtube/callback")
+    monkeypatch.setattr(settings, "CHAT_BLOB_READ_WRITE_TOKEN", "")
+    monkeypatch.setattr(blob_upload, "UPLOADS_DIR", tmp_path)
+    yield falso
+    ao_vivo_service.set_youtube_transport(None)
+    yt._cache_access.clear()
+
+
+async def _conectar(client) -> None:
+    res = await client.post("/ao-vivo/youtube/conectar", json={"volta": "http://localhost:3000"},
+                            headers=_h("admin-1"))
+    assert res.status_code == 200, res.text
+    state = parse_qs(urlparse(res.json()["url"]).query)["state"][0]
+    volta = await client.get(f"/ao-vivo/youtube/callback?code=abc&state={state}")
+    assert volta.status_code == 302
+    assert volta.headers["location"] == "http://localhost:3000/professor/ao-vivo?youtube=conectado"
+
+
+async def _capa(client) -> dict:
+    preparo = (await client.post("/ao-vivo/capas/upload", json={"nome": "capa.png", "mime": "image/png",
+                                                                "tamanho": len(PNG)}, headers=_h("ana"))).json()
+    enviado = await client.post(f"/ao-vivo/capas/local?pathname={preparo['pathname']}", headers=_h("ana"),
+                                files={"arquivo": ("capa.png", PNG, "image/png")})
+    assert enviado.status_code == 200, enviado.text
+    return {"url": enviado.json()["url"], "pathname": preparo["pathname"], "nome": "capa.png",
+            "mime": "image/png", "tamanho": len(PNG)}
+
+
+def _futuro(horas: int = 24) -> str:
+    return (datetime.now(timezone.utc) + timedelta(hours=horas)).isoformat()
+
+
+@pytest.mark.asyncio
+async def test_youtube_sem_credenciais_no_servidor(client):
+    canal = (await client.get("/ao-vivo/youtube/canal", headers=_h("ana"))).json()
+    assert canal == {"configurado": False, "conectado": False, "canal_id": None, "canal_titulo": None,
+                     "canal_imagem": None, "conectado_em": None, "erro": None}
+    res = await client.post("/ao-vivo/youtube/conectar", json={"volta": "http://localhost:3000"},
+                            headers=_h("admin-1"))
+    assert res.status_code == 503
+    res = await client.post("/ao-vivo", json={"vinculo_id": V_ANA, "titulo": "x", "publicar_youtube": True},
+                            headers=_h("ana"))
+    assert res.status_code == 503
+
+
+@pytest.mark.asyncio
+async def test_conectar_canal_da_escola(client, repo, google):
+    # Só o admin conecta, e só volta para origens permitidas.
+    assert (await client.post("/ao-vivo/youtube/conectar", json={"volta": "http://localhost:3000"},
+                              headers=_h("ana"))).status_code == 403
+    assert (await client.post("/ao-vivo/youtube/conectar", json={"volta": "https://malicioso.com"},
+                              headers=_h("admin-1"))).status_code == 422
+    url = (await client.post("/ao-vivo/youtube/conectar", json={"volta": "http://localhost:3000"},
+                             headers=_h("admin-1"))).json()["url"]
+    q = parse_qs(urlparse(url).query)
+    assert url.startswith(yt.AUTH_URL)
+    assert q["scope"] == [yt.ESCOPO] and q["access_type"] == ["offline"]
+    assert q["redirect_uri"] == ["http://api.teste/ao-vivo/youtube/callback"]
+
+    assert (await client.get("/ao-vivo/youtube/callback?code=x&state=forjado")).status_code == 400
+    cancelado = await client.get(f"/ao-vivo/youtube/callback?error=access_denied&state={q['state'][0]}")
+    assert "youtube=erro" in cancelado.headers["location"]
+
+    await _conectar(client)
+    assert repo.canal["canal_id"] == "UC123"
+    assert "refresh-secreto" not in repo.canal["refresh_token_cifrado"]  # guardado cifrado
+    canal = (await client.get("/ao-vivo/youtube/canal", headers=_h("ana"))).json()
+    assert canal["conectado"] and canal["canal_titulo"] == "Escola Teste"
+
+    assert (await client.delete("/ao-vivo/youtube/canal", headers=_h("ana"))).status_code == 403
+    assert (await client.delete("/ao-vivo/youtube/canal", headers=_h("admin-1"))).status_code == 204
+    assert google.feitas("POST", "/revoke")
+    assert repo.canal is None
+
+
+@pytest.mark.asyncio
+async def test_agendar_com_capa_e_descricao(client, repo, google):
+    await _conectar(client)
+    quando = _futuro()
+    res = await client.post("/ao-vivo", headers=_h("ana"), json={
+        "vinculo_id": V_ANA, "titulo": "Aula <1>", "descricao": "Leitura: Atos 2", "agendada_para": quando,
+        "capa": await _capa(client), "publicar_youtube": True,
+    })
+    assert res.status_code == 201, res.text
+    aula = res.json()
+    assert aula["youtube_broadcast_id"] == "BROADCAST01" and aula["youtube_aviso"] is None
+    assert aula["youtube_url"] == "https://www.youtube.com/watch?v=BROADCAST01"
+    assert aula["embed"]["embed_id"] == "BROADCAST01"
+    assert aula["visibilidade"] == "unlisted" and aula["descricao"] == "Leitura: Atos 2"
+    assert aula["capa_url"].startswith("/ao-vivo/capas/local/")
+
+    corpo = _json.loads(google.feitas("POST", "/youtube/v3/liveBroadcasts")[0][3])
+    assert corpo["snippet"]["title"] == "Aula ‹1›"  # o YouTube recusa < e >
+    assert corpo["snippet"]["description"] == "Leitura: Atos 2"
+    assert corpo["status"]["privacyStatus"] == "unlisted"
+    assert corpo["contentDetails"]["enableAutoStart"] is True
+    assert google.feitas("POST", "/youtube/v3/liveBroadcasts/bind")[0][2]["streamId"] == "STREAM1"
+    capa = google.feitas("POST", "/upload/youtube/v3/thumbnails/set")[0]
+    assert capa[2]["videoId"] == "BROADCAST01" and capa[3] == PNG
+
+    # Edição no NEXUS vai para o YouTube; o link fica preso à transmissão criada.
+    editada = await client.patch(f"/ao-vivo/{aula['id']}", json={"titulo": "Aula 1 (remarcada)",
+                                                                  "agendada_para": _futuro(48)}, headers=_h("ana"))
+    assert editada.status_code == 200, editada.text
+    put = _json.loads(google.feitas("PUT", "/youtube/v3/liveBroadcasts")[0][3])
+    assert put["id"] == "BROADCAST01" and put["snippet"]["title"] == "Aula 1 (remarcada)"
+    assert (await client.patch(f"/ao-vivo/{aula['id']}", json={"youtube_url": LIVE},
+                               headers=_h("ana"))).status_code == 422
+
+    # O estúdio busca a chave na hora; outro professor não.
+    chave = await client.post(f"/ao-vivo/{aula['id']}/youtube/chave", headers=_h("ana"))
+    assert chave.json() == {"rtmp_url": "rtmp://a.rtmp.youtube.com/live2", "stream_key": "abcd-efgh-ijkl"}
+    assert chave.headers["cache-control"] == "no-store"
+    assert (await client.post(f"/ao-vivo/{aula['id']}/youtube/chave", headers=_h("bruno"))).status_code == 403
+
+    # O aluno da turma vê a próxima aula; o de outra turma não.
+    agendadas = (await client.get("/ao-vivo/aluno/agendadas", headers=_h("aluno-a"))).json()["items"]
+    assert [a["id"] for a in agendadas] == [aula["id"]]
+    assert (await client.get("/ao-vivo/aluno/agendadas", headers=_h("aluno-b"))).json()["items"] == []
+
+    # Excluir uma aula que nunca foi ao ar apaga a transmissão no YouTube.
+    assert (await client.delete(f"/ao-vivo/{aula['id']}", headers=_h("ana"))).status_code == 204
+    assert google.feitas("DELETE", "/youtube/v3/liveBroadcasts")[0][2]["id"] == "BROADCAST01"
+
+
+@pytest.mark.asyncio
+async def test_avisos_e_falhas_do_youtube(client, repo, google):
+    await _conectar(client)
+    # Capa recusada (canal não verificado): a transmissão é criada e fica o aviso.
+    google.falhas["POST /upload/youtube/v3/thumbnails/set"] = (403, {"error": {"message": "forbidden",
+                                                                              "errors": [{"reason": "forbidden"}]}})
+    aula = (await client.post("/ao-vivo", headers=_h("ana"), json={
+        "vinculo_id": V_ANA, "titulo": "Com capa", "capa": await _capa(client), "publicar_youtube": True,
+    })).json()
+    assert aula["youtube_broadcast_id"] and "verificado" in aula["youtube_aviso"]
+
+    # Canal sem live habilitada: a aula fica criada com o aviso e dá para tentar de novo.
+    google.falhas["POST /youtube/v3/liveBroadcasts"] = (403, {"error": {
+        "message": "x", "errors": [{"reason": "liveStreamingNotEnabled"}]}})
+    outra = (await client.post("/ao-vivo", headers=_h("ana"),
+                               json={"vinculo_id": V_ANA, "titulo": "Sem live", "publicar_youtube": True})).json()
+    assert outra["youtube_broadcast_id"] is None and "habilitadas" in outra["youtube_aviso"]
+    de_novo = await client.post(f"/ao-vivo/{outra['id']}/youtube", headers=_h("ana"))
+    assert de_novo.status_code == 409 and "habilitadas" in de_novo.json()["detail"]
+
+    # Horário no passado é recusado antes de ir ao YouTube.
+    passado = (datetime.now(timezone.utc) - timedelta(hours=1)).isoformat()
+    assert (await client.post("/ao-vivo", headers=_h("ana"), json={
+        "vinculo_id": V_ANA, "titulo": "x", "agendada_para": passado})).status_code == 422
+
+    # Acesso revogado no Google: 409 e o canal fica marcado para reconectar.
+    del google.falhas["POST /youtube/v3/liveBroadcasts"]
+    yt._cache_access.clear()
+    google.falhas["POST /token"] = (400, {"error": "invalid_grant", "error_description": "Token has been revoked."})
+    res = await client.post(f"/ao-vivo/{outra['id']}/youtube", headers=_h("ana"))
+    assert res.status_code == 409 and "reconectar" in res.json()["detail"]
+    assert (await client.get("/ao-vivo/youtube/canal", headers=_h("ana"))).json()["erro"]
