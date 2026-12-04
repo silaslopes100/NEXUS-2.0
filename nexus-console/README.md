@@ -65,6 +65,27 @@ autorizado na integração GitHub da Vercel) e `CRON_SECRET`. Confira com `pytho
 Se um passo falhar, corrija a causa e **Tentar de novo**: o que já foi criado é reaproveitado. Um
 provisionamento não concluído pode ser **desfeito** (exclui os projetos da Vercel e o banco da Neon).
 
+## Carga inicial (rollout por polo)
+
+Na aba **Carga inicial** do cliente, escolha o que vem da **base atual do NEXUS** (`CONSOLE_NEXUS_ORIGEM_DSN`,
+lida só para consulta; prefira um usuário só de leitura) para o banco novo do cliente:
+
+| Marcou | Escolhe | Vai junto, obrigatoriamente |
+| --- | --- | --- |
+| `polos` | um polo | `escolas` do polo, `usuarios` do polo e das escolas (com coordenador e secretários), `perfis` usados (pelo nome), `alunos` e `professores` desses usuários |
+| `cursos` | um ou mais cursos | `disciplinas` vinculadas e o `calendarios_academicos` do curso |
+
+A carga roda no provisionamento, no passo **Carga inicial**, logo depois de criar as tabelas. Os registros mantêm
+o mesmo `id` da base atual e a cópia é idempotente: o que já existe ou colide com uma regra de unicidade (por exemplo,
+o e-mail do administrador convidado) é ignorado e aparece no log. Referências para fora da carga (usuário de outro
+polo, por exemplo) ficam vazias. As matrículas dos alunos são **renumeradas** no padrão do cliente
+(`<prefixo da marca>-<ano>-<7 dígitos>`, pela mesma sequência das matrículas novas da instalação); o número antigo
+não é mantido. Sem parâmetros salvos, a instalação começa vazia, como antes.
+
+Cliente que **já tem instalação** (criada pelo Console): salve os parâmetros e use **Executar carga agora**, na mesma
+aba. A carga vira uma tarefa acompanhada passo a passo (log, "Tentar de novo", cron) e grava no banco da instalação;
+repetir não duplica. Instalações criadas à mão (sem banco registrado no Console) não podem receber a carga daqui.
+
 ## Licença de uso e cobrança
 
 Cada cliente provisionado tem `LICENCA_OBRIGATORIA=1` na API e recebe uma **licença assinada** pelo Console

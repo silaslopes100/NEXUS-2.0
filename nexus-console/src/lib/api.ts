@@ -162,7 +162,7 @@ export interface EventoJob {
 
 export interface Job {
   id: string;
-  tipo: 'provisionamento' | 'atualizacao';
+  tipo: 'provisionamento' | 'atualizacao' | 'carga';
   cliente_id: string;
   cliente_nome?: string | null;
   lote_id: string | null;
@@ -282,3 +282,63 @@ export const dataBr = (iso?: string | null) => (iso ? iso.slice(0, 10).split('-'
 
 export const moeda = (valor: number | string) =>
   Number(valor).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+
+// ------------------------------------------------------------------ carga inicial (rollout por polo)
+
+export interface GrupoCarga {
+  chave: 'polo' | 'cursos';
+  tabela: string;
+  titulo: string;
+  descricao: string;
+  selecao: 'um' | 'varios';
+  relacionadas: { tabela: string; motivo: string }[];
+}
+
+export interface CatalogoCarga {
+  configurada: boolean;
+  grupos: GrupoCarga[];
+}
+
+export interface PoloOrigem {
+  id: string;
+  nome: string;
+  cidade: string | null;
+  uf: string | null;
+  status: string | null;
+  escolas: number;
+  usuarios: number;
+  alunos: number;
+  professores: number;
+}
+
+export interface CursoOrigem {
+  id: string;
+  nome: string;
+  modalidade: string | null;
+  status: string | null;
+  nivel_academico: string | null;
+  calendario: string | null;
+  disciplinas: number;
+}
+
+export interface ParametrosCarga {
+  polo: { ativo: boolean; polo_id: string | null; tabelas: string[] };
+  cursos: { ativo: boolean; curso_ids: string[]; tabelas: string[] };
+}
+
+export interface CargaCliente {
+  parametros: ParametrosCarga;
+  atualizado_em: string | null;
+  atualizado_por_nome: string | null;
+  origem_configurada: boolean;
+  /** Por que não dá para executar a carga agora numa instalação existente (null = pode). */
+  impedimento_execucao: string | null;
+  /** Execução avulsa mais recente (não cancelada), para acompanhar. */
+  job_atual: string | null;
+  execucao: {
+    job_id: string;
+    tipo: 'provisionamento' | 'carga';
+    concluido_em: string | null;
+    resultado: Record<string, { lidos: number; inseridos: number }>;
+  } | null;
+}

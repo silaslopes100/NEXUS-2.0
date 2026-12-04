@@ -43,6 +43,11 @@ class Config:
         # A Vercel Cron envia "Authorization: Bearer <CRON_SECRET>" (nome fixo da variável).
         self.cron_segredo = os.getenv("CRON_SECRET", "").strip()
 
+        # --- Carga inicial (rollout por polo) ---
+        # Base atual do NEXUS (PostgreSQL), lida só para copiar polo/escolas/usuários e cursos/disciplinas
+        # para o banco novo do cliente na implantação. Use, de preferência, um usuário só de leitura.
+        self.nexus_origem_dsn = os.getenv("CONSOLE_NEXUS_ORIGEM_DSN", "").strip()
+
         # --- Licença de uso e cobrança das escolas (conta Asaas da equipe do NEXUS) ---
         self.asaas_token = os.getenv("CONSOLE_ASAAS_API_KEY", "").strip()
         self.asaas_ambiente = os.getenv("CONSOLE_ASAAS_AMBIENTE", "sandbox").strip().lower()
