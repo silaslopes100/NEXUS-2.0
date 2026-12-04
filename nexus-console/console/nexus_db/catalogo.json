@@ -145,6 +145,15 @@
       "descricao": "Provas e questionários respondidos na plataforma.",
       "depende_de": [],
       "perfis": []
+    },
+    {
+      "chave": "ao_vivo",
+      "nome": "Aulas ao vivo",
+      "descricao": "Estúdio no navegador para o professor transmitir aulas no YouTube; os alunos assistem com o chat da turma.",
+      "depende_de": [
+        "professores"
+      ],
+      "perfis": []
     }
   ],
   "edicoes": [
@@ -153,6 +162,7 @@
       "nome": "Completo",
       "descricao": "Gestão acadêmica presencial (polos e escolas) e EAD.",
       "modulos_permitidos": [
+        "ao_vivo",
         "avaliacoes",
         "chat",
         "comunicacao",
@@ -170,6 +180,7 @@
       ],
       "modulos_obrigatorios": [],
       "modulos_padrao": [
+        "ao_vivo",
         "avaliacoes",
         "chat",
         "comunicacao",
@@ -205,6 +216,7 @@
       "nome": "Só EAD",
       "descricao": "Educação a distância: Sala de Aula Virtual, vitrine/loja e financeiro, sem polos e escolas.",
       "modulos_permitidos": [
+        "ao_vivo",
         "avaliacoes",
         "chat",
         "comunicacao",

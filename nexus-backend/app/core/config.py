@@ -81,6 +81,13 @@ class Settings:
     # Sem token, os anexos ficam em disco local (desenvolvimento).
     CHAT_BLOB_READ_WRITE_TOKEN: str = os.getenv("CHAT_BLOB_READ_WRITE_TOKEN", "")
 
+    # --- Aulas ao vivo ---
+    # Segredo compartilhado com o nexus-relay (assina o token curto da transmissão).
+    # Sem ele, o estúdio funciona mas não transmite.
+    RELAY_SECRET: str = os.getenv("RELAY_SECRET", "")
+    # URL pública do WebSocket do relay (ex.: wss://relay.exemplo.com/ingest).
+    RELAY_PUBLIC_URL: str = os.getenv("RELAY_PUBLIC_URL", "").strip()
+
     # --- Instalação (white-label gerenciado pelo Console) ---
     # Identificador desta instalação no Console; entra na mensagem assinada, então uma
     # requisição assinada para um cliente não vale para outro.
