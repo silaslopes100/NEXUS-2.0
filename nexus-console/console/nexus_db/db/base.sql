@@ -2038,7 +2038,9 @@ CREATE TABLE public.professores (
     horas_totais integer DEFAULT 0 NOT NULL,
     conteudo_programatico text,
     pix character varying(255),
-    status character varying(20) DEFAULT 'ativo'::character varying NOT NULL
+    status character varying(20) DEFAULT 'ativo'::character varying NOT NULL,
+    tipo character varying(8) DEFAULT 'polo'::character varying NOT NULL,
+    CONSTRAINT ck_professores_tipo CHECK (((tipo)::text = ANY ((ARRAY['polo'::character varying, 'ead'::character varying])::text[])))
 );
 
 --
@@ -5997,6 +5999,22 @@ ALTER TABLE ONLY public.usuarios
 
 ALTER TABLE ONLY public.usuarios
     ADD CONSTRAINT usuarios_polo_id_fkey FOREIGN KEY (polo_id) REFERENCES public.polos(id) ON DELETE SET NULL;
+
+--
+-- Name: usuario_escolas; Type: TABLE; Schema: public; Owner: -
+-- Usuário Polo que também atua como Escola (migração 043).
+--
+
+CREATE TABLE public.usuario_escolas (
+    id uuid DEFAULT gen_random_uuid() NOT NULL PRIMARY KEY,
+    usuario_id uuid NOT NULL REFERENCES public.usuarios(id) ON DELETE CASCADE,
+    escola_id uuid NOT NULL REFERENCES public.escolas(id) ON DELETE CASCADE,
+    criado_por uuid REFERENCES public.usuarios(id) ON DELETE SET NULL,
+    criado_em timestamp with time zone DEFAULT now(),
+    CONSTRAINT uq_usuario_escolas UNIQUE (usuario_id, escola_id)
+);
+
+CREATE INDEX idx_usuario_escolas_escola ON public.usuario_escolas USING btree (escola_id);
 
 --
 -- PostgreSQL database dump complete

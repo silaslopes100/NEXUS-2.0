@@ -10,8 +10,12 @@ from pydantic import BaseModel, Field, model_validator
 from app.modules.comunicacao.schemas import ArquivoIn, UploadIn, UploadOut  # noqa: F401 — reexportados
 
 StatusAula = Literal["preparando", "ao_vivo", "encerrada"]
+<<<<<<< HEAD
 # 'turma': alunos da turma do vínculo. 'todos': aula aberta (só o Admin cria), qualquer usuário logado assiste.
 PublicoAula = Literal["turma", "todos"]
+=======
+Visibilidade = Literal["unlisted", "public", "private"]
+>>>>>>> 2da4f1d1b7626be37f38cf151b145d94dae79947
 
 
 class VinculoOut(BaseModel):
@@ -31,6 +35,12 @@ class AulaCreate(BaseModel):
     # Aula aberta: a disciplina (matéria) que aparece no calendário e no AVA.
     disciplina_id: Optional[uuid.UUID] = None
     titulo: str = Field(min_length=1, max_length=200)
+    descricao: Optional[str] = Field(default=None, max_length=5000)
+    agendada_para: Optional[datetime] = None
+    visibilidade: Visibilidade = "unlisted"
+    capa: Optional[ArquivoIn] = None
+    # Cria a transmissão no canal do YouTube da escola (precisa do canal conectado).
+    publicar_youtube: bool = False
 
     @model_validator(mode="after")
     def _coerente(self) -> "AulaCreate":
@@ -57,8 +67,15 @@ class IncluirAvaOut(BaseModel):
 
 class AulaUpdate(BaseModel):
     titulo: Optional[str] = Field(default=None, min_length=1, max_length=200)
-    # "" limpa o link.
+    # "" limpa o link. Não vale para aulas agendadas pelo NEXUS (o link é o da transmissão criada).
     youtube_url: Optional[str] = Field(default=None, max_length=500)
+    # "" limpa a descrição.
+    descricao: Optional[str] = Field(default=None, max_length=5000)
+    agendada_para: Optional[datetime] = None
+    limpar_agendamento: bool = False
+    visibilidade: Optional[Visibilidade] = None
+    capa: Optional[ArquivoIn] = None
+    remover_capa: bool = False
 
 
 class EmbedOut(BaseModel):
@@ -85,7 +102,17 @@ class AulaOut(BaseModel):
     iniciada_em: Optional[datetime] = None
     encerrada_em: Optional[datetime] = None
     criado_em: Optional[datetime] = None
+<<<<<<< HEAD
     ava_aula_id: Optional[str] = None
+=======
+    descricao: Optional[str] = None
+    agendada_para: Optional[datetime] = None
+    visibilidade: Visibilidade = "unlisted"
+    capa_url: Optional[str] = None
+    youtube_broadcast_id: Optional[str] = None
+    # Aviso do YouTube que não impediu o agendamento (ex.: capa recusada) ou falha ao agendar na criação.
+    youtube_aviso: Optional[str] = None
+>>>>>>> 2da4f1d1b7626be37f38cf151b145d94dae79947
 
 
 class AulaListOut(BaseModel):
@@ -117,3 +144,28 @@ class SlideOut(BaseModel):
 
 class SlideListOut(BaseModel):
     items: List[SlideOut]
+
+
+class CanalYoutubeOut(BaseModel):
+    # O servidor tem as credenciais do Google configuradas.
+    configurado: bool
+    conectado: bool
+    canal_id: Optional[str] = None
+    canal_titulo: Optional[str] = None
+    canal_imagem: Optional[str] = None
+    conectado_em: Optional[datetime] = None
+    erro: Optional[str] = None
+
+
+class ConectarYoutubeIn(BaseModel):
+    # Origem do frontend para onde o Google devolve o admin (validada contra CORS_ORIGINS).
+    volta: str = Field(max_length=300)
+
+
+class ConectarYoutubeOut(BaseModel):
+    url: str
+
+
+class ChaveYoutubeOut(BaseModel):
+    rtmp_url: str
+    stream_key: str
