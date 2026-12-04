@@ -223,3 +223,29 @@ class PagamentoManual(BaseModel):
     model_config = ConfigDict(extra="forbid")
     data: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
     observacao: str = Field(min_length=3, max_length=300)
+
+
+class CargaPolo(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    ativo: bool = False
+    polo_id: Optional[str] = Field(None, pattern=_UUID)
+
+
+class CargaCursos(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    ativo: bool = False
+    curso_ids: List[str] = Field(default_factory=list, max_length=500)
+
+    @field_validator("curso_ids")
+    @classmethod
+    def _ids(cls, v: List[str]) -> List[str]:
+        if any(not re.match(_UUID, i) for i in v):
+            raise ValueError("Identificador de curso inválido.")
+        return v
+
+
+class CargaInicial(BaseModel):
+    """Tabelas relacionadas não vêm da tela: o servidor sempre inclui todas (console.carga.normalizar)."""
+    model_config = ConfigDict(extra="forbid")
+    polo: CargaPolo = Field(default_factory=CargaPolo)
+    cursos: CargaCursos = Field(default_factory=CargaCursos)

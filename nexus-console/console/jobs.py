@@ -37,15 +37,18 @@ LIMITE_DEPLOY_MIN = 25
 
 PASSOS: Dict[str, List[str]] = {
     "provisionamento": [
-        "banco", "esquema", "projeto_api", "projeto_front", "dominios", "variaveis", "blob",
+        "banco", "esquema", "carga", "projeto_api", "projeto_front", "dominios", "variaveis", "blob",
         "deploy_api", "aguardar_api", "conectar", "configuracao", "deploy_front", "aguardar_front", "licenca", "verificar",
     ],
     "atualizacao": ["migrar", "deploy_api", "aguardar_api", "deploy_front", "aguardar_front", "verificar"],
+    # Carga inicial executada à parte, numa instalação que já existe ("Executar carga agora").
+    "carga": ["carga"],
 }
 
 TITULOS = {
     "banco": "Criar o banco (Neon)",
     "esquema": "Criar as tabelas e o administrador",
+    "carga": "Carga inicial da base atual (polo e cursos)",
     "projeto_api": "Criar o projeto da API (Vercel)",
     "projeto_front": "Criar o projeto do frontend (Vercel)",
     "dominios": "Endereços e domínios",
@@ -153,6 +156,48 @@ async def _esquema(ctx: Contexto) -> str:
     ctx.log(f"Tabelas criadas (base até {migrar.ultima_da_base()}) e administrador {criado.admin_email} convidado.")
     for nome_migracao in criado.migracoes_posteriores:
         ctx.log(f"Migração aplicada: {nome_migracao}")
+    return "ok"
+
+
+def _prefixo_matricula(cliente_id: str, tipo_job: str) -> str:
+    """Prefixo das matrículas (marca.prefixo_codigos) que a instalação usa.
+
+    No provisionamento vale a última configuração salva (é ela que o passo "configuracao" publica); numa
+    instalação existente, a publicada (a que está valendo lá). Sem configuração, o padrão do NEXUS.
+    """
+    cfg = (repo.ultima_publicada(cliente_id) if tipo_job != "provisionamento" else None) or repo.config(cliente_id)
+    dados = (cfg or {}).get("dados") or {}
+    return ((dados.get("marca") or {}).get("prefixo_codigos") or "NX").strip().upper()
+
+
+async def _carga(ctx: Contexto) -> str:
+    """Copia da base atual do NEXUS o que a aba "Carga inicial" do cliente pede (polo, cursos)."""
+    from console import carga
+
+    if ctx.dados.get("carga") is not None:
+        return "ok"
+    dsn = ctx.segredos.get("dsn_direto")
+    if not dsn:
+        inst = await run_in_threadpool(repo.instalacao, str(ctx.cliente["id"]))
+        if not inst or not inst.get("dsn_cripto"):
+            raise ErroPasso("Instalação sem banco registrado no Console (criada à mão): não dá para carregar daqui.")
+        dsn = decifrar(inst["dsn_cripto"])
+    salvo = await run_in_threadpool(repo.carga_inicial, str(ctx.cliente["id"]))
+    parametros = carga.normalizar(salvo["parametros"]) if salvo else carga.vazio()
+    if not carga.tem_carga(parametros):
+        ctx.log("Sem carga inicial definida para este cliente; a instalação começa vazia.")
+        ctx.dados["carga"] = {}
+        return "ok"
+    prefixo = await run_in_threadpool(_prefixo_matricula, str(ctx.cliente["id"]), ctx.job["tipo"])
+    try:
+        resultado = await run_in_threadpool(carga.executar, config.nexus_origem_dsn, dsn,
+                                            parametros, lambda m: ctx.log(m), prefixo)
+    except carga.ErroCarga as exc:
+        raise ErroPasso(str(exc)) from exc
+    ctx.dados["carga"] = resultado
+    ctx.dados["carga_parametros"] = parametros
+    total = sum(r["inseridos"] for r in resultado.values())
+    ctx.log(f"Carga inicial concluída: {total} registro(s) em {len(resultado)} tabela(s).")
     return "ok"
 
 
@@ -381,7 +426,7 @@ async def _deploy_atualizacao(ctx: Contexto, qual: str) -> str:
 
 _PASSOS_FN: Dict[str, Dict[str, PassoFn]] = {
     "provisionamento": {
-        "banco": _banco, "esquema": _esquema,
+        "banco": _banco, "esquema": _esquema, "carga": _carga,
         "projeto_api": lambda c: _projeto(c, "api"), "projeto_front": lambda c: _projeto(c, "front"),
         "dominios": _dominios, "variaveis": _variaveis, "blob": _blob,
         "deploy_api": lambda c: _deploy(c, "api"),
@@ -400,6 +445,7 @@ _PASSOS_FN: Dict[str, Dict[str, PassoFn]] = {
         "aguardar_front": lambda c: _aguardar(c, "front", lambda x: _deploy_atualizacao(x, "front")),
         "verificar": _verificar,
     },
+    "carga": {"carga": _carga},
 }
 
 

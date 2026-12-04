@@ -10,6 +10,7 @@ import { ConfiguracaoAba } from '@/paginas/cliente/ConfiguracaoAba';
 import { VersoesAba } from '@/paginas/cliente/VersoesAba';
 import { ProvisionamentoAba } from '@/paginas/cliente/ProvisionamentoAba';
 import { LicencaAba } from '@/paginas/cliente/LicencaAba';
+import { CargaAba } from '@/paginas/cliente/CargaAba';
 
 const aba = ({ isActive }: { isActive: boolean }) =>
   `whitespace-nowrap border-b-2 px-3 py-2 text-sm font-medium ${isActive ? 'border-indigo-400 text-white' : 'border-transparent text-slate-400 hover:text-white'}`;
@@ -195,6 +196,7 @@ export const ClientePagina: React.FC = () => {
       </div>
       <nav className="flex gap-1 overflow-x-auto border-b border-slate-800">
         <NavLink to={rotaCliente(cliente.id)} end className={aba}>Resumo</NavLink>
+        <NavLink to={rotaCliente(cliente.id, 'carga')} className={aba}>Carga inicial</NavLink>
         <NavLink to={rotaCliente(cliente.id, 'provisionamento')} className={aba}>Provisionamento</NavLink>
         <NavLink to={rotaCliente(cliente.id, 'instalacao')} className={aba}>Instalação</NavLink>
         <NavLink to={rotaCliente(cliente.id, 'configuracao')} className={aba}>Configuração</NavLink>
@@ -204,6 +206,7 @@ export const ClientePagina: React.FC = () => {
       </nav>
       <Routes>
         <Route index element={<Resumo cliente={cliente} recarregar={recarregar} />} />
+        <Route path="carga" element={<CargaAba cliente={cliente} />} />
         <Route path="provisionamento" element={<ProvisionamentoAba cliente={cliente} aoMudar={recarregar} />} />
         <Route path="instalacao" element={<InstalacaoAba cliente={cliente} aoSalvar={setCliente} />} />
         <Route path="configuracao" element={<ConfiguracaoAba cliente={cliente} aoSalvar={recarregar} />} />
