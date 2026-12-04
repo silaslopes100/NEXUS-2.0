@@ -1,11 +1,12 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Loader2, Radio } from 'lucide-react';
+import { CalendarClock, ExternalLink, Loader2, Radio } from 'lucide-react';
 import type { ItemAula } from '@/features/ava/api';
 import { VideoEmbed } from '@/features/ava/components/player/VideoEmbed';
 import { chatApi, erroApi } from '@/features/chat/api';
 import { ConversaJanela } from '@/features/chat/components/ConversaJanela';
 import { useIntervalo } from '@/features/chat/hooks/useIntervalo';
 import { useAuthStore } from '@/stores/authStore';
+import { urlArquivo } from '@/lib/uploadDireto';
 import { useModuloAtivo } from '@/stores/instalacaoStore';
 import { AulaAoVivo, aoVivoApi } from '../api';
 
@@ -23,6 +24,51 @@ const itemDoPlayer = (a: AulaAoVivo): ItemAula => ({
   permite_download: false,
   ordem: 0,
 });
+
+const dataHora = (iso?: string | null) =>
+  iso ? new Date(iso).toLocaleString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
+
+const ProximasAulas: React.FC<{ aulas: AulaAoVivo[] }> = ({ aulas }) => (
+  <section className="space-y-3">
+    <h2 className="flex items-center gap-2 text-lg font-semibold text-white">
+      <CalendarClock className="h-5 w-5 text-sky-400" /> Próximas aulas ao vivo
+    </h2>
+    <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      {aulas.map((a) => (
+        <li key={a.id} className="overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/80">
+          <div className="aspect-video bg-slate-800">
+            {a.capa_url ? (
+              <img src={urlArquivo(a.capa_url)} alt="" className="h-full w-full object-cover" />
+            ) : (
+              <div className="flex h-full items-center justify-center">
+                <Radio className="h-8 w-8 text-slate-600" />
+              </div>
+            )}
+          </div>
+          <div className="space-y-1 p-4">
+            <p className="text-sm font-semibold capitalize text-sky-300">{dataHora(a.agendada_para)}</p>
+            <p className="font-semibold text-white">{a.titulo}</p>
+            <p className="text-xs text-slate-400">
+              {a.disciplina_nome} · {a.turma_nome}
+              {a.professor_nome ? ` · Prof. ${a.professor_nome}` : ''}
+            </p>
+            {a.descricao && <p className="line-clamp-3 whitespace-pre-line text-sm text-slate-300">{a.descricao}</p>}
+            {a.youtube_url && (
+              <a
+                href={a.youtube_url}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 pt-1 text-xs text-red-300 hover:underline"
+              >
+                Ativar lembrete no YouTube <ExternalLink className="h-3 w-3" />
+              </a>
+            )}
+          </div>
+        </li>
+      ))}
+    </ul>
+  </section>
+);
 
 const ChatDaTurma: React.FC<{ turmaId: string }> = ({ turmaId }) => {
   const meuId = useAuthStore((s) => s.user?.id ?? '');
@@ -56,6 +102,7 @@ const ChatDaTurma: React.FC<{ turmaId: string }> = ({ turmaId }) => {
 export const AlunoAoVivoPage: React.FC = () => {
   const chatLigado = useModuloAtivo('chat');
   const [aulas, setAulas] = useState<AulaAoVivo[] | null>(null);
+  const [agendadas, setAgendadas] = useState<AulaAoVivo[]>([]);
   const [selecionadaId, setSelecionadaId] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
 
@@ -68,6 +115,10 @@ export const AlunoAoVivoPage: React.FC = () => {
         setSelecionadaId((atual) => (atual && lista.some((a) => a.id === atual) ? atual : lista[0]?.id ?? null));
       })
       .catch((e) => setErro(erroApi(e, 'Não foi possível carregar as aulas ao vivo.')));
+    aoVivoApi
+      .aulasAgendadas()
+      .then(setAgendadas)
+      .catch(() => undefined);
   }, []);
 
   useIntervalo(carregar, INTERVALO_MS);
@@ -85,7 +136,7 @@ export const AlunoAoVivoPage: React.FC = () => {
         <Loader2 className="h-6 w-6 animate-spin text-slate-400" />
       ) : aulas.length === 0 ? (
         <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-8 text-center text-slate-400">
-          Nenhuma aula ao vivo agora. Esta página se atualiza sozinha.
+          Nenhuma aula ao vivo agora.{agendadas.length ? ' Veja abaixo as próximas.' : ''} Esta página se atualiza sozinha.
         </div>
       ) : (
         <>
@@ -136,6 +187,8 @@ export const AlunoAoVivoPage: React.FC = () => {
           )}
         </>
       )}
+
+      {agendadas.length > 0 && <ProximasAulas aulas={agendadas} />}
     </div>
   );
 };
