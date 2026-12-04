@@ -10,12 +10,9 @@ from pydantic import BaseModel, Field, model_validator
 from app.modules.comunicacao.schemas import ArquivoIn, UploadIn, UploadOut  # noqa: F401 — reexportados
 
 StatusAula = Literal["preparando", "ao_vivo", "encerrada"]
-<<<<<<< HEAD
+Visibilidade = Literal["unlisted", "public", "private"]
 # 'turma': alunos da turma do vínculo. 'todos': aula aberta (só o Admin cria), qualquer usuário logado assiste.
 PublicoAula = Literal["turma", "todos"]
-=======
-Visibilidade = Literal["unlisted", "public", "private"]
->>>>>>> 2da4f1d1b7626be37f38cf151b145d94dae79947
 
 
 class VinculoOut(BaseModel):
@@ -98,9 +95,6 @@ class AulaOut(BaseModel):
     iniciada_em: Optional[datetime] = None
     encerrada_em: Optional[datetime] = None
     criado_em: Optional[datetime] = None
-<<<<<<< HEAD
-    ava_aula_id: Optional[str] = None
-=======
     descricao: Optional[str] = None
     agendada_para: Optional[datetime] = None
     visibilidade: Visibilidade = "unlisted"
@@ -108,7 +102,7 @@ class AulaOut(BaseModel):
     youtube_broadcast_id: Optional[str] = None
     # Aviso do YouTube que não impediu o agendamento (ex.: capa recusada pelo canal não verificado).
     youtube_aviso: Optional[str] = None
->>>>>>> 2da4f1d1b7626be37f38cf151b145d94dae79947
+    ava_aula_id: Optional[str] = None
 
 
 class AulaListOut(BaseModel):
