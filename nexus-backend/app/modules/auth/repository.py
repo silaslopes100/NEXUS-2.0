@@ -65,7 +65,12 @@ class PostgresAuthRepository:
                    p.nome as perfil_nome, p.descricao as perfil_descricao,
                    EXISTS (SELECT 1 FROM alunos a WHERE a.usuario_id = u.id) AS possui_cadastro_aluno,
                    EXISTS (SELECT 1 FROM alunos a WHERE a.usuario_id = u.id AND a.status = 'desistente') AS aluno_desistente,
-                   EXISTS (SELECT 1 FROM alunos a WHERE a.usuario_id = u.id AND a.modalidade = 'ead') AS aluno_ead
+                   EXISTS (SELECT 1 FROM alunos a WHERE a.usuario_id = u.id AND a.modalidade = 'ead') AS aluno_ead,
+                   (SELECT COALESCE(pr.tipo, 'polo') FROM professores pr
+                     WHERE pr.usuario_id = u.id LIMIT 1) AS professor_tipo,
+                   (SELECT COALESCE(json_agg(json_build_object('id', e.id::text, 'nome', e.nome) ORDER BY e.nome), '[]'::json)
+                      FROM usuario_escolas ue JOIN escolas e ON e.id = ue.escola_id
+                     WHERE ue.usuario_id = u.id) AS escolas_extras
             FROM usuarios u
             LEFT JOIN perfis p ON u.perfil_id = p.id
             WHERE lower(u.email) = lower(%s)
@@ -84,7 +89,12 @@ class PostgresAuthRepository:
                    p.nome as perfil_nome, p.descricao as perfil_descricao,
                    EXISTS (SELECT 1 FROM alunos a WHERE a.usuario_id = u.id) AS possui_cadastro_aluno,
                    EXISTS (SELECT 1 FROM alunos a WHERE a.usuario_id = u.id AND a.status = 'desistente') AS aluno_desistente,
-                   EXISTS (SELECT 1 FROM alunos a WHERE a.usuario_id = u.id AND a.modalidade = 'ead') AS aluno_ead
+                   EXISTS (SELECT 1 FROM alunos a WHERE a.usuario_id = u.id AND a.modalidade = 'ead') AS aluno_ead,
+                   (SELECT COALESCE(pr.tipo, 'polo') FROM professores pr
+                     WHERE pr.usuario_id = u.id LIMIT 1) AS professor_tipo,
+                   (SELECT COALESCE(json_agg(json_build_object('id', e.id::text, 'nome', e.nome) ORDER BY e.nome), '[]'::json)
+                      FROM usuario_escolas ue JOIN escolas e ON e.id = ue.escola_id
+                     WHERE ue.usuario_id = u.id) AS escolas_extras
             FROM usuarios u
             LEFT JOIN perfis p ON u.perfil_id = p.id
             WHERE u.id = %s

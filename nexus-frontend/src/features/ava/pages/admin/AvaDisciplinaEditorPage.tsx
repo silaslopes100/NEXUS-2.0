@@ -35,8 +35,15 @@ const Interruptor: React.FC<{ ligado: boolean; onChange: (v: boolean) => void; r
   </label>
 );
 
+interface Props {
+  /** Raiz das rotas do editor (admin: /admin/ava; professor EAD: /professor/ava). */
+  base?: string;
+  /** Configurações da disciplina (capa, publicação, preços): só o admin. */
+  podeConfigurar?: boolean;
+}
+
 /** Montagem do conteúdo EAD de uma disciplina: Capítulos >> Aulas >> Conteúdos. */
-export const AvaDisciplinaEditorPage: React.FC = () => {
+export const AvaDisciplinaEditorPage: React.FC<Props> = ({ base = '/admin/ava', podeConfigurar = true }) => {
   const { disciplinaId = '' } = useParams();
   const navigate = useNavigate();
   const [estrutura, setEstrutura] = useState<Estrutura | null>(null);
@@ -157,7 +164,7 @@ export const AvaDisciplinaEditorPage: React.FC = () => {
   if (!estrutura) {
     return (
       <div className="max-w-3xl space-y-4">
-        <Link to="/admin/ava" className="inline-flex items-center gap-1 text-sm text-slate-400 hover:text-white"><ArrowLeft size={14} /> Conteúdo EAD</Link>
+        <Link to={base} className="inline-flex items-center gap-1 text-sm text-slate-400 hover:text-white"><ArrowLeft size={14} /> Conteúdo EAD</Link>
         <div role="alert" className="flex items-center gap-2 rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-200">
           <AlertCircle className="h-5 w-5 shrink-0 text-red-400" /> {erro}
         </div>
@@ -171,24 +178,26 @@ export const AvaDisciplinaEditorPage: React.FC = () => {
 
   return (
     <div className="max-w-6xl space-y-6">
-      <Link to="/admin/ava" className="inline-flex items-center gap-1 text-sm text-slate-400 hover:text-white">
+      <Link to={base} className="inline-flex items-center gap-1 text-sm text-slate-400 hover:text-white">
         <ArrowLeft size={14} /> Conteúdo EAD
       </Link>
 
       <header className="overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/70 shadow-xl">
         <div className="relative flex flex-col gap-5 p-6 md:flex-row md:items-center">
-          <button type="button" onClick={() => inputCapa.current?.click()} disabled={enviandoCapa}
+          <button type="button" onClick={() => inputCapa.current?.click()} disabled={enviandoCapa || !podeConfigurar}
             className="group relative aspect-video w-full shrink-0 overflow-hidden rounded-xl border border-slate-700 bg-gradient-to-br from-blue-900/60 to-slate-950 md:w-56">
             {config.capa_url ? (
               <img src={urlArquivo(config.capa_url)} alt="Capa da disciplina" className="h-full w-full object-cover" />
             ) : (
               <span className="absolute inset-0 flex flex-col items-center justify-center gap-1 text-xs text-slate-400">
-                <ImagePlus size={22} /> Adicionar capa
+                <ImagePlus size={22} /> {podeConfigurar ? 'Adicionar capa' : 'Sem capa'}
               </span>
             )}
-            <span className="absolute inset-0 hidden items-center justify-center bg-black/50 text-xs font-semibold text-white group-hover:flex">
-              {enviandoCapa ? <Loader2 className="animate-spin" /> : 'Trocar capa'}
-            </span>
+            {podeConfigurar && (
+              <span className="absolute inset-0 hidden items-center justify-center bg-black/50 text-xs font-semibold text-white group-hover:flex">
+                {enviandoCapa ? <Loader2 className="animate-spin" /> : 'Trocar capa'}
+              </span>
+            )}
           </button>
           <input ref={inputCapa} type="file" hidden accept={ACEITA_IMAGENS}
             onChange={(e) => { const f = e.target.files?.[0]; if (f) void enviarCapa(f); e.target.value = ''; }} />
@@ -210,22 +219,26 @@ export const AvaDisciplinaEditorPage: React.FC = () => {
               {config.publicado ? 'Publicado para os alunos' : 'Rascunho'}
             </span>
             <div className="flex flex-wrap gap-2">
-              <button type="button" onClick={() => navigate(`/admin/ava/disciplinas/${disciplinaId}/previa`)}
+              <button type="button" onClick={() => navigate(`${base}/disciplinas/${disciplinaId}/previa`)}
                 disabled={totalAulas === 0} className={botaoSecundario} title="Ver como o aluno verá (inclui rascunhos)">
                 <Eye size={15} /> Pré-visualizar
               </button>
-              <button type="button" onClick={() => setMostrarConfig((v) => !v)} className={botaoSecundario}>
-                <Settings2 size={15} /> Configurações
-              </button>
-              <button type="button" onClick={() => void salvarConfig({ publicado: !config.publicado })}
-                className={config.publicado ? botaoSecundario : botaoPrimario}>
-                {config.publicado ? 'Despublicar' : 'Publicar'}
-              </button>
+              {podeConfigurar && (
+                <>
+                  <button type="button" onClick={() => setMostrarConfig((v) => !v)} className={botaoSecundario}>
+                    <Settings2 size={15} /> Configurações
+                  </button>
+                  <button type="button" onClick={() => void salvarConfig({ publicado: !config.publicado })}
+                    className={config.publicado ? botaoSecundario : botaoPrimario}>
+                    {config.publicado ? 'Despublicar' : 'Publicar'}
+                  </button>
+                </>
+              )}
             </div>
           </div>
         </div>
 
-        {mostrarConfig && (
+        {podeConfigurar && mostrarConfig && (
           <div className="grid gap-5 border-t border-slate-800 bg-slate-950/40 p-6 md:grid-cols-2">
             <div className="space-y-4">
               <Interruptor ligado={config.sequencial} onChange={(v) => void salvarConfig({ sequencial: v })}

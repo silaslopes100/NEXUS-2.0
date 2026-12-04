@@ -38,6 +38,16 @@ interface Props {
   api?: PlayerApi;
   /** Baixa o certificado (treinamentos). */
   onBaixarCertificado?: (id: string) => Promise<void>;
+  /** Caminhos próprios da prévia (ex.: Material de Apoio e editor do professor EAD). Padrão: rotas do admin. */
+  rotas?: (disciplinaId: string) => RotasPrevia;
+}
+
+export interface RotasPrevia {
+  /** Raiz das aulas: `${base}/aulas/:aulaId`. */
+  base: string;
+  voltar: string;
+  rotuloVoltar?: string;
+  aviso?: string;
 }
 
 const CAMINHOS = {
@@ -52,12 +62,15 @@ interface Aviso {
 }
 
 /** Player da disciplina (estilo Hotmart/Kiwify): conteúdo à esquerda, trilha de aulas à direita. */
-export const AvaDisciplinaPage: React.FC<Props> = ({ previa = false, modo = 'disciplina', api = avaAlunoApi, onBaixarCertificado }) => {
+export const AvaDisciplinaPage: React.FC<Props> = ({ previa = false, modo = 'disciplina', api = avaAlunoApi, onBaixarCertificado, rotas }) => {
   const { disciplinaId = '', aulaId } = useParams();
   const navigate = useNavigate();
   const cam = CAMINHOS[modo];
-  const base = previa ? `${cam.admin}/${disciplinaId}/previa` : `${cam.base}/${disciplinaId}`;
-  const voltar = previa ? `${cam.admin}/${disciplinaId}` : cam.voltar;
+  const rotasPrevia: RotasPrevia | null = previa
+    ? rotas?.(disciplinaId) ?? { base: `${cam.admin}/${disciplinaId}/previa`, voltar: `${cam.admin}/${disciplinaId}` }
+    : null;
+  const base = rotasPrevia ? rotasPrevia.base : `${cam.base}/${disciplinaId}`;
+  const voltar = rotasPrevia ? rotasPrevia.voltar : cam.voltar;
   const [baixando, setBaixando] = useState(false);
   const baixarCertificado = async () => {
     if (!onBaixarCertificado) return;
@@ -263,8 +276,8 @@ export const AvaDisciplinaPage: React.FC<Props> = ({ previa = false, modo = 'dis
     <div className="mx-auto max-w-[1400px] space-y-4 pb-24">
       {previa && (
         <div className="flex items-center gap-2 rounded-xl border border-blue-500/30 bg-blue-500/10 px-4 py-2 text-sm text-blue-100">
-          <Eye size={16} /> Pré-visualização como aluno: todas as aulas abertas e nada é gravado.
-          <Link to={voltar} className="ml-auto font-semibold text-blue-200 underline">Voltar ao editor</Link>
+          <Eye size={16} /> {rotasPrevia?.aviso ?? 'Pré-visualização como aluno: todas as aulas abertas e nada é gravado.'}
+          <Link to={voltar} className="ml-auto font-semibold text-blue-200 underline">{rotasPrevia?.rotuloVoltar ?? 'Voltar ao editor'}</Link>
         </div>
       )}
 

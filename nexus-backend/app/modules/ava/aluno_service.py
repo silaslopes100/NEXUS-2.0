@@ -43,6 +43,7 @@ from app.modules.ava.aluno_schemas import (
 from app.modules.ava.gamificacao import regras as gam
 from app.modules.ava.gamificacao.schemas import RecompensaOut
 from app.modules.ava.gamificacao.service import GamificacaoService
+from app.modules.professores.access import exigir_vinculo_disciplina
 from app.modules.ava.repository import PostgresAvaRepository
 from app.modules.ava.schemas import ItemOut
 from app.modules.avaliacoes.schemas import TentativaOut
@@ -189,6 +190,8 @@ class AvaAlunoService:
             d = self.repo.disciplina_previa(disciplina_id)
             if not d:
                 raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Disciplina não encontrada.")
+            if ctx.get("restrito_a_vinculo"):
+                exigir_vinculo_disciplina(ctx["user"], d["id"])
             return d
         for d in self._disciplinas(ctx["aluno"]["id"], str(ctx["user"].id)):
             if d["id"] == disciplina_id:
@@ -209,7 +212,9 @@ class AvaAlunoService:
     def _mapa(self, ctx: Dict[str, Any], d: Dict[str, Any]) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
         """(capítulos, aulas em ordem) com ``status``/``motivo_bloqueio``/``libera_em`` calculados."""
         previa = bool(ctx.get("previa"))
-        capitulos = self.conteudo.estrutura((self._DONO, d["id"]), somente_publicados=not previa)
+        # Rascunhos só na prévia de quem edita (admin/professor EAD); o Material de Apoio vê o publicado.
+        rascunhos = previa and ctx.get("rascunhos", True)
+        capitulos = self.conteudo.estrutura((self._DONO, d["id"]), somente_publicados=not rascunhos)
         aulas = [a for c in capitulos for a in c["aulas"]]
         for c in capitulos:
             for a in c["aulas"]:

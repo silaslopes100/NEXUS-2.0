@@ -1,5 +1,6 @@
 import {
   LayoutDashboard,
+  Layers,
   Users,
   Building2,
   GraduationCap,
@@ -53,6 +54,8 @@ export interface MenuItem {
   somenteEad?: boolean;
   /** Some para o aluno EAD (itens só do presencial: presença, material do Polo). */
   ocultarEad?: boolean;
+  /** Só aparece para o professor do tipo EAD (editor do AVA). */
+  somenteProfessorEad?: boolean;
 }
 
 export interface MenuGroup {
@@ -539,9 +542,14 @@ export const menuByRole: Record<UserRole, MenuGroup[]> = {
           badgeColor: 'emerald',
         },
         {
-          title: 'Conteúdos AVA',
+          title: 'Materiais para a turma',
           path: '/professor/conteudos',
           icon: FolderKanban,
+        },
+        {
+          title: 'Material de Apoio',
+          path: '/professor/material-apoio',
+          icon: BookOpen,
         },
         {
           title: 'Lançamento de Notas',
@@ -568,6 +576,17 @@ export const menuByRole: Record<UserRole, MenuGroup[]> = {
           path: '/feed/moderacao',
           icon: MessageSquareWarning,
           contador: 'feed_moderacao',
+        },
+      ],
+    },
+    {
+      groupTitle: 'Professor AVA',
+      items: [
+        {
+          title: 'Editor de Cursos AVA',
+          path: '/professor/ava',
+          icon: Layers,
+          somenteProfessorEad: true,
         },
       ],
     },

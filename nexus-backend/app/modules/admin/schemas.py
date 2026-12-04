@@ -195,6 +195,8 @@ class UsuarioCreateRequest(BaseModel):
     perfil_nome: Optional[str] = None
     polo_id: Optional[str] = None
     escola_id: Optional[str] = None
+    # Perfil Polo: escolas que o usuário também acessa como Escola no mesmo login.
+    escolas_extras: List[str] = Field(default_factory=list)
     telefone: Optional[str] = None
     celular: Optional[str] = None
     status: str = Field(default="ativo", pattern="^(ativo|inativo|bloqueado)$")
@@ -213,6 +215,8 @@ class UsuarioUpdateRequest(BaseModel):
     perfil_nome: Optional[str] = None
     polo_id: Optional[str] = None
     escola_id: Optional[str] = None
+    # None mantém as atuais; lista (mesmo vazia) substitui. Só vale para o perfil Polo.
+    escolas_extras: Optional[List[str]] = None
     telefone: Optional[str] = None
     celular: Optional[str] = None
     status: Optional[str] = Field(default=None, pattern="^(ativo|inativo|bloqueado)$")
@@ -252,6 +256,8 @@ class UsuarioAdminResponse(BaseModel):
     criado_em: Optional[datetime] = None
     atualizado_em: Optional[datetime] = None
     transferencia_pendente: bool = False
+    # Perfil Polo: escolas acessadas também como Escola (``{id, nome, polo_id, polo_nome}``).
+    escolas_extras: List[Dict[str, Any]] = Field(default_factory=list)
 
 
 class UsuarioListResponse(BaseModel):
@@ -292,6 +298,8 @@ class ProfessorVinculoFicha(BaseModel):
     valor_hora_aula: Optional[float] = None
     chave_pix: Optional[str] = None
     status: Optional[str] = None
+    # 'polo' (presencial) ou 'ead' (edita o conteúdo do AVA).
+    tipo: str = "polo"
     polo_id: Optional[str] = None
     escola_id: Optional[str] = None
     polo_nome: Optional[str] = None

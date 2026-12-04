@@ -4,7 +4,7 @@ import { adminApi } from '@/features/admin/api';
 import { cursosApi, Curso, Disciplina } from '@/features/cursos/api';
 import { apiErrorMessage, professoresApi } from '@/features/professores/api';
 import { UsuarioAdmin } from '@/types/admin';
-import { Lotacao, Professor, UnidadeOption, rotuloLotacao } from '@/types/professor';
+import { Lotacao, Professor, ROTULO_TIPO_PROFESSOR, TipoProfessor, UnidadeOption, rotuloLotacao } from '@/types/professor';
 
 interface Props {
   polos: UnidadeOption[];
@@ -85,6 +85,7 @@ export const ProfessorModal: React.FC<Props> = ({ polos, professor, onClose, onS
     pix: professor?.pix || '',
     conteudo_programatico: professor?.conteudo_programatico || '',
     status: professor?.status || 'ativo',
+    tipo: (professor?.tipo || 'polo') as TipoProfessor,
   });
   const [escolas, setEscolas] = useState<UnidadeOption[]>([]);
 
@@ -221,6 +222,7 @@ export const ProfessorModal: React.FC<Props> = ({ polos, professor, onClose, onS
         valor_hora_aula: form.valor_hora_aula === '' ? null : Number(form.valor_hora_aula),
         pix: form.pix.trim() || null,
         conteudo_programatico: form.conteudo_programatico.trim() || null,
+        tipo: form.tipo,
       };
 
       if (professor) {
@@ -591,6 +593,24 @@ export const ProfessorModal: React.FC<Props> = ({ polos, professor, onClose, onS
             </div>
             <p className="text-xs text-slate-400 sm:col-span-2 self-center">
               A carga horária e as aulas previstas são calculadas pelas disciplinas vinculadas.
+            </p>
+          </div>
+
+          <div className="space-y-1">
+            <label className="text-xs font-semibold text-slate-300">Tipo de professor</label>
+            <select
+              value={form.tipo}
+              onChange={(e) => setForm({ ...form, tipo: e.target.value as TipoProfessor })}
+              className={inputCls}
+            >
+              {(Object.keys(ROTULO_TIPO_PROFESSOR) as TipoProfessor[]).map((tipo) => (
+                <option key={tipo} value={tipo}>
+                  {ROTULO_TIPO_PROFESSOR[tipo]}
+                </option>
+              ))}
+            </select>
+            <p className="text-[11px] text-slate-500">
+              Professor EAD ganha o menu "Professor AVA" e pode editar o conteúdo dos cursos no AVA.
             </p>
           </div>
 
