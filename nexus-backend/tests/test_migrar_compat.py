@@ -30,3 +30,21 @@ def test_permissoes_do_admin_iguais_as_do_create_admin():
 
     assert create_admin.PERMISSOES_ADMIN == migrar.PERMISSOES_ADMIN
     assert create_admin.criar_admin_convidado is migrar.criar_admin_convidado
+
+
+def test_transacao_explicita_e_barrada_mas_bloco_plpgsql_nao():
+    barradas = ["BEGIN;", "begin transaction;", "  COMMIT;", "COMMIT WORK;", "ROLLBACK;",
+                "START TRANSACTION ISOLATION LEVEL SERIALIZABLE;", "BEGIN ;"]
+    for sql in barradas:
+        assert migrar._RE_TRANSACAO.search(f"-- x\n{sql}\nSELECT 1;"), sql
+    plpgsql = "DO $$\r\nBEGIN\r\n    IF true THEN\r\n        PERFORM 1;\r\n    END IF;\r\nEND $$;\r\n"
+    assert not migrar._RE_TRANSACAO.search(plpgsql)
+    assert not migrar._RE_TRANSACAO.search("CREATE FUNCTION f() RETURNS void AS $$\nBEGIN\nRETURN;\nEND;\n$$ LANGUAGE plpgsql;")
+
+
+def test_migracoes_novas_nao_tem_transacao_explicita():
+    # Da 041 em diante o migrar.py roda cada arquivo numa transação; as antigas já estão na base.
+    novas = [a for a in migrar.arquivos() if a.name >= "041"]
+    assert novas
+    for arq in novas:
+        assert not migrar._RE_TRANSACAO.search(arq.read_text(encoding="utf-8")), arq.name
