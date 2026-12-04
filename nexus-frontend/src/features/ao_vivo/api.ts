@@ -54,6 +54,7 @@ export interface AulaAoVivo {
 export interface CanalYoutube {
   configurado: boolean;
   conectado: boolean;
+  redirect_uri?: string | null;
   canal_id?: string | null;
   canal_titulo?: string | null;
   canal_imagem?: string | null;
@@ -72,11 +73,9 @@ export interface DadosAula {
 export interface NovaAula extends DadosAula {
   vinculo_id: string;
   titulo: string;
-  publicar_youtube?: boolean;
 }
 
 export interface EdicaoAula extends DadosAula {
-  youtube_url?: string;
   limpar_agendamento?: boolean;
   remover_capa?: boolean;
 }
@@ -111,8 +110,6 @@ export const aoVivoApi = {
   encerrar: (id: string) => apiClient.post<AulaAoVivo>(`${B}/${id}/encerrar`).then((r) => r.data),
   excluir: (id: string) => apiClient.delete(`${B}/${id}`).then(() => undefined),
   agendarYoutube: (id: string) => apiClient.post<AulaAoVivo>(`${B}/${id}/youtube`).then((r) => r.data),
-  chaveYoutube: (id: string) =>
-    apiClient.post<{ rtmp_url: string; stream_key: string }>(`${B}/${id}/youtube/chave`).then((r) => r.data),
   enviarCapa: (arquivo: File, onProgresso?: (pct: number) => void) =>
     enviarArquivoDireto(`${B}/capas/upload`, arquivo, arquivo.name, onProgresso),
 

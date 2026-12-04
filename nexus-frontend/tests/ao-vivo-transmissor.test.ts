@@ -6,7 +6,6 @@ import {
   type SocketLike,
   Transmissor,
   escolherMime,
-  mascararChave,
 } from '@/features/ao_vivo/studio/transmissor';
 
 class SocketFalso implements SocketLike {
@@ -65,8 +64,6 @@ function montar(acesso: () => Promise<{ token: string; url: string }> = async ()
   const t = new Transmissor({
     stream: {} as MediaStream,
     obterAcesso: acesso,
-    rtmpUrl: 'rtmp://a.rtmp.youtube.com/live2',
-    streamKey: 'abcd-efgh-ijkl',
     onEstado: (e, m) => estados.push([e, m]),
     criarSocket: (url) => {
       const s = new SocketFalso(url);
@@ -86,7 +83,7 @@ function montar(acesso: () => Promise<{ token: string; url: string }> = async ()
 }
 
 describe('transmissor', () => {
-  it('manda credenciais no 1º frame, só grava depois do "pronto" e envia as fatias', async () => {
+  it('manda só o token no 1º frame, só grava depois do "pronto" e envia as fatias', async () => {
     const { t, sockets, recorders, estados } = montar();
     t.iniciar();
     await tick();
@@ -94,11 +91,8 @@ describe('transmissor', () => {
     const s = sockets[0];
     expect(s.url).toBe('ws://relay/ingest'); // nada de chave na URL
     s.abrir();
-    expect(JSON.parse(s.enviados[0] as string)).toEqual({
-      token: 't1',
-      rtmpUrl: 'rtmp://a.rtmp.youtube.com/live2',
-      streamKey: 'abcd-efgh-ijkl',
-    });
+    // O destino vai cifrado no token; o navegador não manda servidor nem chave.
+    expect(JSON.parse(s.enviados[0] as string)).toEqual({ token: 't1' });
     expect(recorders).toHaveLength(0);
 
     s.receber({ tipo: 'pronto' });
@@ -181,12 +175,6 @@ describe('transmissor', () => {
 });
 
 describe('utilidades', () => {
-  it('mascara a chave de transmissão', () => {
-    expect(mascararChave('abcd-efgh-ijkl-mnop')).toBe('abcd••••••••••••');
-    expect(mascararChave('abc')).toBe('••••');
-    expect(mascararChave('abcd-efgh-ijkl-mnop')).not.toContain('efgh');
-  });
-
   it('escolhe o primeiro formato suportado', () => {
     expect(escolherMime(undefined, (m) => m === 'video/webm;codecs=vp8,opus')).toBe('video/webm;codecs=vp8,opus');
     expect(escolherMime(undefined, () => false)).toBe('');

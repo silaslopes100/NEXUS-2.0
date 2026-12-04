@@ -13,12 +13,15 @@ durante uma aula inteira. O relay é um processo Node longo, com ffmpeg instalad
 
 1. O professor clica em **Iniciar transmissão**. O estúdio pede à API um token curto
    (`POST /ao-vivo/{id}/token-relay`): JWT HS256 assinado com `RELAY_SECRET`, válido por 2 minutos.
-2. O estúdio abre o WebSocket `/ingest`. O primeiro frame é `{token, rtmpUrl, streamKey}`.
-   A chave de transmissão vai nesse frame, nunca na URL, e não é gravada em lugar nenhum.
+   A API busca no YouTube o servidor e a chave da live agendada no **canal da escola** e os coloca no
+   token (claim `dst`), cifrados com AES-256-GCM (chave = SHA-256 de `nexus-relay-destino:` + `RELAY_SECRET`;
+   formato base64url de nonce de 12 bytes + texto cifrado + tag de 16 bytes).
+2. O estúdio abre o WebSocket `/ingest`. O primeiro frame é só `{token}`. O navegador não escolhe
+   para onde transmitir nem vê a chave; servidor e chave enviados pelo cliente são ignorados.
 3. O relay faz três checagens:
    - a origem (`ALLOWED_ORIGINS`);
-   - o token, com o mesmo segredo da API;
-   - o servidor RTMP, que precisa ser do YouTube.
+   - o token, com o mesmo segredo da API, e o destino cifrado dentro dele;
+   - o servidor RTMP do destino, que precisa ser do YouTube.
 
    Passando nas três, ele inicia o ffmpeg e responde `{tipo: "pronto"}`.
 4. Os frames binários seguintes (webm) vão para o stdin do ffmpeg. A cada ~2 s o relay manda ao
@@ -30,9 +33,9 @@ Códigos de fechamento:
 
 | Código | Motivo | O estúdio reconecta? |
 |---|---|---|
-| 4001 | Token inválido ou vencido | não |
+| 4001 | Token inválido, vencido ou sem destino válido | não |
 | 4003 | Origem não permitida | não |
-| 4400 | Pedido inválido (RTMP fora do YouTube, chave mal formada) | não |
+| 4400 | Pedido inválido (sem token, RTMP fora do YouTube, chave mal formada) | não |
 | 4409 | Substituída por outra conexão da mesma aula | não |
 | 4429 | Limite de transmissões simultâneas atingido | sim |
 | 4500 | O ffmpeg parou ou não deu conta do vídeo | sim |

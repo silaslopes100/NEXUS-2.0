@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { CalendarClock, ExternalLink, Loader2, Pencil, Plus, Radio, Search, Trash2, Youtube } from 'lucide-react';
 import { erroApi } from '@/features/chat/api';
 import { urlArquivo } from '@/lib/uploadDireto';
@@ -23,7 +23,6 @@ const acao =
 
 export const AoVivoListaPage: React.FC = () => {
   const navigate = useNavigate();
-  const [params, setParams] = useSearchParams();
   const ehAdmin = useAuthStore((s) => s.hasRole(['admin']));
   const [vinculos, setVinculos] = useState<Vinculo[] | null>(null);
   const [aulas, setAulas] = useState<AulaAoVivo[] | null>(null);
@@ -32,7 +31,6 @@ export const AoVivoListaPage: React.FC = () => {
   const [vinculoId, setVinculoId] = useState('');
   const [titulo, setTitulo] = useState('');
   const [valores, setValores] = useState<ValoresAula>(() => valoresIniciais());
-  const [agendarNoYoutube, setAgendarNoYoutube] = useState(true);
   const [enviandoCapa, setEnviandoCapa] = useState(false);
   const [criando, setCriando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
@@ -49,15 +47,6 @@ export const AoVivoListaPage: React.FC = () => {
     carregarCanal();
   }, [carregarCanal]);
 
-  // Volta do Google depois de conectar o canal.
-  useEffect(() => {
-    const resultado = params.get('youtube');
-    if (!resultado) return;
-    if (resultado === 'conectado') setAviso('Canal do YouTube conectado. As próximas aulas já podem ser agendadas nele.');
-    else setErro(params.get('mensagem') || 'Não foi possível conectar o canal do YouTube.');
-    setParams({}, { replace: true });
-  }, [params, setParams]);
-
   useEffect(() => {
     const t = window.setTimeout(
       () => aoVivoApi.minhasTurmas(busca).then(setVinculos).catch((e) => setErro(erroApi(e))),
@@ -67,8 +56,8 @@ export const AoVivoListaPage: React.FC = () => {
   }, [busca]);
 
   const escolhido = useMemo(() => vinculos?.find((v) => v.vinculo_id === vinculoId), [vinculos, vinculoId]);
+  // As aulas só existem agendadas no canal da escola: sem ele, não dá para criar nem transmitir.
   const youtubePronto = !!canal?.configurado && !!canal.conectado && !canal.erro;
-  const vaiProYoutube = youtubePronto && agendarNoYoutube;
 
   const trocar = (nova: AulaAoVivo) => setAulas((atual) => atual?.map((a) => (a.id === nova.id ? nova : a)) ?? null);
 
@@ -86,7 +75,6 @@ export const AoVivoListaPage: React.FC = () => {
         agendada_para: doInputLocal(valores.quando),
         visibilidade: valores.visibilidade,
         capa: valores.capa ?? undefined,
-        publicar_youtube: vaiProYoutube,
       });
       const agendada = !!aula.agendada_para && new Date(aula.agendada_para).getTime() > Date.now() + 15 * 60_000;
       if (!aula.youtube_aviso && !agendada) {
@@ -98,11 +86,7 @@ export const AoVivoListaPage: React.FC = () => {
       setTitulo('');
       setValores(valoresIniciais());
       if (!aula.youtube_aviso) {
-        setAviso(
-          aula.youtube_broadcast_id
-            ? `Aula agendada no YouTube para ${dataHora(aula.agendada_para)}.`
-            : `Aula agendada para ${dataHora(aula.agendada_para)}.`,
-        );
+        setAviso(`Aula agendada no YouTube para ${dataHora(aula.agendada_para)}.`);
       }
     } catch (err) {
       setErro(erroApi(err, 'Não foi possível criar a aula.'));
@@ -160,10 +144,16 @@ export const AoVivoListaPage: React.FC = () => {
         <div className="rounded-xl border border-emerald-900 bg-emerald-950/40 px-4 py-3 text-sm text-emerald-300">{aviso}</div>
       )}
 
-      <CanalYoutubeCard canal={canal} ehAdmin={ehAdmin} onMudou={carregarCanal} />
+      <CanalYoutubeCard canal={canal} ehAdmin={ehAdmin} />
 
       <form onSubmit={criar} className="space-y-4 rounded-2xl border border-slate-800 bg-slate-900/80 p-5">
         <h2 className="text-lg font-semibold text-white">Nova aula</h2>
+        {canal && !youtubePronto && (
+          <p className="rounded-xl border border-amber-900 bg-amber-950/40 px-3 py-2 text-sm text-amber-200">
+            Para criar aulas ao vivo, o canal do YouTube da escola precisa estar conectado
+            {ehAdmin ? ' (Canal do YouTube, no painel admin).' : '. Fale com o administrador.'}
+          </p>
+        )}
         {ehAdmin && (
           <label className="relative block">
             <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-500" />
@@ -203,30 +193,17 @@ export const AoVivoListaPage: React.FC = () => {
               placeholder={escolhido ? `${escolhido.disciplina_nome}: aula de hoje` : 'Assunto da aula'}
               required
             />
-            {vaiProYoutube && titulo.length > 100 && (
+            {titulo.length > 100 && (
               <span className="mt-1 block text-[11px] text-amber-300">O YouTube mostra só os primeiros 100 caracteres.</span>
             )}
           </label>
         </div>
 
-        <CamposAula valores={valores} onChange={setValores} onEnviando={setEnviandoCapa} comVisibilidade={vaiProYoutube} />
-
-        {youtubePronto && (
-          <label className="flex items-center gap-2 text-sm text-slate-300">
-            <input
-              type="checkbox"
-              className="h-4 w-4 accent-red-600"
-              checked={agendarNoYoutube}
-              onChange={(e) => setAgendarNoYoutube(e.target.checked)}
-            />
-            Criar a transmissão no canal do YouTube da escola
-            {canal?.canal_titulo ? ` (${canal.canal_titulo})` : ''}
-          </label>
-        )}
+        <CamposAula valores={valores} onChange={setValores} onEnviando={setEnviandoCapa} comVisibilidade />
 
         <button
           type="submit"
-          disabled={criando || enviandoCapa || !vinculoId || !titulo.trim()}
+          disabled={criando || enviandoCapa || !youtubePronto || !vinculoId || !titulo.trim()}
           className="inline-flex items-center gap-2 rounded-xl bg-red-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-red-500 disabled:opacity-50"
         >
           {criando ? (
@@ -236,7 +213,7 @@ export const AoVivoListaPage: React.FC = () => {
           ) : (
             <Plus className="h-4 w-4" />
           )}
-          {valores.quando ? (vaiProYoutube ? 'Agendar no YouTube' : 'Agendar aula') : 'Criar e abrir o estúdio'}
+          {valores.quando ? 'Agendar no YouTube' : 'Criar e abrir o estúdio'}
         </button>
       </form>
 

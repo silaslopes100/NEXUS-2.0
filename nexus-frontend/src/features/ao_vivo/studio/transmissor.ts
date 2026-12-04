@@ -2,7 +2,8 @@
  * Envia a saída do estúdio ao nexus-relay, que repassa ao YouTube (RTMP).
  *
  * Protocolo (WebSocket):
- *  1. cliente -> relay, 1º frame (texto): `{token, rtmpUrl, streamKey}`. A chave nunca vai na URL.
+ *  1. cliente -> relay, 1º frame (texto): `{token}`. O destino (live no canal do YouTube da escola) vai
+ *     cifrado dentro do token emitido pelo backend: o navegador não escolhe para onde transmitir.
  *  2. relay -> cliente: `{tipo: 'pronto'}`; a partir daí o cliente manda o webm do MediaRecorder em
  *     fatias binárias de 1 s.
  *  3. relay -> cliente: `{tipo: 'metricas', kbps, fps, velocidade}` a cada ~2 s; `{tipo: 'erro', mensagem}`.
@@ -48,8 +49,6 @@ export interface OpcoesTransmissor {
   stream: MediaStream;
   /** Token curto do backend + URL do relay. */
   obterAcesso: () => Promise<{ token: string; url: string }>;
-  rtmpUrl: string;
-  streamKey: string;
   onEstado?: (estado: EstadoTransmissao, mensagem?: string) => void;
   onMetricas?: (m: Metricas) => void;
   criarSocket?: (url: string) => SocketLike;
@@ -76,13 +75,6 @@ export function escolherMime(
   suporta: (m: string) => boolean = (m) => MediaRecorder.isTypeSupported(m),
 ): string {
   return candidatos.find(suporta) ?? '';
-}
-
-/** Mostra só o começo da chave (ex.: em mensagens e logs). */
-export function mascararChave(chave: string): string {
-  const limpa = (chave || '').trim();
-  if (limpa.length <= 4) return '••••';
-  return `${limpa.slice(0, 4)}${'•'.repeat(Math.min(12, limpa.length - 4))}`;
 }
 
 function recorderPadrao(stream: MediaStream): RecorderLike {
@@ -177,7 +169,7 @@ export class Transmissor {
     socket.binaryType = 'arraybuffer';
     this.socket = socket;
     socket.onopen = () => {
-      socket.send(JSON.stringify({ token: acesso.token, rtmpUrl: this.o.rtmpUrl, streamKey: this.o.streamKey }));
+      socket.send(JSON.stringify({ token: acesso.token }));
     };
     socket.onmessage = (ev) => {
       if (typeof ev.data !== 'string') return;
