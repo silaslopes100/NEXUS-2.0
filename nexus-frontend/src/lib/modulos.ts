@@ -48,11 +48,7 @@ const ROTAS: Array<[RegExp, Modulo]> = [
   [/^\/feed(\/|$)/, 'comunicacao'],
   [/^\/admin\/(feed|avisos)(\/|$)/, 'comunicacao'],
   [/^\/aluno\/avaliacoes(\/|$)/, 'avaliacoes'],
-<<<<<<< HEAD
-  [/^\/(admin|professor|aluno)\/ao-vivo(\/|$)/, 'ao_vivo'],
-=======
   [/^\/((professor|aluno|admin)\/)?ao-vivo(\/|$)/, 'ao_vivo'],
->>>>>>> 9cb5ac6869a0fd4494dc8ae01a3fa28bf25f2544
 ];
 
 export function modulosDaRota(caminho: string): Modulo[] {

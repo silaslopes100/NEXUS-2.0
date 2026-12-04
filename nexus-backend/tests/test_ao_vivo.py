@@ -460,3 +460,24 @@ async def test_avisos_e_falhas_do_youtube(client, repo, google):
     res = await _criar(client, titulo="Revogado")
     assert res.status_code == 409 and "reconectar" in res.json()["detail"]
     assert (await client.get("/ao-vivo/youtube/canal", headers=_h("ana"))).json()["erro"]
+
+
+@pytest.mark.asyncio
+async def test_aula_aberta_tambem_nasce_no_canal_da_escola(client, repo, google):
+    corpo = {"publico": "todos", "disciplina_id": "99999999-9999-9999-9999-999999999999", "titulo": "Aberta"}
+    repo.disciplinas[corpo["disciplina_id"]] = {"id": corpo["disciplina_id"], "nome": "Teologia Sistemática"}
+    # Só o Admin abre aula para todos.
+    assert (await client.post("/ao-vivo", json=corpo, headers=_h("ana"))).status_code == 403
+    res = await client.post("/ao-vivo", json={**corpo, "agendada_para": _futuro()}, headers=_h("admin-1"))
+    assert res.status_code == 201, res.text
+    aula = res.json()
+    assert aula["publico"] == "todos" and aula["turma_id"] is None
+    assert aula["youtube_broadcast_id"] == "BROADCAST01"
+    # Qualquer aluno vê a aula aberta agendada.
+    for aluno in ("aluno-a", "aluno-b"):
+        agendadas = (await client.get("/ao-vivo/aluno/agendadas", headers=_h(aluno))).json()["items"]
+        assert [a["id"] for a in agendadas] == [aula["id"]]
+    token = await client.post(f"/ao-vivo/{aula['id']}/token-relay", headers=_h("admin-1"))
+    assert token.status_code == 200
+    claims = jwt.decode(token.json()["token"], settings.RELAY_SECRET, algorithms=["HS256"], audience="nexus-relay")
+    assert _abrir_destino(claims["dst"], settings.RELAY_SECRET)["streamKey"] == CHAVE_ESCOLA

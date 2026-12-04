@@ -2,10 +2,6 @@ import { apiClient } from '@/api/client';
 import { ArquivoEnviado, enviarArquivoDireto } from '@/lib/uploadDireto';
 
 export type StatusAula = 'preparando' | 'ao_vivo' | 'encerrada';
-<<<<<<< HEAD
-/** 'todos': aula aberta (só o Admin cria), qualquer usuário logado assiste. */
-export type PublicoAula = 'turma' | 'todos';
-=======
 export type Visibilidade = 'unlisted' | 'public' | 'private';
 
 export const VISIBILIDADES: Record<Visibilidade, string> = {
@@ -13,7 +9,8 @@ export const VISIBILIDADES: Record<Visibilidade, string> = {
   public: 'Público',
   private: 'Privado',
 };
->>>>>>> 2da4f1d1b7626be37f38cf151b145d94dae79947
+/** 'todos': aula aberta (só o Admin cria), qualquer usuário logado assiste. */
+export type PublicoAula = 'turma' | 'todos';
 
 export interface Vinculo {
   vinculo_id: string;
@@ -49,29 +46,13 @@ export interface AulaAoVivo {
   iniciada_em?: string | null;
   encerrada_em?: string | null;
   criado_em?: string | null;
-<<<<<<< HEAD
-  ava_aula_id?: string | null;
-}
-
-export interface NovaAula {
-  publico: PublicoAula;
-  vinculo_id?: string;
-  disciplina_id?: string;
-  titulo: string;
-}
-
-export interface IncluirAvaPayload {
-  capitulo_id: string;
-  titulo: string;
-  youtube_url?: string;
-  publicado: boolean;
-=======
   descricao?: string | null;
   agendada_para?: string | null;
   visibilidade: Visibilidade;
   capa_url?: string | null;
   youtube_broadcast_id?: string | null;
   youtube_aviso?: string | null;
+  ava_aula_id?: string | null;
 }
 
 export interface CanalYoutube {
@@ -94,14 +75,22 @@ export interface DadosAula {
 }
 
 export interface NovaAula extends DadosAula {
-  vinculo_id: string;
+  publico: PublicoAula;
+  vinculo_id?: string;
+  disciplina_id?: string;
   titulo: string;
 }
 
 export interface EdicaoAula extends DadosAula {
   limpar_agendamento?: boolean;
   remover_capa?: boolean;
->>>>>>> 2da4f1d1b7626be37f38cf151b145d94dae79947
+}
+
+export interface IncluirAvaPayload {
+  capitulo_id: string;
+  titulo: string;
+  youtube_url?: string;
+  publicado: boolean;
 }
 
 export interface SlideArquivo {
@@ -163,13 +152,9 @@ export const aoVivoApi = {
   },
   excluirSlides: (id: string) => apiClient.delete(`${B}/slides/${id}`),
 
-<<<<<<< HEAD
   /** Aulas no ar que o usuário pode assistir: abertas a todos + (aluno) as das suas turmas. */
   aulasNoAr: () => apiClient.get<{ items: AulaAoVivo[] }>(`${B}/no-ar`).then((r) => r.data.items),
-=======
-  aulasNoAr: () => apiClient.get<{ items: AulaAoVivo[] }>(`${B}/aluno/ativas`).then((r) => r.data.items),
   aulasAgendadas: () => apiClient.get<{ items: AulaAoVivo[] }>(`${B}/aluno/agendadas`).then((r) => r.data.items),
->>>>>>> 2da4f1d1b7626be37f38cf151b145d94dae79947
 };
 
 /** Base das telas do docente: o Admin usa o painel Admin. */

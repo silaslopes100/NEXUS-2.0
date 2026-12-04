@@ -80,7 +80,7 @@ criptografadas na tabela `gateways_config`.
 | `YOUTUBE_REDIRECT_URI` | Não | Padrão: `{PUBLIC_API_URL}/ao-vivo/youtube/callback`. Cadastre exatamente essa URI no cliente OAuth. |
 | `YOUTUBE_TOKEN_KEY` | Sim (aulas ao vivo) | Chave Fernet que cifra o acesso ao canal no banco (gere como a `PAYMENT_SECRETS_KEY`). Trocar a chave obriga a reconectar o canal. |
 
-Aplique `scripts/migrations/043_ao_vivo.sql` e `045_ao_vivo_youtube.sql`. As aulas
+Aplique `scripts/migrations/043_ao_vivo.sql`, `045_ao_vivo_aberta_ava.sql` e `046_ao_vivo_youtube.sql`. As aulas
 ao vivo só são transmitidas no canal do YouTube da escola: sem as variáveis do YouTube e
 sem o canal conectado, ninguém cria nem transmite aulas. O admin conecta o canal no
 painel admin, em **Canal do YouTube**. Enquanto o app OAuth estiver em modo "Teste" no Google,

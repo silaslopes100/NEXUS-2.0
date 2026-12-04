@@ -20,14 +20,11 @@ from app.modules.ao_vivo.schemas import (
     AulaListOut,
     AulaOut,
     AulaUpdate,
-<<<<<<< HEAD
-    IncluirAvaIn,
-    IncluirAvaOut,
-=======
     CanalYoutubeOut,
     ConectarYoutubeIn,
     ConectarYoutubeOut,
->>>>>>> 2da4f1d1b7626be37f38cf151b145d94dae79947
+    IncluirAvaIn,
+    IncluirAvaOut,
     SlideCreate,
     SlideListOut,
     SlideOut,
@@ -227,16 +224,6 @@ async def agendar_youtube(aula_id: uuid.UUID, user: UserResponse = Depends(get_c
     return await service.agendar_youtube(user, str(aula_id))
 
 
-<<<<<<< HEAD
-=======
-@router.post("/{aula_id}/youtube/chave", response_model=ChaveYoutubeOut, dependencies=_docente)
-async def chave_youtube(aula_id: uuid.UUID, response: Response, user: UserResponse = Depends(get_current_user),
-                        service: AoVivoService = Depends(get_service)):
-    """Servidor RTMP e chave da transmissão agendada, para o estúdio preencher sozinho."""
-    response.headers["Cache-Control"] = "no-store"
-    return await service.chave_youtube(user, str(aula_id))
-
-
 @router.post("/{aula_id}/incluir-ava", response_model=IncluirAvaOut, status_code=status.HTTP_201_CREATED)
 async def incluir_ava(aula_id: uuid.UUID, dados: IncluirAvaIn, user: UserResponse = Depends(require_editor_ava),
                       service: AoVivoService = Depends(get_service)):
@@ -244,7 +231,6 @@ async def incluir_ava(aula_id: uuid.UUID, dados: IncluirAvaIn, user: UserRespons
     return service.incluir_ava(user, str(aula_id), dados)
 
 
->>>>>>> 9cb5ac6869a0fd4494dc8ae01a3fa28bf25f2544
 @router.post("/{aula_id}/token-relay", response_model=TokenRelayOut, dependencies=_docente)
 async def token_relay(aula_id: uuid.UUID, user: UserResponse = Depends(get_current_user),
                       service: AoVivoService = Depends(get_service)):

@@ -58,11 +58,8 @@ import { TransferenciasPage } from '@/features/transferencias/pages/Transferenci
 import { MinhasDisciplinasPage } from '@/features/alunos/pages/MinhasDisciplinasPage';
 import { AoVivoListaPage } from '@/features/ao_vivo/pages/AoVivoListaPage';
 import { AlunoAoVivoPage } from '@/features/ao_vivo/pages/AlunoAoVivoPage';
-<<<<<<< HEAD
 import { CanalYoutubeAdminPage } from '@/features/ao_vivo/pages/CanalYoutubeAdminPage';
-=======
 import { IncluirAvaPage } from '@/features/ao_vivo/pages/IncluirAvaPage';
->>>>>>> 9cb5ac6869a0fd4494dc8ae01a3fa28bf25f2544
 import { RealizarAvaliacaoPage } from '@/features/avaliacoes/pages/RealizarAvaliacaoPage';
 import { SolicitacoesEscolaPage } from '@/features/solicitacoes/pages/SolicitacoesEscolaPage';
 import { SolicitacoesPoloPage } from '@/features/solicitacoes/pages/SolicitacoesPoloPage';
@@ -208,13 +205,10 @@ export const AppRoutes: React.FC = () => {
           <Route path="/admin/treinamentos/:disciplinaId/previa" element={<TreinamentoPlayer previa />} />
           <Route path="/admin/treinamentos/:disciplinaId/previa/aulas/:aulaId" element={<TreinamentoPlayer previa />} />
           <Route path="/admin/avisos" element={<AvisosAdminPage />} />
-<<<<<<< HEAD
-          <Route path="/admin/ao-vivo/youtube" element={<CanalYoutubeAdminPage />} />
-=======
           {/* Aulas ao vivo pelo painel Admin (o estúdio, em tela cheia, fica fora do layout) */}
           <Route path="/admin/ao-vivo" element={<AoVivoListaPage />} />
           <Route path="/admin/ao-vivo/:id/incluir-ava" element={<IncluirAvaPage />} />
->>>>>>> 9cb5ac6869a0fd4494dc8ae01a3fa28bf25f2544
+          <Route path="/admin/ao-vivo/youtube" element={<CanalYoutubeAdminPage />} />
         </Route>
 
         {/* Módulo 2.4 — Financeiro (admin + perfil financeiro; o backend restringe por área) */}

@@ -1,26 +1,30 @@
-<<<<<<< HEAD
-import React, { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { CheckCircle2, Layers, Loader2, Plus, Radio, Search, Users } from 'lucide-react';
-import { erroApi } from '@/features/chat/api';
-import { DisciplinaApoio, materialApoioApi } from '@/features/ava/alunoApi';
-import { useAuthStore } from '@/stores/authStore';
-import { AulaAoVivo, StatusAula, Vinculo, aoVivoApi, baseAoVivo } from '../api';
-
-/** Valor do select "Turma e disciplina" para a aula aberta a todos os alunos (só Admin). */
-const TODOS = '__todos__';
-=======
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { CalendarClock, ExternalLink, Loader2, Pencil, Plus, Radio, Search, Trash2, Youtube } from 'lucide-react';
+import {
+  CalendarClock,
+  CheckCircle2,
+  ExternalLink,
+  Layers,
+  Loader2,
+  Pencil,
+  Plus,
+  Radio,
+  Search,
+  Trash2,
+  Users,
+  Youtube,
+} from 'lucide-react';
 import { erroApi } from '@/features/chat/api';
+import { DisciplinaApoio, materialApoioApi } from '@/features/ava/alunoApi';
 import { urlArquivo } from '@/lib/uploadDireto';
 import { useAuthStore } from '@/stores/authStore';
-import { AulaAoVivo, CanalYoutube, StatusAula, Vinculo, aoVivoApi, doInputLocal } from '../api';
+import { AulaAoVivo, CanalYoutube, StatusAula, Vinculo, aoVivoApi, baseAoVivo, doInputLocal } from '../api';
 import { CamposAula, ValoresAula, valoresIniciais } from '../components/CamposAula';
 import { CanalYoutubeCard } from '../components/CanalYoutubeCard';
 import { EditarAulaModal } from '../components/EditarAulaModal';
->>>>>>> 2da4f1d1b7626be37f38cf151b145d94dae79947
+
+/** Valor do select "Turma e disciplina" para a aula aberta a todos os alunos (só Admin). */
+const TODOS = '__todos__';
 
 const ETIQUETA: Record<StatusAula, { texto: string; classe: string }> = {
   preparando: { texto: 'Preparando', classe: 'bg-slate-700 text-slate-200' },
@@ -83,18 +87,12 @@ export const AoVivoListaPage: React.FC = () => {
   }, [aberta, disciplinas]);
 
   const escolhido = useMemo(() => vinculos?.find((v) => v.vinculo_id === vinculoId), [vinculos, vinculoId]);
-<<<<<<< HEAD
-  // As aulas só existem agendadas no canal da escola: sem ele, não dá para criar nem transmitir.
-=======
-<<<<<<< HEAD
   const disciplinaAberta = disciplinas?.find((d) => d.id === disciplinaId);
   const prontoParaCriar = Boolean(titulo.trim() && (aberta ? disciplinaId : vinculoId));
-=======
->>>>>>> 9cb5ac6869a0fd4494dc8ae01a3fa28bf25f2544
+  // As aulas só existem agendadas no canal da escola: sem ele, não dá para criar nem transmitir.
   const youtubePronto = !!canal?.configurado && !!canal.conectado && !canal.erro;
 
   const trocar = (nova: AulaAoVivo) => setAulas((atual) => atual?.map((a) => (a.id === nova.id ? nova : a)) ?? null);
->>>>>>> 2da4f1d1b7626be37f38cf151b145d94dae79947
 
   const criar = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -103,25 +101,21 @@ export const AoVivoListaPage: React.FC = () => {
     setErro(null);
     setAviso(null);
     try {
-<<<<<<< HEAD
-      const aula = await aoVivoApi.criar(
-        aberta
-          ? { publico: 'todos', disciplina_id: disciplinaId, titulo: titulo.trim() }
-          : { publico: 'turma', vinculo_id: vinculoId, titulo: titulo.trim() },
-      );
-      navigate(`${base}/${aula.id}`);
-=======
-      const aula = await aoVivoApi.criar({
-        vinculo_id: vinculoId,
+      const comum = {
         titulo: titulo.trim(),
         descricao: valores.descricao.trim() || undefined,
         agendada_para: doInputLocal(valores.quando),
         visibilidade: valores.visibilidade,
         capa: valores.capa ?? undefined,
-      });
+      };
+      const aula = await aoVivoApi.criar(
+        aberta
+          ? { ...comum, publico: 'todos', disciplina_id: disciplinaId }
+          : { ...comum, publico: 'turma', vinculo_id: vinculoId },
+      );
       const agendada = !!aula.agendada_para && new Date(aula.agendada_para).getTime() > Date.now() + 15 * 60_000;
       if (!aula.youtube_aviso && !agendada) {
-        navigate(`/professor/ao-vivo/${aula.id}`);
+        navigate(`${base}/${aula.id}`);
         return;
       }
       // Aula para depois (ou com aviso do YouTube): fica na lista.
@@ -131,7 +125,6 @@ export const AoVivoListaPage: React.FC = () => {
       if (!aula.youtube_aviso) {
         setAviso(`Aula agendada no YouTube para ${dataHora(aula.agendada_para)}.`);
       }
->>>>>>> 2da4f1d1b7626be37f38cf151b145d94dae79947
     } catch (err) {
       setErro(erroApi(err, 'Não foi possível criar a aula.'));
     } finally {
@@ -276,15 +269,7 @@ export const AoVivoListaPage: React.FC = () => {
 
         <button
           type="submit"
-<<<<<<< HEAD
-          disabled={criando || enviandoCapa || !youtubePronto || !vinculoId || !titulo.trim()}
-=======
-<<<<<<< HEAD
-          disabled={criando || !prontoParaCriar}
-=======
-          disabled={criando || enviandoCapa || !vinculoId || !titulo.trim()}
->>>>>>> 2da4f1d1b7626be37f38cf151b145d94dae79947
->>>>>>> 9cb5ac6869a0fd4494dc8ae01a3fa28bf25f2544
+          disabled={criando || enviandoCapa || !youtubePronto || !prontoParaCriar}
           className="inline-flex items-center gap-2 rounded-xl bg-red-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-red-500 disabled:opacity-50"
         >
           {criando ? (
@@ -306,60 +291,10 @@ export const AoVivoListaPage: React.FC = () => {
           <p className="text-sm text-slate-400">Nenhuma aula ao vivo criada ainda.</p>
         ) : (
           <ul className="divide-y divide-slate-800">
-<<<<<<< HEAD
-            {aulas.map((a) => (
-              <li key={a.id} className="flex flex-wrap items-center gap-3 py-3">
-                <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${ETIQUETA[a.status].classe}`}>
-                  {ETIQUETA[a.status].texto}
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="flex items-center gap-2 truncate font-medium text-white">
-                    {a.titulo}
-                    {a.publico === 'todos' && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-sky-500/15 px-2 py-0.5 text-[10px] font-bold uppercase text-sky-300">
-                        <Users className="h-3 w-3" /> Para todos
-                      </span>
-                    )}
-                  </p>
-                  <p className="truncate text-xs text-slate-400">
-                    {a.turma_nome} · {a.disciplina_nome}
-                    {ehAdmin && a.professor_nome ? ` · ${a.professor_nome}` : ''} ·{' '}
-                    {dataHora(a.iniciada_em || a.criado_em)}
-                  </p>
-                </div>
-                {a.status !== 'encerrada' && (a.publico === 'turma' || ehAdmin) && (
-                  <Link
-                    to={`${base}/${a.id}`}
-                    className="rounded-xl border border-slate-700 bg-slate-800 px-3 py-1.5 text-sm font-semibold text-white hover:bg-slate-700"
-                  >
-                    Abrir estúdio
-                  </Link>
-                )}
-                {a.status === 'ao_vivo' && a.publico === 'todos' && !ehAdmin && (
-                  <Link
-                    to="/ao-vivo"
-                    className="rounded-xl bg-red-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-red-500"
-                  >
-                    Assistir
-                  </Link>
-                )}
-                {a.status === 'encerrada' && podeIncluirAva && (a.ava_aula_id ? (
-                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-300">
-                    <CheckCircle2 className="h-4 w-4" /> No AVA
-                  </span>
-                ) : (
-                  <Link
-                    to={`${base}/${a.id}/incluir-ava`}
-                    className="inline-flex items-center gap-1 rounded-xl border border-emerald-700 bg-emerald-950/40 px-3 py-1.5 text-sm font-semibold text-emerald-200 hover:bg-emerald-900/40"
-                  >
-                    <Layers className="h-4 w-4" /> Incluir no AVA
-                  </Link>
-                ))}
-              </li>
-            ))}
-=======
             {aulas.map((a) => {
               const encerrada = a.status === 'encerrada';
+              // Aula aberta (para todos) só o Admin gerencia; o professor só pode assistir.
+              const gerencia = a.publico === 'turma' || ehAdmin;
               return (
                 <li key={a.id} className="flex flex-wrap items-center gap-3 py-3">
                   <div className="aspect-video w-28 shrink-0 overflow-hidden rounded-lg bg-slate-800">
@@ -377,6 +312,11 @@ export const AoVivoListaPage: React.FC = () => {
                         {ETIQUETA[a.status].texto}
                       </span>
                       <span className="truncate font-medium text-white">{a.titulo}</span>
+                      {a.publico === 'todos' && (
+                        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-sky-500/15 px-2 py-0.5 text-[10px] font-bold uppercase text-sky-300">
+                          <Users className="h-3 w-3" /> Para todos
+                        </span>
+                      )}
                     </p>
                     <p className="mt-0.5 truncate text-xs text-slate-400">
                       {a.turma_nome} · {a.disciplina_nome}
@@ -404,18 +344,40 @@ export const AoVivoListaPage: React.FC = () => {
                     {a.youtube_aviso && <p className="mt-1 text-xs text-amber-300">{a.youtube_aviso}</p>}
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
-                    {!encerrada && youtubePronto && !a.youtube_broadcast_id && (
+                    {gerencia && !encerrada && youtubePronto && !a.youtube_broadcast_id && (
                       <button type="button" className={acao} disabled={ocupada === a.id} onClick={() => void agendar(a)}>
                         {ocupada === a.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Youtube className="h-4 w-4 text-red-500" />}
                         Agendar no YouTube
                       </button>
                     )}
-                    {!encerrada && (
-                      <Link to={`/professor/ao-vivo/${a.id}`} className={acao}>
+                    {gerencia && !encerrada && (
+                      <Link to={`${base}/${a.id}`} className={acao}>
                         Abrir estúdio
                       </Link>
                     )}
-                    {!encerrada && (
+                    {a.status === 'ao_vivo' && !gerencia && (
+                      <Link
+                        to="/ao-vivo"
+                        className="rounded-xl bg-red-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-red-500"
+                      >
+                        Assistir
+                      </Link>
+                    )}
+                    {encerrada &&
+                      podeIncluirAva &&
+                      (a.ava_aula_id ? (
+                        <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-300">
+                          <CheckCircle2 className="h-4 w-4" /> No AVA
+                        </span>
+                      ) : (
+                        <Link
+                          to={`${base}/${a.id}/incluir-ava`}
+                          className="inline-flex items-center gap-1 rounded-xl border border-emerald-700 bg-emerald-950/40 px-3 py-1.5 text-sm font-semibold text-emerald-200 hover:bg-emerald-900/40"
+                        >
+                          <Layers className="h-4 w-4" /> Incluir no AVA
+                        </Link>
+                      ))}
+                    {gerencia && !encerrada && (
                       <button
                         type="button"
                         className={`${acao} px-2`}
@@ -426,21 +388,22 @@ export const AoVivoListaPage: React.FC = () => {
                         <Pencil className="h-4 w-4" />
                       </button>
                     )}
-                    <button
-                      type="button"
-                      onClick={() => void excluir(a)}
-                      disabled={a.status === 'ao_vivo' || ocupada === a.id}
-                      title={a.status === 'ao_vivo' ? 'Encerre a transmissão antes de excluir' : 'Excluir aula'}
-                      aria-label={`Excluir a aula ${a.titulo}`}
-                      className="rounded-xl border border-slate-700 bg-slate-800 p-2 text-slate-300 hover:border-red-800 hover:bg-red-950 hover:text-red-300 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-slate-700 disabled:hover:bg-slate-800 disabled:hover:text-slate-300"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
+                    {gerencia && (
+                      <button
+                        type="button"
+                        onClick={() => void excluir(a)}
+                        disabled={a.status === 'ao_vivo' || ocupada === a.id}
+                        title={a.status === 'ao_vivo' ? 'Encerre a transmissão antes de excluir' : 'Excluir aula'}
+                        aria-label={`Excluir a aula ${a.titulo}`}
+                        className="rounded-xl border border-slate-700 bg-slate-800 p-2 text-slate-300 hover:border-red-800 hover:bg-red-950 hover:text-red-300 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-slate-700 disabled:hover:bg-slate-800 disabled:hover:text-slate-300"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    )}
                   </div>
                 </li>
               );
             })}
->>>>>>> 2da4f1d1b7626be37f38cf151b145d94dae79947
           </ul>
         )}
       </section>

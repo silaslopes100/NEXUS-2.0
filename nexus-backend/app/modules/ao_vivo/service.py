@@ -25,12 +25,8 @@ from app.core.blob_upload import MB, EscopoUpload
 from app.core.config import settings
 from app.core.crypto import SecretCryptoError, decrypt_secret, encrypt_secret
 from app.modules.ao_vivo.repository import AoVivoRepositoryInterface, get_ao_vivo_repository
-<<<<<<< HEAD
-from app.modules.ao_vivo.schemas import AulaCreate, AulaUpdate, IncluirAvaIn, SlideCreate
-=======
-from app.modules.ao_vivo.schemas import ArquivoIn, AulaCreate, AulaUpdate, SlideCreate
+from app.modules.ao_vivo.schemas import ArquivoIn, AulaCreate, AulaUpdate, IncluirAvaIn, SlideCreate
 from app.modules.ao_vivo.youtube import YouTubeApi, YouTubeErro, url_do_video
->>>>>>> 2da4f1d1b7626be37f38cf151b145d94dae79947
 from app.modules.auth.roles import perfil_do_usuario
 from app.modules.auth.schemas import UserResponse
 from app.modules.ava.embed import resolver_embed
@@ -332,44 +328,14 @@ class AoVivoService:
         dono = None if _eh_admin(user) else str(user.id)
         return [_saida(a) for a in self.repo.listar_aulas(dono, _LIMITE_LISTA)]
 
-<<<<<<< HEAD
-    def criar(self, user: UserResponse, dados: AulaCreate) -> Dict[str, Any]:
-        if dados.publico == "todos":
-            return self._criar_aberta(user, dados)
-=======
     async def criar(self, user: UserResponse, dados: AulaCreate) -> Dict[str, Any]:
->>>>>>> 2da4f1d1b7626be37f38cf151b145d94dae79947
-        vinculo = self.repo.obter_vinculo(str(dados.vinculo_id))
-        if not vinculo:
-            raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Turma/disciplina não encontrada ou inativa.")
-        if not _eh_admin(user) and vinculo["professor_usuario_id"] != str(user.id):
-            raise HTTPException(status.HTTP_403_FORBIDDEN, detail="Você não leciona nesta turma/disciplina.")
+        dono = self._dono_aberta(user, dados) if dados.publico == "todos" else self._dono_turma(user, dados)
         agendada = _validar_agendamento(dados.agendada_para) if dados.agendada_para else None
         capa_url, capa_pathname = _validar_capa(dados.capa) if dados.capa else (None, None)
         nova = {
-            "vinculo_id": vinculo["vinculo_id"], "turma_id": vinculo["turma_id"],
-            "disciplina_id": vinculo["disciplina_id"], "professor_id": vinculo["professor_id"],
-<<<<<<< HEAD
-            "criado_por": str(user.id), "titulo": dados.titulo.strip(), "publico": "turma",
-        })
-        return _saida(self.repo.obter_aula(aula_id))
-
-    def _criar_aberta(self, user: UserResponse, dados: AulaCreate) -> Dict[str, Any]:
-        """Aula para todos os alunos: só o Admin cria; a disciplina é a matéria da aula."""
-        if not _eh_admin(user):
-            raise HTTPException(status.HTTP_403_FORBIDDEN,
-                                detail="Somente o Admin pode abrir uma aula ao vivo para todos os alunos.")
-        disciplina = self.repo.disciplina_ativa(str(dados.disciplina_id))
-        if not disciplina:
-            raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Disciplina não encontrada ou inativa.")
-        aula_id = self.repo.criar_aula({
-            "vinculo_id": None, "turma_id": None, "disciplina_id": disciplina["id"], "professor_id": None,
-            "criado_por": str(user.id), "titulo": dados.titulo.strip(), "publico": "todos",
-=======
-            "criado_por": str(user.id), "titulo": dados.titulo.strip(), "descricao": _texto(dados.descricao),
-            "agendada_para": agendada, "visibilidade": dados.visibilidade,
+            **dono, "criado_por": str(user.id), "titulo": dados.titulo.strip(), "publico": dados.publico,
+            "descricao": _texto(dados.descricao), "agendada_para": agendada, "visibilidade": dados.visibilidade,
             "capa_url": capa_url, "capa_pathname": capa_pathname,
-<<<<<<< HEAD
         }
         # A aula só existe agendada no canal da escola: se o YouTube recusar, nada é criado.
         youtube = await self._criar_no_youtube(nova)
@@ -378,17 +344,27 @@ class AoVivoService:
         except Exception:
             await self._desfazer_no_youtube(youtube)
             raise
-=======
->>>>>>> 2da4f1d1b7626be37f38cf151b145d94dae79947
-        })
-        if dados.publicar_youtube:
-            # A aula fica criada mesmo se o YouTube recusar; o aviso aparece na lista para tentar de novo.
-            try:
-                await self._publicar(self.repo.obter_aula(aula_id))
-            except HTTPException as e:
-                self.repo.atualizar_aula(aula_id, {"youtube_aviso": f"Não foi possível agendar no YouTube: {e.detail}"})
->>>>>>> 9cb5ac6869a0fd4494dc8ae01a3fa28bf25f2544
         return _saida(self.repo.obter_aula(aula_id))
+
+    def _dono_turma(self, user: UserResponse, dados: AulaCreate) -> Dict[str, Any]:
+        """Aula da turma: vínculo professor + disciplina + turma (o professor só usa os dele)."""
+        vinculo = self.repo.obter_vinculo(str(dados.vinculo_id))
+        if not vinculo:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Turma/disciplina não encontrada ou inativa.")
+        if not _eh_admin(user) and vinculo["professor_usuario_id"] != str(user.id):
+            raise HTTPException(status.HTTP_403_FORBIDDEN, detail="Você não leciona nesta turma/disciplina.")
+        return {"vinculo_id": vinculo["vinculo_id"], "turma_id": vinculo["turma_id"],
+                "disciplina_id": vinculo["disciplina_id"], "professor_id": vinculo["professor_id"]}
+
+    def _dono_aberta(self, user: UserResponse, dados: AulaCreate) -> Dict[str, Any]:
+        """Aula para todos os alunos: só o Admin cria; a disciplina é a matéria da aula."""
+        if not _eh_admin(user):
+            raise HTTPException(status.HTTP_403_FORBIDDEN,
+                                detail="Somente o Admin pode abrir uma aula ao vivo para todos os alunos.")
+        disciplina = self.repo.disciplina_ativa(str(dados.disciplina_id))
+        if not disciplina:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Disciplina não encontrada ou inativa.")
+        return {"vinculo_id": None, "turma_id": None, "disciplina_id": disciplina["id"], "professor_id": None}
 
     def detalhe(self, user: UserResponse, aula_id: str) -> Dict[str, Any]:
         return _saida(self._aula_do_docente(user, aula_id))
@@ -536,7 +512,6 @@ class AoVivoService:
 
     # ------------------------------------------------------------------ AVA
 
-<<<<<<< HEAD
     def incluir_ava(self, user: UserResponse, aula_id: str, dados: IncluirAvaIn) -> Dict[str, Any]:
         """Aula finalizada -> aula do AVA da mesma disciplina, com o vídeo da live (YouTube).
 
@@ -577,11 +552,6 @@ class AoVivoService:
         """Aulas abertas no ar (qualquer usuário) + as das turmas do aluno."""
         aluno = perfil_do_usuario(user) == "aluno" or bool(getattr(user, "tambem_aluno", False))
         return [_saida(a) for a in self.repo.aulas_no_ar(str(user.id), aluno)]
-=======
-    def aulas_do_aluno(self, user: UserResponse) -> List[Dict[str, Any]]:
-        return [_saida(a) for a in self.repo.aulas_no_ar_do_aluno(str(user.id))]
-
     def agendadas_do_aluno(self, user: UserResponse) -> List[Dict[str, Any]]:
         desde = _agora() - _TOLERANCIA_AGENDADA
         return [_saida(a) for a in self.repo.aulas_agendadas_do_aluno(str(user.id), desde)]
->>>>>>> 2da4f1d1b7626be37f38cf151b145d94dae79947
