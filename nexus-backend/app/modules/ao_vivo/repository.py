@@ -36,13 +36,23 @@ _SELECT_AULA = """
            a.disciplina_id::text AS disciplina_id, d.nome AS disciplina_nome,
            a.professor_id::text AS professor_id, pr.usuario_id::text AS professor_usuario_id,
            TRIM(CONCAT_WS(' ', u.nome, u.sobrenome)) AS professor_nome,
-           a.titulo, a.status, a.youtube_url, a.iniciada_em, a.encerrada_em, a.criado_em
+           a.titulo, a.status, a.youtube_url, a.iniciada_em, a.encerrada_em, a.criado_em,
+           a.descricao, a.agendada_para, a.visibilidade, a.capa_url, a.capa_pathname,
+           a.youtube_broadcast_id, a.youtube_stream_id, a.youtube_aviso
       FROM aulas_ao_vivo a
       JOIN turmas t ON t.id = a.turma_id
       JOIN disciplinas d ON d.id = a.disciplina_id
       JOIN professores pr ON pr.id = a.professor_id
       LEFT JOIN usuarios u ON u.id = pr.usuario_id
 """
+
+_SELECT_CANAL = """
+    SELECT canal_id, canal_titulo, canal_imagem, refresh_token_cifrado, conectado_por::text AS conectado_por,
+           conectado_em, erro
+      FROM ao_vivo_youtube_canal WHERE id = 1
+"""
+
+_CAMPOS_NOVA_AULA = ("descricao", "agendada_para", "visibilidade", "capa_url", "capa_pathname")
 
 _SELECT_SLIDE = """
     SELECT id::text AS id, turma_id::text AS turma_id, enviado_por::text AS enviado_por, nome,
@@ -73,6 +83,18 @@ class AoVivoRepositoryInterface(Protocol):
     def excluir_aula(self, aula_id: str) -> None: ...
 
     def aulas_no_ar_do_aluno(self, usuario_id: str) -> List[Linha]: ...
+
+    def aulas_agendadas_do_aluno(self, usuario_id: str, desde: datetime) -> List[Linha]:
+        """Aulas ainda não iniciadas, com horário marcado a partir de ``desde``, das turmas do aluno."""
+        ...
+
+    def obter_canal(self) -> Optional[Linha]: ...
+
+    def salvar_canal(self, dados: Linha) -> None: ...
+
+    def marcar_erro_canal(self, erro: Optional[str]) -> None: ...
+
+    def remover_canal(self) -> None: ...
 
     def listar_slides(self, turma_id: str) -> List[Linha]: ...
 
@@ -114,10 +136,12 @@ class PostgresAoVivoRepository:
     def criar_aula(self, dados: Linha) -> str:
         with get_db_cursor() as cur:
             cur.execute("""INSERT INTO aulas_ao_vivo (professor_disciplina_id, turma_id, disciplina_id, professor_id,
-                                                      criado_por, titulo)
+                                                      criado_por, titulo, descricao, agendada_para, visibilidade,
+                                                      capa_url, capa_pathname)
                            VALUES (%(vinculo_id)s, %(turma_id)s, %(disciplina_id)s, %(professor_id)s,
-                                   %(criado_por)s, %(titulo)s)
-                           RETURNING id::text AS id""", dados)
+                                   %(criado_por)s, %(titulo)s, %(descricao)s, %(agendada_para)s,
+                                   COALESCE(%(visibilidade)s, 'unlisted'), %(capa_url)s, %(capa_pathname)s)
+                           RETURNING id::text AS id""", {c: None for c in _CAMPOS_NOVA_AULA} | dados)
             return cur.fetchone()["id"]
 
     def obter_aula(self, aula_id: str) -> Optional[Linha]:
@@ -158,6 +182,43 @@ class PostgresAoVivoRepository:
                             ORDER BY a.iniciada_em DESC""", (usuario_id,))
             return [dict(r) for r in cur.fetchall()]
 
+    def aulas_agendadas_do_aluno(self, usuario_id: str, desde: datetime) -> List[Linha]:
+        with get_db_cursor() as cur:
+            cur.execute(f"""{_SELECT_AULA}
+                            WHERE a.status = 'preparando' AND a.agendada_para >= %s AND t.cancelada_em IS NULL
+                              AND EXISTS (SELECT 1 FROM turma_alunos ta JOIN alunos al ON al.id = ta.aluno_id
+                                           WHERE ta.turma_id = a.turma_id AND COALESCE(ta.status, 'ativo') = 'ativo'
+                                             AND al.usuario_id = %s)
+                            ORDER BY a.agendada_para LIMIT 50""", (desde, usuario_id))
+            return [dict(r) for r in cur.fetchall()]
+
+    def obter_canal(self) -> Optional[Linha]:
+        with get_db_cursor() as cur:
+            cur.execute(_SELECT_CANAL)
+            r = cur.fetchone()
+            return dict(r) if r else None
+
+    def salvar_canal(self, dados: Linha) -> None:
+        with get_db_cursor() as cur:
+            cur.execute("""INSERT INTO ao_vivo_youtube_canal (id, canal_id, canal_titulo, canal_imagem,
+                                                              refresh_token_cifrado, conectado_por)
+                           VALUES (1, %(canal_id)s, %(canal_titulo)s, %(canal_imagem)s, %(refresh_token_cifrado)s,
+                                   %(conectado_por)s)
+                           ON CONFLICT (id) DO UPDATE SET
+                               canal_id = EXCLUDED.canal_id, canal_titulo = EXCLUDED.canal_titulo,
+                               canal_imagem = EXCLUDED.canal_imagem,
+                               refresh_token_cifrado = EXCLUDED.refresh_token_cifrado,
+                               conectado_por = EXCLUDED.conectado_por, conectado_em = now(), erro = NULL,
+                               atualizado_em = now()""", dados)
+
+    def marcar_erro_canal(self, erro: Optional[str]) -> None:
+        with get_db_cursor() as cur:
+            cur.execute("UPDATE ao_vivo_youtube_canal SET erro = %s, atualizado_em = now() WHERE id = 1", (erro,))
+
+    def remover_canal(self) -> None:
+        with get_db_cursor() as cur:
+            cur.execute("DELETE FROM ao_vivo_youtube_canal WHERE id = 1")
+
     def listar_slides(self, turma_id: str) -> List[Linha]:
         with get_db_cursor() as cur:
             cur.execute(f"{_SELECT_SLIDE} WHERE turma_id = %s ORDER BY criado_em DESC", (turma_id,))
@@ -195,6 +256,7 @@ class InMemoryAoVivoRepository:
         self.alunos_turma: Dict[str, List[str]] = {}
         self.aulas: Dict[str, Linha] = {}
         self.slides: Dict[str, Linha] = {}
+        self.canal: Optional[Linha] = None
 
     def vinculos(self, usuario_id: Optional[str], busca: Optional[str], limite: int) -> List[Linha]:
         termo = (busca or "").strip().lower()
@@ -223,7 +285,10 @@ class InMemoryAoVivoRepository:
             "disciplina_id": dados["disciplina_id"], "professor_id": dados["professor_id"],
             "titulo": dados["titulo"], "status": "preparando", "youtube_url": None,
             "iniciada_em": None, "encerrada_em": None, "criado_em": datetime.now(timezone.utc),
+            **{c: dados.get(c) for c in _CAMPOS_NOVA_AULA},
+            "youtube_broadcast_id": None, "youtube_stream_id": None, "youtube_aviso": None,
         }
+        self.aulas[aula_id]["visibilidade"] = dados.get("visibilidade") or "unlisted"
         return aula_id
 
     def obter_aula(self, aula_id: str) -> Optional[Linha]:
@@ -250,6 +315,25 @@ class InMemoryAoVivoRepository:
     def aulas_no_ar_do_aluno(self, usuario_id: str) -> List[Linha]:
         return [self._completar(a) for a in self.aulas.values()
                 if a["status"] == "ao_vivo" and usuario_id in self.alunos_turma.get(a["turma_id"], [])]
+
+    def aulas_agendadas_do_aluno(self, usuario_id: str, desde: datetime) -> List[Linha]:
+        achadas = [self._completar(a) for a in self.aulas.values()
+                   if a["status"] == "preparando" and a.get("agendada_para") and a["agendada_para"] >= desde
+                   and usuario_id in self.alunos_turma.get(a["turma_id"], [])]
+        return sorted(achadas, key=lambda a: a["agendada_para"])
+
+    def obter_canal(self) -> Optional[Linha]:
+        return dict(self.canal) if self.canal else None
+
+    def salvar_canal(self, dados: Linha) -> None:
+        self.canal = {**dados, "conectado_em": datetime.now(timezone.utc), "erro": None}
+
+    def marcar_erro_canal(self, erro: Optional[str]) -> None:
+        if self.canal:
+            self.canal["erro"] = erro
+
+    def remover_canal(self) -> None:
+        self.canal = None
 
     def listar_slides(self, turma_id: str) -> List[Linha]:
         return sorted((dict(s) for s in self.slides.values() if s["turma_id"] == turma_id),

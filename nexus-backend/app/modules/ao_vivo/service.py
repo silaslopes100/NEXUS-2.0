@@ -1,23 +1,35 @@
-"""Regras do módulo `ao_vivo`: sessões de aula ao vivo, token do relay e slides do professor."""
+"""Regras do módulo `ao_vivo`: sessões de aula ao vivo, agendamento no YouTube, token do relay e slides."""
 from __future__ import annotations
 
+import logging
+import secrets
 from datetime import datetime, timedelta, timezone
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
+from urllib.parse import quote, urlparse
 
+import httpx
 import jwt
 from fastapi import HTTPException, status
 
 from app.core.blob_upload import MB, EscopoUpload
 from app.core.config import settings
+from app.core.crypto import SecretCryptoError, decrypt_secret, encrypt_secret
 from app.modules.ao_vivo.repository import AoVivoRepositoryInterface, get_ao_vivo_repository
-from app.modules.ao_vivo.schemas import AulaCreate, AulaUpdate, SlideCreate
+from app.modules.ao_vivo.schemas import ArquivoIn, AulaCreate, AulaUpdate, SlideCreate
+from app.modules.ao_vivo.youtube import YouTubeApi, YouTubeErro, url_do_video
 from app.modules.auth.roles import perfil_do_usuario
 from app.modules.auth.schemas import UserResponse
 from app.modules.ava.embed import resolver_embed
 
+logger = logging.getLogger(__name__)
+
 RELAY_AUDIENCIA = "nexus-relay"
 RELAY_VALIDADE_S = 120
+OAUTH_AUDIENCIA = "nexus-youtube-oauth"
+OAUTH_VALIDADE = timedelta(minutes=10)
 _LIMITE_LISTA = 100
+# Aulas agendadas continuam na lista do aluno até 3 h depois do horário (atrasos).
+_TOLERANCIA_AGENDADA = timedelta(hours=3)
 
 SLIDES_UPLOAD = EscopoUpload(
     prefixo="ao_vivo",
@@ -27,11 +39,40 @@ SLIDES_UPLOAD = EscopoUpload(
     nome_item="Arquivo de slides",
 )
 
+# Capa da live: o YouTube aceita JPEG/PNG de até 2 MB (recomendado 1280x720).
+CAPAS_UPLOAD = EscopoUpload(
+    prefixo="ao_vivo_capas",
+    categorias={"imagem": (2 * MB, {"image/jpeg": "jpg", "image/png": "png"})},
+    rota_local="/ao-vivo/capas/local",
+    rotulo="capa da aula ao vivo",
+    nome_item="Imagem de capa",
+)
+
 # status atual -> ação -> novo status
 _TRANSICOES = {
     "iniciar": {"preparando": "ao_vivo"},
     "encerrar": {"preparando": "encerrada", "ao_vivo": "encerrada"},
 }
+
+# Campos que, alterados no NEXUS, são repassados à transmissão no YouTube.
+_CAMPOS_YOUTUBE = ("titulo", "descricao", "agendada_para", "visibilidade")
+
+_transporte_youtube: Optional[httpx.AsyncBaseTransport] = None
+
+
+def set_youtube_transport(transporte: Optional[httpx.AsyncBaseTransport]) -> None:
+    """Testes: troca o transporte HTTP das chamadas ao Google."""
+    global _transporte_youtube
+    _transporte_youtube = transporte
+
+
+def youtube_configurado() -> bool:
+    return bool(settings.YOUTUBE_CLIENT_ID and settings.YOUTUBE_CLIENT_SECRET and settings.YOUTUBE_TOKEN_KEY)
+
+
+def redirect_uri_youtube() -> str:
+    base = settings.PUBLIC_API_URL or "http://localhost:8000"
+    return settings.YOUTUBE_REDIRECT_URI or f"{base}/ao-vivo/youtube/callback"
 
 
 def _agora() -> datetime:
@@ -59,9 +100,69 @@ def _saida(aula: Dict[str, Any]) -> Dict[str, Any]:
     return {**aula, "embed": _embed(aula.get("youtube_url"))}
 
 
+def _texto(valor: Optional[str]) -> Optional[str]:
+    limpo = (valor or "").strip()
+    return limpo or None
+
+
+def _validar_agendamento(quando: datetime) -> datetime:
+    if quando.tzinfo is None:
+        quando = quando.replace(tzinfo=timezone.utc)
+    agora = _agora()
+    if quando < agora - timedelta(minutes=5):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Escolha uma data e hora no futuro.")
+    if quando > agora + timedelta(days=365):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Agende com no máximo um ano de antecedência.")
+    return quando
+
+
+def _validar_capa(arquivo: ArquivoIn) -> Tuple[str, str]:
+    v = CAPAS_UPLOAD.validar_anexo(url=arquivo.url, pathname=arquivo.pathname, nome=arquivo.nome,
+                                   mime=arquivo.mime, tamanho=arquivo.tamanho)
+    return v.url, v.storage_key
+
+
+async def _ler_capa(url: str) -> Tuple[bytes, str]:
+    mime = "image/png" if url.lower().endswith(".png") else "image/jpeg"
+    if url.startswith(CAPAS_UPLOAD.local_url_prefix):
+        return CAPAS_UPLOAD.caminho_local(url.rsplit("/", 1)[1]).read_bytes(), mime
+    async with httpx.AsyncClient(timeout=20.0) as c:
+        r = await c.get(url)
+        r.raise_for_status()
+        return r.content, mime
+
+
+def _http(e: YouTubeErro) -> HTTPException:
+    if e.token_revogado or e.motivo in ("liveStreamingNotEnabled", "semCanal"):
+        codigo = status.HTTP_409_CONFLICT
+    elif e.motivo == "invalidScheduledStartTime":
+        codigo = status.HTTP_422_UNPROCESSABLE_ENTITY
+    elif e.motivo in ("quotaExceeded", "rateLimitExceeded") or e.status_http >= 500:
+        codigo = status.HTTP_503_SERVICE_UNAVAILABLE
+    else:
+        codigo = status.HTTP_502_BAD_GATEWAY
+    return HTTPException(codigo, detail=e.mensagem)
+
+
+def _validar_volta(volta: str) -> str:
+    """A origem do frontend para onde o Google devolve o admin: só as liberadas no CORS (ou localhost em dev)."""
+    v = (volta or "").strip().rstrip("/")
+    alvo = urlparse(v)
+    if alvo.scheme not in ("http", "https") or not alvo.hostname or alvo.path or alvo.query:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Origem inválida.")
+    if v in [o.rstrip("/") for o in settings.CORS_ORIGINS]:
+        return v
+    if settings.ENVIRONMENT.lower() != "production" and alvo.hostname in ("localhost", "127.0.0.1"):
+        return v
+    raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Origem não permitida.")
+
+
 class AoVivoService:
-    def __init__(self, repo: Optional[AoVivoRepositoryInterface] = None) -> None:
+    def __init__(self, repo: Optional[AoVivoRepositoryInterface] = None,
+                 youtube: Optional[YouTubeApi] = None) -> None:
         self.repo = repo or get_ao_vivo_repository()
+        self.youtube = youtube or YouTubeApi(settings.YOUTUBE_CLIENT_ID, settings.YOUTUBE_CLIENT_SECRET,
+                                             transport=_transporte_youtube)
 
     # ------------------------------------------------------------------ acesso
 
@@ -77,6 +178,113 @@ class AoVivoService:
             raise HTTPException(status.HTTP_403_FORBIDDEN, detail="Esta aula ao vivo é de outro professor.")
         return aula
 
+    # ------------------------------------------------------------------ canal do YouTube
+
+    def canal(self) -> Dict[str, Any]:
+        c = self.repo.obter_canal()
+        base = {"configurado": youtube_configurado(), "conectado": bool(c)}
+        if not c:
+            return base
+        return {**base, **{k: c.get(k) for k in ("canal_id", "canal_titulo", "canal_imagem", "conectado_em", "erro")}}
+
+    def _exigir_configurado(self) -> None:
+        if not youtube_configurado():
+            raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE,
+                                detail="Agendamento no YouTube indisponível: o servidor não tem as credenciais do "
+                                       "Google configuradas (YOUTUBE_CLIENT_ID, YOUTUBE_CLIENT_SECRET, YOUTUBE_TOKEN_KEY).")
+
+    def url_conexao(self, user: UserResponse, volta: str) -> str:
+        self._exigir_configurado()
+        state = jwt.encode({
+            "sub": str(user.id), "aud": OAUTH_AUDIENCIA, "volta": _validar_volta(volta),
+            "n": secrets.token_urlsafe(8), "exp": _agora() + OAUTH_VALIDADE,
+        }, settings.SECRET_KEY, algorithm="HS256")
+        return self.youtube.url_autorizacao(state, redirect_uri_youtube())
+
+    async def concluir_conexao(self, code: Optional[str], state: str, erro: Optional[str]) -> str:
+        """Callback do Google. Devolve a URL do frontend para onde redirecionar o admin."""
+        try:
+            dados = jwt.decode(state, settings.SECRET_KEY, algorithms=["HS256"], audience=OAUTH_AUDIENCIA)
+        except jwt.PyJWTError as exc:
+            raise HTTPException(status.HTTP_400_BAD_REQUEST,
+                                detail="Link de conexão inválido ou expirado. Comece de novo pelo NEXUS.") from exc
+        destino = f"{dados['volta']}/professor/ao-vivo"
+        if erro or not code:
+            return f"{destino}?youtube=erro&mensagem=" + quote("A conexão com o YouTube foi cancelada.")
+        self._exigir_configurado()
+        try:
+            tokens = await self.youtube.trocar_codigo(code, redirect_uri_youtube())
+            refresh = tokens.get("refresh_token")
+            if not refresh:
+                raise YouTubeErro(400, "semRefresh",
+                                  "O Google não liberou acesso permanente. Remova o acesso do NEXUS em "
+                                  "myaccount.google.com/permissions e conecte de novo.")
+            canal = await self.youtube.meu_canal(tokens["access_token"])
+        except YouTubeErro as e:
+            return f"{destino}?youtube=erro&mensagem=" + quote(e.mensagem)
+        self.repo.salvar_canal({
+            "canal_id": canal["id"], "canal_titulo": canal["titulo"], "canal_imagem": canal["imagem"],
+            "refresh_token_cifrado": encrypt_secret(refresh, key=settings.YOUTUBE_TOKEN_KEY),
+            "conectado_por": dados["sub"],
+        })
+        return f"{destino}?youtube=conectado"
+
+    async def desconectar(self) -> None:
+        c = self.repo.obter_canal()
+        if not c:
+            return
+        try:
+            await self.youtube.revogar(decrypt_secret(c["refresh_token_cifrado"], key=settings.YOUTUBE_TOKEN_KEY))
+        except Exception:  # noqa: BLE001 — revogar é cortesia; a credencial sai do banco de qualquer jeito
+            logger.warning("Não foi possível revogar o token do YouTube", exc_info=True)
+        self.repo.remover_canal()
+
+    async def _access(self) -> str:
+        self._exigir_configurado()
+        c = self.repo.obter_canal()
+        if not c:
+            raise HTTPException(status.HTTP_409_CONFLICT,
+                                detail="Nenhum canal do YouTube conectado. Peça ao administrador para conectar o "
+                                       "canal da escola em Aulas ao vivo.")
+        try:
+            refresh = decrypt_secret(c["refresh_token_cifrado"], key=settings.YOUTUBE_TOKEN_KEY)
+        except SecretCryptoError as exc:
+            raise HTTPException(status.HTTP_409_CONFLICT,
+                                detail="Não foi possível ler a credencial do canal do YouTube (a YOUTUBE_TOKEN_KEY "
+                                       "mudou?). Reconecte o canal.") from exc
+        try:
+            return await self.youtube.access_token(refresh)
+        except YouTubeErro as e:
+            if e.token_revogado:
+                self.repo.marcar_erro_canal(e.mensagem)
+            raise _http(e) from e
+
+    async def _enviar_capa(self, access: str, broadcast_id: str, capa_url: Optional[str]) -> Optional[str]:
+        """Envia a capa ao YouTube. Devolve um aviso se não deu (a transmissão continua valendo)."""
+        if not capa_url:
+            return None
+        try:
+            conteudo, mime = await _ler_capa(capa_url)
+            await self.youtube.enviar_capa(access, broadcast_id, conteudo, mime)
+        except YouTubeErro as e:
+            return e.mensagem
+        except (OSError, httpx.HTTPError, HTTPException):
+            logger.warning("Falha ao ler a capa %s", capa_url, exc_info=True)
+            return "Não foi possível ler a imagem de capa para enviar ao YouTube. Envie a capa de novo."
+        return None
+
+    async def _publicar(self, aula: Dict[str, Any]) -> None:
+        access = await self._access()
+        try:
+            ids = await self.youtube.criar_transmissao(access, aula)
+        except YouTubeErro as e:
+            raise _http(e) from e
+        aviso = await self._enviar_capa(access, ids["broadcast_id"], aula.get("capa_url"))
+        self.repo.atualizar_aula(aula["id"], {
+            "youtube_broadcast_id": ids["broadcast_id"], "youtube_stream_id": ids["stream_id"],
+            "youtube_url": url_do_video(ids["broadcast_id"]), "youtube_aviso": aviso,
+        })
+
     # ------------------------------------------------------------------ professor
 
     def minhas_turmas(self, user: UserResponse, busca: Optional[str]) -> List[Dict[str, Any]]:
@@ -87,30 +295,63 @@ class AoVivoService:
         dono = None if _eh_admin(user) else str(user.id)
         return [_saida(a) for a in self.repo.listar_aulas(dono, _LIMITE_LISTA)]
 
-    def criar(self, user: UserResponse, dados: AulaCreate) -> Dict[str, Any]:
+    async def criar(self, user: UserResponse, dados: AulaCreate) -> Dict[str, Any]:
         vinculo = self.repo.obter_vinculo(str(dados.vinculo_id))
         if not vinculo:
             raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Turma/disciplina não encontrada ou inativa.")
         if not _eh_admin(user) and vinculo["professor_usuario_id"] != str(user.id):
             raise HTTPException(status.HTTP_403_FORBIDDEN, detail="Você não leciona nesta turma/disciplina.")
+        if dados.publicar_youtube:
+            self._exigir_configurado()
+        agendada = _validar_agendamento(dados.agendada_para) if dados.agendada_para else None
+        capa_url, capa_pathname = _validar_capa(dados.capa) if dados.capa else (None, None)
         aula_id = self.repo.criar_aula({
             "vinculo_id": vinculo["vinculo_id"], "turma_id": vinculo["turma_id"],
             "disciplina_id": vinculo["disciplina_id"], "professor_id": vinculo["professor_id"],
-            "criado_por": str(user.id), "titulo": dados.titulo.strip(),
+            "criado_por": str(user.id), "titulo": dados.titulo.strip(), "descricao": _texto(dados.descricao),
+            "agendada_para": agendada, "visibilidade": dados.visibilidade,
+            "capa_url": capa_url, "capa_pathname": capa_pathname,
         })
+        if dados.publicar_youtube:
+            # A aula fica criada mesmo se o YouTube recusar; o aviso aparece na lista para tentar de novo.
+            try:
+                await self._publicar(self.repo.obter_aula(aula_id))
+            except HTTPException as e:
+                self.repo.atualizar_aula(aula_id, {"youtube_aviso": f"Não foi possível agendar no YouTube: {e.detail}"})
         return _saida(self.repo.obter_aula(aula_id))
 
     def detalhe(self, user: UserResponse, aula_id: str) -> Dict[str, Any]:
         return _saida(self._aula_do_docente(user, aula_id))
 
-    def atualizar(self, user: UserResponse, aula_id: str, dados: AulaUpdate) -> Dict[str, Any]:
+    async def agendar_youtube(self, user: UserResponse, aula_id: str) -> Dict[str, Any]:
         aula = self._aula_do_docente(user, aula_id)
         if aula["status"] == "encerrada":
             raise HTTPException(status.HTTP_409_CONFLICT, detail="A aula já foi encerrada.")
+        if aula.get("youtube_broadcast_id"):
+            raise HTTPException(status.HTTP_409_CONFLICT, detail="Esta aula já está agendada no YouTube.")
+        await self._publicar(aula)
+        return _saida(self.repo.obter_aula(aula_id))
+
+    async def atualizar(self, user: UserResponse, aula_id: str, dados: AulaUpdate) -> Dict[str, Any]:
+        aula = self._aula_do_docente(user, aula_id)
+        if aula["status"] == "encerrada":
+            raise HTTPException(status.HTTP_409_CONFLICT, detail="A aula já foi encerrada.")
+        broadcast_id = aula.get("youtube_broadcast_id")
         campos: Dict[str, Any] = {}
         if dados.titulo is not None:
             campos["titulo"] = dados.titulo.strip()
+        if dados.descricao is not None:
+            campos["descricao"] = _texto(dados.descricao)
+        if dados.visibilidade is not None:
+            campos["visibilidade"] = dados.visibilidade
+        if dados.limpar_agendamento:
+            campos["agendada_para"] = None
+        elif dados.agendada_para is not None:
+            campos["agendada_para"] = _validar_agendamento(dados.agendada_para)
         if dados.youtube_url is not None:
+            if broadcast_id:
+                raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY,
+                                    detail="O link desta aula é o da transmissão agendada no YouTube.")
             url = dados.youtube_url.strip()
             if url:
                 embed = resolver_embed(url)
@@ -119,10 +360,32 @@ class AoVivoService:
                                         detail="Cole o link da live no YouTube (youtube.com/live/... ou youtu.be/...).")
                 url = embed["url"]
             campos["youtube_url"] = url or None
+        capa_antiga = None
+        if dados.capa is not None:
+            campos["capa_url"], campos["capa_pathname"] = _validar_capa(dados.capa)
+            capa_antiga = aula.get("capa_url")
+        elif dados.remover_capa and aula.get("capa_url"):
+            campos["capa_url"] = campos["capa_pathname"] = None
+            capa_antiga = aula["capa_url"]
+
+        if broadcast_id:
+            muda_youtube = any(k in campos and campos[k] != aula.get(k) for k in _CAMPOS_YOUTUBE)
+            capa_nova = dados.capa is not None
+            if muda_youtube or capa_nova:
+                access = await self._access()
+                if muda_youtube:
+                    try:
+                        await self.youtube.atualizar_transmissao(access, broadcast_id, {**aula, **campos})
+                    except YouTubeErro as e:
+                        raise _http(e) from e
+                if capa_nova:
+                    campos["youtube_aviso"] = await self._enviar_capa(access, broadcast_id, campos["capa_url"])
         self.repo.atualizar_aula(aula_id, campos)
+        if capa_antiga and capa_antiga != campos.get("capa_url"):
+            await CAPAS_UPLOAD.excluir([capa_antiga])
         return _saida(self.repo.obter_aula(aula_id))
 
-    def mudar_status(self, user: UserResponse, aula_id: str, acao: str) -> Dict[str, Any]:
+    async def mudar_status(self, user: UserResponse, aula_id: str, acao: str) -> Dict[str, Any]:
         aula = self._aula_do_docente(user, aula_id)
         novo = _TRANSICOES[acao].get(aula["status"])
         if not novo:
@@ -134,14 +397,43 @@ class AoVivoService:
         else:
             campos["encerrada_em"] = _agora()
         self.repo.atualizar_aula(aula_id, campos)
+        if novo == "encerrada" and aula["status"] == "ao_vivo" and aula.get("youtube_broadcast_id"):
+            # O YouTube encerra sozinho quando o vídeo para (enableAutoStop); isto só adianta.
+            try:
+                await self.youtube.encerrar(await self._access(), aula["youtube_broadcast_id"])
+            except (YouTubeErro, HTTPException):
+                pass
         return _saida(self.repo.obter_aula(aula_id))
 
-    def excluir(self, user: UserResponse, aula_id: str) -> None:
+    async def excluir(self, user: UserResponse, aula_id: str) -> None:
         aula = self._aula_do_docente(user, aula_id)
         if aula["status"] == "ao_vivo":
             raise HTTPException(status.HTTP_409_CONFLICT,
                                 detail="A aula está no ar. Encerre a transmissão antes de excluir.")
+        # Só apaga no YouTube a transmissão que nunca foi ao ar; a gravação de uma aula encerrada fica no canal.
+        if aula.get("youtube_broadcast_id") and aula["status"] == "preparando":
+            try:
+                await self.youtube.excluir(await self._access(), aula["youtube_broadcast_id"],
+                                           aula.get("youtube_stream_id"))
+            except (YouTubeErro, HTTPException):
+                logger.warning("Não foi possível excluir a transmissão %s no YouTube",
+                               aula["youtube_broadcast_id"], exc_info=True)
         self.repo.excluir_aula(aula_id)
+        if aula.get("capa_url"):
+            await CAPAS_UPLOAD.excluir([aula["capa_url"]])
+
+    async def chave_youtube(self, user: UserResponse, aula_id: str) -> Dict[str, str]:
+        """Servidor e chave da transmissão agendada, buscados no YouTube na hora (não ficam no banco)."""
+        aula = self._aula_do_docente(user, aula_id)
+        if aula["status"] == "encerrada":
+            raise HTTPException(status.HTTP_409_CONFLICT, detail="A aula já foi encerrada.")
+        if not aula.get("youtube_stream_id"):
+            raise HTTPException(status.HTTP_409_CONFLICT, detail="Esta aula não foi agendada no YouTube pelo NEXUS.")
+        access = await self._access()
+        try:
+            return await self.youtube.chave(access, aula["youtube_stream_id"])
+        except YouTubeErro as e:
+            raise _http(e) from e
 
     def token_relay(self, user: UserResponse, aula_id: str) -> Dict[str, Any]:
         aula = self._aula_do_docente(user, aula_id)
@@ -188,3 +480,7 @@ class AoVivoService:
 
     def aulas_do_aluno(self, user: UserResponse) -> List[Dict[str, Any]]:
         return [_saida(a) for a in self.repo.aulas_no_ar_do_aluno(str(user.id))]
+
+    def agendadas_do_aluno(self, user: UserResponse) -> List[Dict[str, Any]]:
+        desde = _agora() - _TOLERANCIA_AGENDADA
+        return [_saida(a) for a in self.repo.aulas_agendadas_do_aluno(str(user.id), desde)]

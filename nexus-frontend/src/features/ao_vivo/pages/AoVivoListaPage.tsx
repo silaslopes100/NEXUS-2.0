@@ -1,9 +1,13 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { Loader2, Plus, Radio, Search, Trash2 } from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { CalendarClock, ExternalLink, Loader2, Pencil, Plus, Radio, Search, Trash2, Youtube } from 'lucide-react';
 import { erroApi } from '@/features/chat/api';
+import { urlArquivo } from '@/lib/uploadDireto';
 import { useAuthStore } from '@/stores/authStore';
-import { AulaAoVivo, StatusAula, Vinculo, aoVivoApi } from '../api';
+import { AulaAoVivo, CanalYoutube, StatusAula, Vinculo, aoVivoApi, doInputLocal } from '../api';
+import { CamposAula, ValoresAula, valoresIniciais } from '../components/CamposAula';
+import { CanalYoutubeCard } from '../components/CanalYoutubeCard';
+import { EditarAulaModal } from '../components/EditarAulaModal';
 
 const ETIQUETA: Record<StatusAula, { texto: string; classe: string }> = {
   preparando: { texto: 'Preparando', classe: 'bg-slate-700 text-slate-200' },
@@ -14,21 +18,45 @@ const ETIQUETA: Record<StatusAula, { texto: string; classe: string }> = {
 const dataHora = (iso?: string | null) =>
   iso ? new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '';
 
+const acao =
+  'inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800 px-3 py-1.5 text-sm font-semibold text-white hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-40';
+
 export const AoVivoListaPage: React.FC = () => {
   const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
   const ehAdmin = useAuthStore((s) => s.hasRole(['admin']));
   const [vinculos, setVinculos] = useState<Vinculo[] | null>(null);
   const [aulas, setAulas] = useState<AulaAoVivo[] | null>(null);
+  const [canal, setCanal] = useState<CanalYoutube | null>(null);
   const [busca, setBusca] = useState('');
   const [vinculoId, setVinculoId] = useState('');
   const [titulo, setTitulo] = useState('');
+  const [valores, setValores] = useState<ValoresAula>(() => valoresIniciais());
+  const [agendarNoYoutube, setAgendarNoYoutube] = useState(true);
+  const [enviandoCapa, setEnviandoCapa] = useState(false);
   const [criando, setCriando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
-  const [excluindo, setExcluindo] = useState<string | null>(null);
+  const [aviso, setAviso] = useState<string | null>(null);
+  const [ocupada, setOcupada] = useState<string | null>(null);
+  const [editando, setEditando] = useState<AulaAoVivo | null>(null);
+
+  const carregarCanal = useCallback(() => {
+    aoVivoApi.canalYoutube().then(setCanal).catch(() => setCanal(null));
+  }, []);
 
   useEffect(() => {
     aoVivoApi.listar().then(setAulas).catch((e) => setErro(erroApi(e)));
-  }, []);
+    carregarCanal();
+  }, [carregarCanal]);
+
+  // Volta do Google depois de conectar o canal.
+  useEffect(() => {
+    const resultado = params.get('youtube');
+    if (!resultado) return;
+    if (resultado === 'conectado') setAviso('Canal do YouTube conectado. As próximas aulas já podem ser agendadas nele.');
+    else setErro(params.get('mensagem') || 'Não foi possível conectar o canal do YouTube.');
+    setParams({}, { replace: true });
+  }, [params, setParams]);
 
   useEffect(() => {
     const t = window.setTimeout(
@@ -39,24 +67,71 @@ export const AoVivoListaPage: React.FC = () => {
   }, [busca]);
 
   const escolhido = useMemo(() => vinculos?.find((v) => v.vinculo_id === vinculoId), [vinculos, vinculoId]);
+  const youtubePronto = !!canal?.configurado && !!canal.conectado && !canal.erro;
+  const vaiProYoutube = youtubePronto && agendarNoYoutube;
+
+  const trocar = (nova: AulaAoVivo) => setAulas((atual) => atual?.map((a) => (a.id === nova.id ? nova : a)) ?? null);
 
   const criar = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!vinculoId || !titulo.trim()) return;
     setCriando(true);
     setErro(null);
+    setAviso(null);
     try {
-      const aula = await aoVivoApi.criar(vinculoId, titulo.trim());
-      navigate(`/professor/ao-vivo/${aula.id}`);
+      const aula = await aoVivoApi.criar({
+        vinculo_id: vinculoId,
+        titulo: titulo.trim(),
+        descricao: valores.descricao.trim() || undefined,
+        agendada_para: doInputLocal(valores.quando),
+        visibilidade: valores.visibilidade,
+        capa: valores.capa ?? undefined,
+        publicar_youtube: vaiProYoutube,
+      });
+      const agendada = !!aula.agendada_para && new Date(aula.agendada_para).getTime() > Date.now() + 15 * 60_000;
+      if (!aula.youtube_aviso && !agendada) {
+        navigate(`/professor/ao-vivo/${aula.id}`);
+        return;
+      }
+      // Aula para depois (ou com aviso do YouTube): fica na lista.
+      setAulas((atual) => [aula, ...(atual ?? [])]);
+      setTitulo('');
+      setValores(valoresIniciais());
+      if (!aula.youtube_aviso) {
+        setAviso(
+          aula.youtube_broadcast_id
+            ? `Aula agendada no YouTube para ${dataHora(aula.agendada_para)}.`
+            : `Aula agendada para ${dataHora(aula.agendada_para)}.`,
+        );
+      }
     } catch (err) {
       setErro(erroApi(err, 'Não foi possível criar a aula.'));
+    } finally {
       setCriando(false);
     }
   };
 
+  const agendar = async (a: AulaAoVivo) => {
+    setOcupada(a.id);
+    setErro(null);
+    try {
+      trocar(await aoVivoApi.agendarYoutube(a.id));
+    } catch (err) {
+      setErro(erroApi(err, 'Não foi possível agendar no YouTube.'));
+    } finally {
+      setOcupada(null);
+    }
+  };
+
   const excluir = async (a: AulaAoVivo) => {
-    if (!window.confirm(`Excluir a aula "${a.titulo}"? Esta ação não pode ser desfeita.`)) return;
-    setExcluindo(a.id);
+    const extra =
+      a.youtube_broadcast_id && a.status === 'preparando'
+        ? ' A transmissão agendada no YouTube também será apagada.'
+        : a.youtube_broadcast_id
+          ? ' A gravação continua no canal do YouTube.'
+          : '';
+    if (!window.confirm(`Excluir a aula "${a.titulo}"? Esta ação não pode ser desfeita.${extra}`)) return;
+    setOcupada(a.id);
     setErro(null);
     try {
       await aoVivoApi.excluir(a.id);
@@ -64,7 +139,7 @@ export const AoVivoListaPage: React.FC = () => {
     } catch (err) {
       setErro(erroApi(err, 'Não foi possível excluir a aula.'));
     } finally {
-      setExcluindo(null);
+      setOcupada(null);
     }
   };
 
@@ -81,6 +156,11 @@ export const AoVivoListaPage: React.FC = () => {
       </div>
 
       {erro && <div className="rounded-xl border border-red-900 bg-red-950/50 px-4 py-3 text-sm text-red-300">{erro}</div>}
+      {aviso && (
+        <div className="rounded-xl border border-emerald-900 bg-emerald-950/40 px-4 py-3 text-sm text-emerald-300">{aviso}</div>
+      )}
+
+      <CanalYoutubeCard canal={canal} ehAdmin={ehAdmin} onMudou={carregarCanal} />
 
       <form onSubmit={criar} className="space-y-4 rounded-2xl border border-slate-800 bg-slate-900/80 p-5">
         <h2 className="text-lg font-semibold text-white">Nova aula</h2>
@@ -123,14 +203,40 @@ export const AoVivoListaPage: React.FC = () => {
               placeholder={escolhido ? `${escolhido.disciplina_nome}: aula de hoje` : 'Assunto da aula'}
               required
             />
+            {vaiProYoutube && titulo.length > 100 && (
+              <span className="mt-1 block text-[11px] text-amber-300">O YouTube mostra só os primeiros 100 caracteres.</span>
+            )}
           </label>
         </div>
+
+        <CamposAula valores={valores} onChange={setValores} onEnviando={setEnviandoCapa} comVisibilidade={vaiProYoutube} />
+
+        {youtubePronto && (
+          <label className="flex items-center gap-2 text-sm text-slate-300">
+            <input
+              type="checkbox"
+              className="h-4 w-4 accent-red-600"
+              checked={agendarNoYoutube}
+              onChange={(e) => setAgendarNoYoutube(e.target.checked)}
+            />
+            Criar a transmissão no canal do YouTube da escola
+            {canal?.canal_titulo ? ` (${canal.canal_titulo})` : ''}
+          </label>
+        )}
+
         <button
           type="submit"
-          disabled={criando || !vinculoId || !titulo.trim()}
+          disabled={criando || enviandoCapa || !vinculoId || !titulo.trim()}
           className="inline-flex items-center gap-2 rounded-xl bg-red-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-red-500 disabled:opacity-50"
         >
-          {criando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />} Criar e abrir o estúdio
+          {criando ? (
+            <Loader2 className="h-4 w-4 animate-spin" />
+          ) : valores.quando ? (
+            <CalendarClock className="h-4 w-4" />
+          ) : (
+            <Plus className="h-4 w-4" />
+          )}
+          {valores.quando ? (vaiProYoutube ? 'Agendar no YouTube' : 'Agendar aula') : 'Criar e abrir o estúdio'}
         </button>
       </form>
 
@@ -142,42 +248,102 @@ export const AoVivoListaPage: React.FC = () => {
           <p className="text-sm text-slate-400">Nenhuma aula ao vivo criada ainda.</p>
         ) : (
           <ul className="divide-y divide-slate-800">
-            {aulas.map((a) => (
-              <li key={a.id} className="flex flex-wrap items-center gap-3 py-3">
-                <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${ETIQUETA[a.status].classe}`}>
-                  {ETIQUETA[a.status].texto}
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate font-medium text-white">{a.titulo}</p>
-                  <p className="truncate text-xs text-slate-400">
-                    {a.turma_nome} · {a.disciplina_nome}
-                    {ehAdmin && a.professor_nome ? ` · ${a.professor_nome}` : ''} ·{' '}
-                    {dataHora(a.iniciada_em || a.criado_em)}
-                  </p>
-                </div>
-                {a.status !== 'encerrada' && (
-                  <Link
-                    to={`/professor/ao-vivo/${a.id}`}
-                    className="rounded-xl border border-slate-700 bg-slate-800 px-3 py-1.5 text-sm font-semibold text-white hover:bg-slate-700"
-                  >
-                    Abrir estúdio
-                  </Link>
-                )}
-                <button
-                  type="button"
-                  onClick={() => excluir(a)}
-                  disabled={a.status === 'ao_vivo' || excluindo === a.id}
-                  title={a.status === 'ao_vivo' ? 'Encerre a transmissão antes de excluir' : 'Excluir aula'}
-                  aria-label={`Excluir a aula ${a.titulo}`}
-                  className="rounded-xl border border-slate-700 bg-slate-800 p-2 text-slate-300 hover:border-red-800 hover:bg-red-950 hover:text-red-300 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-slate-700 disabled:hover:bg-slate-800 disabled:hover:text-slate-300"
-                >
-                  {excluindo === a.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
-                </button>
-              </li>
-            ))}
+            {aulas.map((a) => {
+              const encerrada = a.status === 'encerrada';
+              return (
+                <li key={a.id} className="flex flex-wrap items-center gap-3 py-3">
+                  <div className="aspect-video w-28 shrink-0 overflow-hidden rounded-lg bg-slate-800">
+                    {a.capa_url ? (
+                      <img src={urlArquivo(a.capa_url)} alt="" className="h-full w-full object-cover" />
+                    ) : (
+                      <div className="flex h-full items-center justify-center">
+                        <Radio className="h-5 w-5 text-slate-600" />
+                      </div>
+                    )}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="flex items-center gap-2">
+                      <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-bold ${ETIQUETA[a.status].classe}`}>
+                        {ETIQUETA[a.status].texto}
+                      </span>
+                      <span className="truncate font-medium text-white">{a.titulo}</span>
+                    </p>
+                    <p className="mt-0.5 truncate text-xs text-slate-400">
+                      {a.turma_nome} · {a.disciplina_nome}
+                      {ehAdmin && a.professor_nome ? ` · ${a.professor_nome}` : ''}
+                    </p>
+                    <p className="mt-0.5 flex flex-wrap items-center gap-x-3 text-xs text-slate-400">
+                      {a.status === 'preparando' && a.agendada_para ? (
+                        <span className="inline-flex items-center gap-1 text-sky-300">
+                          <CalendarClock className="h-3.5 w-3.5" /> {dataHora(a.agendada_para)}
+                        </span>
+                      ) : (
+                        <span>{dataHora(a.iniciada_em || a.criado_em)}</span>
+                      )}
+                      {a.youtube_broadcast_id && a.youtube_url && (
+                        <a
+                          href={a.youtube_url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1 text-red-300 hover:underline"
+                        >
+                          <Youtube className="h-3.5 w-3.5" /> Ver no YouTube <ExternalLink className="h-3 w-3" />
+                        </a>
+                      )}
+                    </p>
+                    {a.youtube_aviso && <p className="mt-1 text-xs text-amber-300">{a.youtube_aviso}</p>}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {!encerrada && youtubePronto && !a.youtube_broadcast_id && (
+                      <button type="button" className={acao} disabled={ocupada === a.id} onClick={() => void agendar(a)}>
+                        {ocupada === a.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Youtube className="h-4 w-4 text-red-500" />}
+                        Agendar no YouTube
+                      </button>
+                    )}
+                    {!encerrada && (
+                      <Link to={`/professor/ao-vivo/${a.id}`} className={acao}>
+                        Abrir estúdio
+                      </Link>
+                    )}
+                    {!encerrada && (
+                      <button
+                        type="button"
+                        className={`${acao} px-2`}
+                        onClick={() => setEditando(a)}
+                        title="Editar"
+                        aria-label={`Editar a aula ${a.titulo}`}
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => void excluir(a)}
+                      disabled={a.status === 'ao_vivo' || ocupada === a.id}
+                      title={a.status === 'ao_vivo' ? 'Encerre a transmissão antes de excluir' : 'Excluir aula'}
+                      aria-label={`Excluir a aula ${a.titulo}`}
+                      className="rounded-xl border border-slate-700 bg-slate-800 p-2 text-slate-300 hover:border-red-800 hover:bg-red-950 hover:text-red-300 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-slate-700 disabled:hover:bg-slate-800 disabled:hover:text-slate-300"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                </li>
+              );
+            })}
           </ul>
         )}
       </section>
+
+      {editando && (
+        <EditarAulaModal
+          aula={editando}
+          onFechar={() => setEditando(null)}
+          onSalva={(nova) => {
+            trocar(nova);
+            setEditando(null);
+          }}
+        />
+      )}
     </div>
   );
 };

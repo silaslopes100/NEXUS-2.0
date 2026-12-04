@@ -70,6 +70,23 @@ token do Mercado Pago e tokens de webhook) **não** vão em variáveis de
 ambiente: são cadastradas pelo admin na tela **Gateways de Pagamento** e ficam
 criptografadas na tabela `gateways_config`.
 
+### Aulas ao vivo
+
+| Variável | Obrigatória | Descrição |
+| --- | --- | --- |
+| `RELAY_SECRET` | Sim (transmitir) | Segredo compartilhado com o `nexus-relay` (mín. 32 caracteres), igual nos dois. |
+| `RELAY_PUBLIC_URL` | Sim (transmitir) | `wss://<host-do-relay>/ingest`. O relay roda num host de contêiner, não na Vercel. |
+| `YOUTUBE_CLIENT_ID` / `YOUTUBE_CLIENT_SECRET` | Não (agendar no YouTube) | Cliente OAuth do Google, do tipo "Aplicativo da Web", num projeto com a **YouTube Data API v3** ativada. |
+| `YOUTUBE_REDIRECT_URI` | Não | Padrão: `{PUBLIC_API_URL}/ao-vivo/youtube/callback`. Cadastre exatamente essa URI no cliente OAuth. |
+| `YOUTUBE_TOKEN_KEY` | Não (agendar no YouTube) | Chave Fernet que cifra o acesso ao canal no banco (gere como a `PAYMENT_SECRETS_KEY`). Trocar a chave obriga a reconectar o canal. |
+
+Aplique `scripts/migrations/043_ao_vivo.sql` e `045_ao_vivo_youtube.sql`. Com as
+variáveis do YouTube configuradas, o admin conecta o canal da escola em **Aulas ao
+vivo → Conectar canal**. Enquanto o app OAuth estiver em modo "Teste" no Google,
+adicione a conta dona do canal como usuário de teste. Nesse modo o Google expira a
+autorização em 7 dias, então publique o app para uso contínuo. O escopo `youtube` é
+sensível e passa por verificação do Google.
+
 O arquivo `nexus-backend/vercel.json` agenda `GET /financeiro/cron/reconciliar`
 uma vez por dia (limite do plano Hobby). No plano Pro, reduza o intervalo (por
 exemplo `*/30 * * * *`). O cron reprocessa webhooks com erro, consulta nos

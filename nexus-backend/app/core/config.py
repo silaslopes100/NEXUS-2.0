@@ -87,6 +87,14 @@ class Settings:
     RELAY_SECRET: str = os.getenv("RELAY_SECRET", "")
     # URL pública do WebSocket do relay (ex.: wss://relay.exemplo.com/ingest).
     RELAY_PUBLIC_URL: str = os.getenv("RELAY_PUBLIC_URL", "").strip()
+    # Agendamento no YouTube (canal da escola, conectado pelo admin via OAuth do Google).
+    # Credenciais de um cliente OAuth "Aplicativo da Web" com a YouTube Data API v3 ativada.
+    YOUTUBE_CLIENT_ID: str = os.getenv("YOUTUBE_CLIENT_ID", "").strip()
+    YOUTUBE_CLIENT_SECRET: str = os.getenv("YOUTUBE_CLIENT_SECRET", "").strip()
+    # URI de redirecionamento cadastrada no Google; padrão: {PUBLIC_API_URL}/ao-vivo/youtube/callback.
+    YOUTUBE_REDIRECT_URI: str = os.getenv("YOUTUBE_REDIRECT_URI", "").strip()
+    # Chave Fernet que cifra o refresh token do canal no banco.
+    YOUTUBE_TOKEN_KEY: str = os.getenv("YOUTUBE_TOKEN_KEY", "").strip()
 
     # --- Instalação (white-label gerenciado pelo Console) ---
     # Identificador desta instalação no Console; entra na mensagem assinada, então uma

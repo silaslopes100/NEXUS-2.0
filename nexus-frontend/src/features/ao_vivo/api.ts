@@ -2,6 +2,13 @@ import { apiClient } from '@/api/client';
 import { ArquivoEnviado, enviarArquivoDireto } from '@/lib/uploadDireto';
 
 export type StatusAula = 'preparando' | 'ao_vivo' | 'encerrada';
+export type Visibilidade = 'unlisted' | 'public' | 'private';
+
+export const VISIBILIDADES: Record<Visibilidade, string> = {
+  unlisted: 'Não listado (só com o link)',
+  public: 'Público',
+  private: 'Privado',
+};
 
 export interface Vinculo {
   vinculo_id: string;
@@ -36,6 +43,42 @@ export interface AulaAoVivo {
   iniciada_em?: string | null;
   encerrada_em?: string | null;
   criado_em?: string | null;
+  descricao?: string | null;
+  agendada_para?: string | null;
+  visibilidade: Visibilidade;
+  capa_url?: string | null;
+  youtube_broadcast_id?: string | null;
+  youtube_aviso?: string | null;
+}
+
+export interface CanalYoutube {
+  configurado: boolean;
+  conectado: boolean;
+  canal_id?: string | null;
+  canal_titulo?: string | null;
+  canal_imagem?: string | null;
+  conectado_em?: string | null;
+  erro?: string | null;
+}
+
+export interface DadosAula {
+  titulo?: string;
+  descricao?: string;
+  agendada_para?: string | null;
+  visibilidade?: Visibilidade;
+  capa?: ArquivoEnviado;
+}
+
+export interface NovaAula extends DadosAula {
+  vinculo_id: string;
+  titulo: string;
+  publicar_youtube?: boolean;
+}
+
+export interface EdicaoAula extends DadosAula {
+  youtube_url?: string;
+  limpar_agendamento?: boolean;
+  remover_capa?: boolean;
 }
 
 export interface SlideArquivo {
@@ -60,14 +103,25 @@ export const aoVivoApi = {
   minhasTurmas: (busca?: string) =>
     apiClient.get<Vinculo[]>(`${B}/minhas-turmas`, { params: { busca: busca || undefined } }).then((r) => r.data),
   listar: () => apiClient.get<{ items: AulaAoVivo[] }>(B).then((r) => r.data.items),
-  criar: (vinculo_id: string, titulo: string) =>
-    apiClient.post<AulaAoVivo>(B, { vinculo_id, titulo }).then((r) => r.data),
+  criar: (dados: NovaAula) => apiClient.post<AulaAoVivo>(B, dados).then((r) => r.data),
   obter: (id: string) => apiClient.get<AulaAoVivo>(`${B}/${id}`).then((r) => r.data),
-  atualizar: (id: string, dados: { titulo?: string; youtube_url?: string }) =>
+  atualizar: (id: string, dados: EdicaoAula) =>
     apiClient.patch<AulaAoVivo>(`${B}/${id}`, dados).then((r) => r.data),
   iniciar: (id: string) => apiClient.post<AulaAoVivo>(`${B}/${id}/iniciar`).then((r) => r.data),
   encerrar: (id: string) => apiClient.post<AulaAoVivo>(`${B}/${id}/encerrar`).then((r) => r.data),
   excluir: (id: string) => apiClient.delete(`${B}/${id}`).then(() => undefined),
+  agendarYoutube: (id: string) => apiClient.post<AulaAoVivo>(`${B}/${id}/youtube`).then((r) => r.data),
+  chaveYoutube: (id: string) =>
+    apiClient.post<{ rtmp_url: string; stream_key: string }>(`${B}/${id}/youtube/chave`).then((r) => r.data),
+  enviarCapa: (arquivo: File, onProgresso?: (pct: number) => void) =>
+    enviarArquivoDireto(`${B}/capas/upload`, arquivo, arquivo.name, onProgresso),
+
+  canalYoutube: () => apiClient.get<CanalYoutube>(`${B}/youtube/canal`).then((r) => r.data),
+  conectarYoutube: () =>
+    apiClient
+      .post<{ url: string }>(`${B}/youtube/conectar`, { volta: window.location.origin })
+      .then((r) => r.data.url),
+  desconectarYoutube: () => apiClient.delete(`${B}/youtube/canal`).then(() => undefined),
   tokenRelay: (id: string) => apiClient.post<TokenRelay>(`${B}/${id}/token-relay`).then((r) => r.data),
 
   slides: (turmaId: string) =>
@@ -81,8 +135,18 @@ export const aoVivoApi = {
   excluirSlides: (id: string) => apiClient.delete(`${B}/slides/${id}`),
 
   aulasNoAr: () => apiClient.get<{ items: AulaAoVivo[] }>(`${B}/aluno/ativas`).then((r) => r.data.items),
+  aulasAgendadas: () => apiClient.get<{ items: AulaAoVivo[] }>(`${B}/aluno/agendadas`).then((r) => r.data.items),
 };
 
 /** URL do WebSocket do relay: a informada pela API tem prioridade sobre a do build. */
 export const urlDoRelay = (daApi?: string | null) =>
   daApi || (import.meta.env.VITE_RELAY_WS_URL as string | undefined) || '';
+
+/** "2026-12-04T19:30" (input datetime-local, horário do navegador) <-> ISO em UTC. */
+export const paraInputLocal = (iso?: string | null) => {
+  if (!iso) return '';
+  const d = new Date(iso);
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+};
+export const doInputLocal = (valor: string) => (valor ? new Date(valor).toISOString() : null);
