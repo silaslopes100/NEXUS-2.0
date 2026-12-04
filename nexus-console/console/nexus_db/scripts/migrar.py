@@ -48,7 +48,11 @@ MIGRACOES = RAIZ / "scripts" / "migrations"
 MARCADOR = "-- inclui-migracoes-ate: "
 # Chave do advisory lock: dois migrar.py no mesmo banco não rodam ao mesmo tempo.
 _LOCK = 742_150_042
-_RE_TRANSACAO = re.compile(r"^\s*(BEGIN|COMMIT|ROLLBACK|START\s+TRANSACTION)\b", re.I | re.M)
+# Só o comando de transação inteiro ("BEGIN;", "COMMIT WORK;", "START TRANSACTION ...;"). O BEGIN que abre
+# um bloco PL/pgSQL (DO $$ BEGIN ... END $$) não termina em ";" na mesma linha e não pode ser barrado.
+_RE_TRANSACAO = re.compile(
+    r"^\s*(BEGIN(\s+(TRANSACTION|WORK))?|START\s+TRANSACTION|COMMIT|ROLLBACK|ABORT)\b[^;\n]*;", re.I | re.M
+)
 
 _DDL_CONTROLE = """
 CREATE TABLE IF NOT EXISTS public.schema_migrations (
