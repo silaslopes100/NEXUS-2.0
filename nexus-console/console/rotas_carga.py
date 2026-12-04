@@ -64,7 +64,7 @@ def _resposta(cliente_id: str, salvo: Dict[str, Any] | None) -> Dict[str, Any]:
             job_atual = str(job["id"])
         if job["tipo"] in ("provisionamento", "carga") and (job.get("dados") or {}).get("carga"):
             execucao = {"job_id": str(job["id"]), "tipo": job["tipo"], "concluido_em": job.get("concluido_em"),
-                        "resultado": job["dados"]["carga"]}
+                        "resultado": job["dados"]["carga"], "arquivos": job["dados"].get("arquivos")}
             break
     return {
         "impedimento_execucao": _impedimento_execucao(cliente_id),
@@ -73,6 +73,7 @@ def _resposta(cliente_id: str, salvo: Dict[str, Any] | None) -> Dict[str, Any]:
         "atualizado_em": salvo["atualizado_em"] if salvo else None,
         "atualizado_por_nome": salvo["atualizado_por_nome"] if salvo else None,
         "origem_configurada": bool(config.nexus_origem_dsn),
+        "origem_arquivos_configurada": bool(config.nexus_origem_blob_token),
         "execucao": execucao,
     }
 

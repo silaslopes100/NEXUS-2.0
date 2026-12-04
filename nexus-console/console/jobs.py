@@ -33,22 +33,25 @@ from console.seguranca import cifrar, decifrar
 logger = logging.getLogger(__name__)
 
 ORCAMENTO_S = 25.0
+# Tempo por chamada do passo de cópia de arquivos (o resto fica para a próxima chamada, da tela ou do cron).
+ORCAMENTO_ARQUIVOS_S = 15.0
 LIMITE_DEPLOY_MIN = 25
 
 PASSOS: Dict[str, List[str]] = {
     "provisionamento": [
-        "banco", "esquema", "carga", "projeto_api", "projeto_front", "dominios", "variaveis", "blob",
+        "banco", "esquema", "carga", "projeto_api", "projeto_front", "dominios", "variaveis", "blob", "arquivos",
         "deploy_api", "aguardar_api", "conectar", "configuracao", "deploy_front", "aguardar_front", "licenca", "verificar",
     ],
     "atualizacao": ["migrar", "deploy_api", "aguardar_api", "deploy_front", "aguardar_front", "verificar"],
     # Carga inicial executada à parte, numa instalação que já existe ("Executar carga agora").
-    "carga": ["carga"],
+    "carga": ["carga", "arquivos"],
 }
 
 TITULOS = {
     "banco": "Criar o banco (Neon)",
     "esquema": "Criar as tabelas e o administrador",
     "carga": "Carga inicial da base atual (polo e cursos)",
+    "arquivos": "Copiar os arquivos da carga (materiais e AVA)",
     "projeto_api": "Criar o projeto da API (Vercel)",
     "projeto_front": "Criar o projeto do frontend (Vercel)",
     "dominios": "Endereços e domínios",
@@ -191,13 +194,88 @@ async def _carga(ctx: Contexto) -> str:
     prefixo = await run_in_threadpool(_prefixo_matricula, str(ctx.cliente["id"]), ctx.job["tipo"])
     try:
         resultado = await run_in_threadpool(carga.executar, config.nexus_origem_dsn, dsn,
-                                            parametros, lambda m: ctx.log(m), prefixo)
+                                            parametros, ctx.log, prefixo)
     except carga.ErroCarga as exc:
         raise ErroPasso(str(exc)) from exc
     ctx.dados["carga"] = resultado
     ctx.dados["carga_parametros"] = parametros
     total = sum(r["inseridos"] for r in resultado.values())
     ctx.log(f"Carga inicial concluída: {total} registro(s) em {len(resultado)} tabela(s).")
+    return "ok"
+
+
+async def _tokens_destino(ctx: Contexto, precisa: Dict[str, bool]) -> tuple:
+    """Tokens dos stores do Blob da instalação, lidos das variáveis do projeto da API (uma vez, guardados cifrados)."""
+    faltando = [nome for nome, chave, uso in (("BLOB_READ_WRITE_TOKEN", "blob_privado", "privado"),
+                                               ("CHAT_BLOB_READ_WRITE_TOKEN", "blob_publico", "publico"))
+                if precisa[uso] and not ctx.segredos.get(chave)]
+    if faltando:
+        projeto = ctx.dados.get("vercel_api_projeto_id")
+        if not projeto:
+            inst = await run_in_threadpool(repo.instalacao, str(ctx.cliente["id"]))
+            projeto = (inst or {}).get("vercel_api_projeto_id")
+        if not projeto:
+            raise ErroPasso("Instalação sem projeto da API registrado no Console: não dá para ler os tokens do Blob.")
+        _, vercel = provedores()
+        for nome in faltando:
+            valor = await vercel.ler_env(projeto, nome)
+            if not valor:
+                raise ErroPasso(f"A variável {nome} não está no projeto da API do cliente. Crie o Blob store (passo "
+                                "\"Armazenamento de arquivos\") e tente de novo.")
+            ctx.segredos["blob_privado" if nome == "BLOB_READ_WRITE_TOKEN" else "blob_publico"] = valor
+    return ctx.segredos.get("blob_privado"), ctx.segredos.get("blob_publico")
+
+
+async def _arquivos(ctx: Contexto) -> str:
+    """Copia os arquivos dos materiais e do AVA trazidos pela carga, em lotes por tempo."""
+    from console import arquivos_carga, blob
+
+    if ctx.dados.get("arquivos") is not None:
+        return "ok"
+    if not ctx.dados.get("carga"):
+        ctx.dados["arquivos"] = {}
+        return "ok"  # sem carga, nada a copiar
+    dsn = ctx.segredos.get("dsn_direto")
+    if not dsn:
+        inst = await run_in_threadpool(repo.instalacao, str(ctx.cliente["id"]))
+        dsn = decifrar(inst["dsn_cripto"])
+    if "arquivos_fila" not in ctx.dados:
+        # A fila depende do host do store público do destino (o que já aponta para ele não entra).
+        _, publico = await _tokens_destino(ctx, {"privado": False, "publico": False})
+        fila = await run_in_threadpool(arquivos_carga.montar_fila, config.nexus_origem_dsn, dsn,
+                                       blob.host(publico, "public") if publico else None)
+        precisa = arquivos_carga.precisa(fila)
+        if precisa["publico"] and not publico:
+            _, publico = await _tokens_destino(ctx, precisa)
+            fila = await run_in_threadpool(arquivos_carga.montar_fila, config.nexus_origem_dsn, dsn,
+                                           blob.host(publico, "public"))
+        ctx.dados["arquivos_fila"] = fila
+        ctx.dados["arquivos_total"] = len(fila)
+        ctx.dados["arquivos_feitos"] = ctx.dados["arquivos_falhas"] = 0
+        ctx.log(f"{len(fila)} arquivo(s) para copiar." if fila else "Nenhum arquivo para copiar.")
+    fila = ctx.dados["arquivos_fila"]
+    if fila:
+        precisa = arquivos_carga.precisa(fila)
+        if precisa["privado"] and not config.nexus_origem_blob_token:
+            raise ErroPasso("Há materiais com arquivo: configure CONSOLE_NEXUS_ORIGEM_BLOB_TOKEN (Blob privado da "
+                            "base atual) e tente de novo.")
+        privado, publico = await _tokens_destino(ctx, precisa)
+        tokens = arquivos_carga.Tokens(config.nexus_origem_blob_token or None, privado, publico)
+        r = await arquivos_carga.processar(fila, tokens, dsn, ORCAMENTO_ARQUIVOS_S, ctx.log)
+        ctx.dados["arquivos_feitos"] += r["feitos"]
+        ctx.dados["arquivos_falhas"] += r["falhas"]
+        if fila:
+            feitos = ctx.dados["arquivos_feitos"] + ctx.dados["arquivos_falhas"]
+            ctx.log(f"Arquivos: {feitos} de {ctx.dados['arquivos_total']} processado(s); continuando.")
+            return "aguardar"
+    resumo = {"total": ctx.dados.pop("arquivos_total"), "copiados": ctx.dados.pop("arquivos_feitos"),
+              "falhas": ctx.dados.pop("arquivos_falhas")}
+    ctx.dados.pop("arquivos_fila", None)
+    ctx.dados["arquivos"] = resumo
+    if resumo["total"]:
+        ctx.log(f"Arquivos copiados: {resumo['copiados']} de {resumo['total']}"
+                + (f"; {resumo['falhas']} com falha (veja os avisos acima)." if resumo["falhas"] else "."),
+                "aviso" if resumo["falhas"] else "info")
     return "ok"
 
 
@@ -283,7 +361,8 @@ async def _variaveis(ctx: Contexto) -> str:
 INSTRUCOES_BLOB = (
     "Na Vercel, projeto {api} → Storage: (1) crie um Blob store PRIVADO \"{api}-arquivos\" e conecte ao projeto "
     "(Production e Preview); (2) crie um Blob store PÚBLICO \"{api}-chat\" e copie o token de leitura e escrita "
-    "para a variável CHAT_BLOB_READ_WRITE_TOKEN do projeto. Se a escola for enviar e-mails, configure também "
+    "para a variável CHAT_BLOB_READ_WRITE_TOKEN do projeto (sem marcar \"Sensitive\": o Console lê o token para "
+    "copiar os arquivos da carga inicial). Se a escola for enviar e-mails, configure também "
     "SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD e SMTP_FROM_EMAIL. Depois clique em \"Já fiz\"."
 )
 
@@ -428,7 +507,7 @@ _PASSOS_FN: Dict[str, Dict[str, PassoFn]] = {
     "provisionamento": {
         "banco": _banco, "esquema": _esquema, "carga": _carga,
         "projeto_api": lambda c: _projeto(c, "api"), "projeto_front": lambda c: _projeto(c, "front"),
-        "dominios": _dominios, "variaveis": _variaveis, "blob": _blob,
+        "dominios": _dominios, "variaveis": _variaveis, "blob": _blob, "arquivos": _arquivos,
         "deploy_api": lambda c: _deploy(c, "api"),
         "aguardar_api": lambda c: _aguardar(c, "api", lambda x: _deploy(x, "api")),
         "conectar": _conectar, "configuracao": _configuracao,
@@ -445,7 +524,7 @@ _PASSOS_FN: Dict[str, Dict[str, PassoFn]] = {
         "aguardar_front": lambda c: _aguardar(c, "front", lambda x: _deploy_atualizacao(x, "front")),
         "verificar": _verificar,
     },
-    "carga": {"carga": _carga},
+    "carga": {"carga": _carga, "arquivos": _arquivos},
 }
 
 

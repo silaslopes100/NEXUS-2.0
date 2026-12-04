@@ -319,6 +319,9 @@ export interface CursoOrigem {
   nivel_academico: string | null;
   calendario: string | null;
   disciplinas: number;
+  avaliacoes: number;
+  materiais: number;
+  aulas_ava: number;
 }
 
 export interface ParametrosCarga {
@@ -331,6 +334,8 @@ export interface CargaCliente {
   atualizado_em: string | null;
   atualizado_por_nome: string | null;
   origem_configurada: boolean;
+  /** Token do Blob privado da base atual (para copiar os arquivos dos materiais). */
+  origem_arquivos_configurada: boolean;
   /** Por que não dá para executar a carga agora numa instalação existente (null = pode). */
   impedimento_execucao: string | null;
   /** Execução avulsa mais recente (não cancelada), para acompanhar. */
@@ -340,5 +345,7 @@ export interface CargaCliente {
     tipo: 'provisionamento' | 'carga';
     concluido_em: string | null;
     resultado: Record<string, { lidos: number; inseridos: number }>;
+    /** Cópia dos arquivos (null enquanto não terminou). */
+    arquivos: { total: number; copiados: number; falhas: number } | null;
   } | null;
 }

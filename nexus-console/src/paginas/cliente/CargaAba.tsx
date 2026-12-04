@@ -95,6 +95,9 @@ export const CargaAba: React.FC<{ cliente: Cliente }> = ({ cliente }) => {
   const poloEscolhido = polos?.find((p) => p.id === params.polo.polo_id) ?? null;
   const cursosEscolhidos = (cursos ?? []).filter((c) => params.cursos.curso_ids.includes(c.id));
   const totalDisciplinas = cursosEscolhidos.reduce((s, c) => s + Number(c.disciplinas), 0);
+  const totalAvaliacoes = cursosEscolhidos.reduce((s, c) => s + Number(c.avaliacoes), 0);
+  const totalMateriais = cursosEscolhidos.reduce((s, c) => s + Number(c.materiais), 0);
+  const totalAulasAva = cursosEscolhidos.reduce((s, c) => s + Number(c.aulas_ava), 0);
   const totalCalendarios = new Set(cursosEscolhidos.map((c) => c.calendario).filter(Boolean)).size;
 
   const mudar = (novo: ParametrosCarga) => { setParams(novo); setSalvoAgora(false); };
@@ -166,6 +169,13 @@ export const CargaAba: React.FC<{ cliente: Cliente }> = ({ cliente }) => {
           </p>
         )}
         {erroOrigem && <p role="alert" className="text-sm text-red-300">{erroOrigem}</p>}
+        {catalogo.configurada && params.cursos.ativo && !salvo.origem_arquivos_configurada && (
+          <p className="flex items-start gap-2 text-sm text-amber-300">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+            Para copiar os arquivos dos materiais, configure <code>CONSOLE_NEXUS_ORIGEM_BLOB_TOKEN</code> (Blob privado da base atual).
+            Sem ele, o passo de cópia de arquivos para e pede a configuração.
+          </p>
+        )}
         {!cliente.api_url && (
           <p className="text-xs text-slate-500">
             Os parâmetros salvos são aplicados no <Link className="underline" to={rotaCliente(cliente.id, 'provisionamento')}>provisionamento</Link>.
@@ -184,6 +194,12 @@ export const CargaAba: React.FC<{ cliente: Cliente }> = ({ cliente }) => {
                 ))}
               </tbody>
             </table>
+            {salvo.execucao.arquivos && salvo.execucao.arquivos.total > 0 && (
+              <p className={`mt-2 text-xs ${salvo.execucao.arquivos.falhas ? 'text-amber-300' : 'text-slate-300'}`}>
+                Arquivos: {salvo.execucao.arquivos.copiados} de {salvo.execucao.arquivos.total} copiado(s)
+                {salvo.execucao.arquivos.falhas ? ` · ${salvo.execucao.arquivos.falhas} com falha (veja o registro da tarefa)` : ''}.
+              </p>
+            )}
           </div>
         )}
       </section>
@@ -243,6 +259,9 @@ export const CargaAba: React.FC<{ cliente: Cliente }> = ({ cliente }) => {
             contagens={cursosEscolhidos.length ? {
               cursos: `${cursosEscolhidos.length} curso(s)`,
               disciplinas: `${totalDisciplinas} disciplina(s)`,
+              avaliacoes: `${totalAvaliacoes} avaliação(ões), com questões e alternativas`,
+              disciplina_conteudos: `${totalMateriais} material(is)`,
+              ava_aulas: `${totalAulasAva} aula(s) no AVA`,
               calendarios_academicos: `${totalCalendarios} calendário(s)`,
             } : {}} />
           {params.cursos.ativo && (
@@ -266,7 +285,7 @@ export const CargaAba: React.FC<{ cliente: Cliente }> = ({ cliente }) => {
                           <span className="min-w-0">
                             <span className="block truncate text-white">{c.nome}</span>
                             <span className="block text-xs text-slate-500">
-                              {c.disciplinas} disciplina(s){c.modalidade ? ` · ${c.modalidade}` : ''}{c.calendario ? ` · calendário ${c.calendario}` : ''}
+                              {c.disciplinas} disciplina(s) · {c.avaliacoes} avaliação(ões) · {c.materiais} material(is) · {c.aulas_ava} aula(s) no AVA{c.modalidade ? ` · ${c.modalidade}` : ''}{c.calendario ? ` · calendário ${c.calendario}` : ''}
                               {c.status && c.status !== 'ativo' ? ` · ${c.status}` : ''}
                             </span>
                           </span>
@@ -311,7 +330,7 @@ export const CargaAba: React.FC<{ cliente: Cliente }> = ({ cliente }) => {
               <p>
                 Confirma a gravação no banco da instalação em produção?
                 {salvo.parametros.polo.ativo && ' Polo com escolas, usuários, perfis, alunos (matrículas renumeradas no padrão do cliente) e professores.'}
-                {salvo.parametros.cursos.ativo && ` ${salvo.parametros.cursos.curso_ids.length} curso(s) com disciplinas e calendários.`}
+                {salvo.parametros.cursos.ativo && ` ${salvo.parametros.cursos.curso_ids.length} curso(s) com disciplinas, avaliações, conteúdos do AVA e calendários (os arquivos dos materiais e anexos também são copiados).`}
               </p>
               <div className="flex gap-2">
                 <button type="button" className="botao" onClick={() => void executar()} disabled={iniciando}>

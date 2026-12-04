@@ -124,7 +124,7 @@ export const ProvisionamentoAba: React.FC<{ cliente: Cliente; aoMudar: () => voi
           <p className={carga.origem_configurada ? 'text-emerald-300' : 'text-amber-300'}>
             {carga.origem_configurada ? '✓ ' : ''}<Link to={rotaCliente(cliente.id, 'carga')} className="underline">Carga inicial</Link>:{' '}
             {[carga.parametros.polo.ativo && '1 polo com escolas, usuários, alunos e professores',
-              carga.parametros.cursos.ativo && `${carga.parametros.cursos.curso_ids.length} curso(s) com disciplinas`].filter(Boolean).join(' e ')}
+              carga.parametros.cursos.ativo && `${carga.parametros.cursos.curso_ids.length} curso(s) com disciplinas, avaliações e conteúdos`].filter(Boolean).join(' e ')}
             {carga.origem_configurada ? '.' : ' — falta configurar CONSOLE_NEXUS_ORIGEM_DSN.'}
           </p>
         ) : (
