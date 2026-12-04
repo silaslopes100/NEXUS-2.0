@@ -151,6 +151,22 @@ class VercelApi:
     async def definir_env(self, projeto_id: str, env: List[Dict[str, Any]]) -> None:
         await self._chamar("POST", f"/v10/projects/{projeto_id}/env", params={"upsert": "true"}, corpo=env)
 
+    async def ler_env(self, projeto_id: str, chave: str) -> Optional[str]:
+        """Valor (decifrado) de uma variável de Production do projeto; None se não existe.
+
+        Variáveis marcadas como "Sensitive" não podem ser lidas pela API: erro com a explicação.
+        """
+        dados = await self._chamar("GET", f"/v10/projects/{projeto_id}/env")
+        envs = [e for e in dados.get("envs", []) if e.get("key") == chave]
+        env = next((e for e in envs if "production" in (e.get("target") or [])), envs[0] if envs else None)
+        if not env:
+            return None
+        if env.get("type") == "sensitive":
+            raise ErroProvedor("Vercel", f"a variável {chave} está marcada como Sensitive e não pode ser lida pela API. "
+                                         "Recrie-a sem essa opção no projeto da API do cliente.")
+        detalhe = await self._chamar("GET", f"/v1/projects/{projeto_id}/env/{env['id']}")
+        return detalhe.get("value") or None
+
     async def dominios(self, projeto_id: str) -> List[str]:
         dados = await self._chamar("GET", f"/v9/projects/{projeto_id}/domains")
         return [d["name"] for d in dados.get("domains", [])]

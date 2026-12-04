@@ -543,3 +543,26 @@ def resultado_evento_webhook(evento_id: str, resultado: str) -> None:
 def esquecer_evento_webhook(evento_id: str) -> None:
     """Processamento falhou: apaga o registro para o reenvio do Asaas ser processado."""
     _exec("DELETE FROM webhook_eventos WHERE evento_id = %s", (evento_id,))
+
+
+# ------------------------------------------------------------------ carga inicial (rollout por polo)
+
+
+def carga_inicial(cliente_id: str) -> Optional[Dict[str, Any]]:
+    return _um("SELECT c.parametros, c.atualizado_em, o.nome AS atualizado_por_nome FROM cargas_iniciais c "
+               "LEFT JOIN operadores o ON o.id = c.atualizado_por WHERE c.cliente_id = %s", (cliente_id,))
+
+
+def salvar_carga_inicial(cliente_id: str, parametros: Dict[str, Any], operador_id: Optional[str]) -> None:
+    _exec(
+        "INSERT INTO cargas_iniciais (cliente_id, parametros, atualizado_por) VALUES (%s, %s, %s) "
+        "ON CONFLICT (cliente_id) DO UPDATE SET parametros = EXCLUDED.parametros, "
+        "atualizado_por = EXCLUDED.atualizado_por, atualizado_em = now()",
+        (cliente_id, json.dumps(parametros), operador_id),
+    )
+
+
+def cancelar_cargas_com_falha(cliente_id: str) -> None:
+    """Uma execução nova substitui a que falhou (ela leria os mesmos parâmetros salvos)."""
+    _exec("UPDATE jobs SET status = 'cancelado', atualizado_em = now() "
+          "WHERE cliente_id = %s AND tipo = 'carga' AND status = 'falhou'", (cliente_id,))

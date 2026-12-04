@@ -203,8 +203,17 @@ export const turmasApi = {
 
   buscarAlunosDisponiveis: async (turmaId: string, q: string): Promise<AlunoTurma[]> => {
     const { data } = await apiClient.get<AlunoTurma[]>(`/turmas/${turmaId}/alunos-disponiveis`, {
-      params: { q: q || undefined },
+      params: { q: q || undefined, limit: 50 },
     });
+    return data;
+  },
+
+  /** Tudo ou nada: se um aluno não puder entrar (ou faltar vaga), nenhum é matriculado. */
+  matricularAlunos: async (
+    turmaId: string,
+    alunoIds: string[]
+  ): Promise<{ matriculados: number; ja_matriculados: number }> => {
+    const { data } = await apiClient.post(`/turmas/${turmaId}/matricular-alunos`, { aluno_ids: alunoIds });
     return data;
   },
 

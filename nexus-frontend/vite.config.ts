@@ -117,6 +117,11 @@ export default defineConfig(({ mode }) => {
         target: 'http://127.0.0.1:8000',
         changeOrigin: true,
       },
+      // API das aulas ao vivo (as telas do SPA ficam em /professor/ao-vivo e /aluno/ao-vivo).
+      '/ao-vivo': {
+        target: 'http://127.0.0.1:8000',
+        changeOrigin: true,
+      },
       // API do AVA (as telas do SPA ficam em /admin/ava e /aluno/ava, fora deste prefixo).
       '/ava': {
         target: 'http://127.0.0.1:8000',

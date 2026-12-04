@@ -53,9 +53,12 @@ import { FrequenciaUnidadePage } from '@/features/presencas/pages/FrequenciaUnid
 import { DiarioAulasPage } from '@/features/aulas/pages/DiarioAulasPage';
 import { AulasAuditoriaPage } from '@/features/aulas/pages/AulasAuditoriaPage';
 import { CursosPage } from '@/features/cursos/pages/CursosPage';
+import { CursoDetalhePage } from '@/features/cursos/pages/CursoDetalhePage';
 import { DisciplinasPage } from '@/features/cursos/pages/DisciplinasPage';
 import { TransferenciasPage } from '@/features/transferencias/pages/TransferenciasPage';
 import { MinhasDisciplinasPage } from '@/features/alunos/pages/MinhasDisciplinasPage';
+import { AoVivoListaPage } from '@/features/ao_vivo/pages/AoVivoListaPage';
+import { AlunoAoVivoPage } from '@/features/ao_vivo/pages/AlunoAoVivoPage';
 import { RealizarAvaliacaoPage } from '@/features/avaliacoes/pages/RealizarAvaliacaoPage';
 import { SolicitacoesEscolaPage } from '@/features/solicitacoes/pages/SolicitacoesEscolaPage';
 import { SolicitacoesPoloPage } from '@/features/solicitacoes/pages/SolicitacoesPoloPage';
@@ -85,6 +88,11 @@ import { FeedPostPage } from '@/features/comunicacao/pages/FeedPostPage';
 import { ModeracaoFeedPage } from '@/features/comunicacao/pages/ModeracaoFeedPage';
 import { AvisosAdminPage } from '@/features/comunicacao/pages/AvisosAdminPage';
 import { useAuthStore } from '@/stores/authStore';
+
+// O estúdio carrega o pdf.js: fica num pedaço separado do bundle, baixado só ao abrir.
+const EstudioPage = React.lazy(() =>
+  import('@/features/ao_vivo/pages/EstudioPage').then((m) => ({ default: m.EstudioPage })),
+);
 
 const RootRedirect: React.FC = () => {
   const { isAuthenticated, getDashboardPath } = useAuthStore();
@@ -132,6 +140,22 @@ export const AppRoutes: React.FC = () => {
       <Route path="/matricula-ead" element={<RequireModulo modulo="ead_vendas"><VitrineEadPage /></RequireModulo>} />
       <Route path="/matricula-ead/:turmaId" element={<RequireModulo modulo="ead_vendas"><TurmaEadPage /></RequireModulo>} />
 
+      {/* Estúdio ao vivo: tela cheia, fora do layout (o AppLayout é que confere os módulos, então confere aqui) */}
+      <Route
+        path="/professor/ao-vivo/:id"
+        element={
+          <RequireRole roles={['admin', 'professor']}>
+            <RequireModulo modulo="professores">
+              <RequireModulo modulo="ao_vivo">
+                <React.Suspense fallback={<div className="min-h-screen bg-slate-950" />}>
+                  <EstudioPage />
+                </React.Suspense>
+              </RequireModulo>
+            </RequireModulo>
+          </RequireRole>
+        }
+      />
+
       {/* Rotas Protegidas - Layout Principal */}
       <Route element={<AppLayout />}>
         
@@ -146,6 +170,7 @@ export const AppRoutes: React.FC = () => {
           <Route path="/admin/escolas/:escolaId/licencas" element={<LicencasEscolaPage />} />
           <Route path="/admin/professores" element={<ProfessoresPage />} />
           <Route path="/admin/cursos" element={<CursosPage />} />
+          <Route path="/admin/cursos/:cursoId" element={<CursoDetalhePage />} />
           <Route path="/admin/disciplinas" element={<DisciplinasPage />} />
           <Route path="/admin/aulas" element={<AulasAuditoriaPage />} />
           <Route path="/admin/turmas-calendarios" element={<TurmasPage />} />
@@ -200,6 +225,7 @@ export const AppRoutes: React.FC = () => {
         <Route element={<RequireRole roles={['admin', 'polo']} />}>
           <Route path="/polo/dashboard" element={<PoloDashboardPage />} />
           <Route path="/polo/cursos" element={<CursosPage />} />
+          <Route path="/polo/cursos/:cursoId" element={<CursoDetalhePage />} />
           <Route path="/polo/escolas" element={<Navigate to="/polo/escolas/gestao" replace />} />
           <Route path="/polo/escolas/gestao" element={<EscolasPage />} />
           <Route path="/polo/escolas/:escolaId/licencas" element={<LicencasEscolaPage />} />
@@ -221,6 +247,7 @@ export const AppRoutes: React.FC = () => {
         <Route element={<RequireRole roles={['admin', 'escola']} />}>
           <Route path="/escola/dashboard" element={<EscolaDashboardPage />} />
           <Route path="/escola/cursos" element={<CursosPage />} />
+          <Route path="/escola/cursos/:cursoId" element={<CursoDetalhePage />} />
           <Route path="/escola/alunos" element={<AlunosPage />} />
           <Route path="/escola/alunos/:alunoId/ficha" element={<AlunoFichaPage />} />
           <Route path="/escola/turmas" element={<TurmasPage />} />
@@ -255,6 +282,7 @@ export const AppRoutes: React.FC = () => {
           <Route path="/professor/presencas" element={<Navigate to="/professor/aulas" replace />} />
           <Route path="/professor/atas" element={<Navigate to="/professor/aulas" replace />} />
           <Route path="/professor/calendario" element={<ProfessorCalendarioPage />} />
+          <Route path="/professor/ao-vivo" element={<AoVivoListaPage />} />
         </Route>
 
         {/* Módulo Aluno */}
@@ -268,6 +296,7 @@ export const AppRoutes: React.FC = () => {
             <Route path="/aluno/presenca" element={<SemAlunoEad><MinhasPresencasPage /></SemAlunoEad>} />
             <Route path="/aluno/materiais" element={<SemAlunoEad><MateriaisSalaAulaPage /></SemAlunoEad>} />
             <Route path="/aluno/estagio" element={<CentralEstagioAlunoPage />} />
+            <Route path="/aluno/ao-vivo" element={<AlunoAoVivoPage />} />
           </Route>
           <Route element={<RequireAlunoEad />}>
             <Route path="/aluno/ava" element={<AvaHomePage />} />

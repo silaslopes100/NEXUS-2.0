@@ -36,6 +36,7 @@ import {
   MessageSquareWarning,
   Medal,
   Trophy,
+  Radio,
   LucideIcon,
 } from 'lucide-react';
 import { UserRole } from '@/types/auth';
@@ -542,7 +543,18 @@ export const menuByRole: Record<UserRole, MenuGroup[]> = {
           badgeColor: 'emerald',
         },
         {
+<<<<<<< HEAD
           title: 'Materiais para a turma',
+=======
+          title: 'Aulas ao Vivo',
+          path: '/professor/ao-vivo',
+          icon: Radio,
+          badge: 'Novo',
+          badgeColor: 'emerald',
+        },
+        {
+          title: 'Conteúdos AVA',
+>>>>>>> b28650bfbe043b0ba8437f60eda37a60f73dac38
           path: '/professor/conteudos',
           icon: FolderKanban,
         },
@@ -630,6 +642,11 @@ export const menuByRole: Record<UserRole, MenuGroup[]> = {
           title: 'Minhas Disciplinas',
           path: '/aluno/disciplinas',
           icon: BookOpen,
+        },
+        {
+          title: 'Aulas ao Vivo',
+          path: '/aluno/ao-vivo',
+          icon: Radio,
         },
         {
           title: 'Notas & Histórico Unificado',

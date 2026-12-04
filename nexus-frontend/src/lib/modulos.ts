@@ -17,7 +17,8 @@ export type Modulo =
   | 'estagios'
   | 'chat'
   | 'comunicacao'
-  | 'avaliacoes';
+  | 'avaliacoes'
+  | 'ao_vivo';
 
 export type PerfilOpcional = 'polo' | 'escola' | 'professor' | 'financeiro' | 'logistica';
 
@@ -47,6 +48,7 @@ const ROTAS: Array<[RegExp, Modulo]> = [
   [/^\/feed(\/|$)/, 'comunicacao'],
   [/^\/admin\/(feed|avisos)(\/|$)/, 'comunicacao'],
   [/^\/aluno\/avaliacoes(\/|$)/, 'avaliacoes'],
+  [/^\/(professor|aluno)\/ao-vivo(\/|$)/, 'ao_vivo'],
 ];
 
 export function modulosDaRota(caminho: string): Modulo[] {
