@@ -182,7 +182,7 @@ class FichaServiceMixin:
             dados=UsuarioUpdateRequest(
                 perfil_id=dados.perfil_id, perfil_nome=dados.perfil_nome,
                 polo_id=dados.polo_id or "", escola_id=dados.escola_id or "",
-                permissoes=dados.permissoes,
+                permissoes=dados.permissoes, escolas_extras=dados.escolas_extras,
             ),
             actor_user_id=actor_user_id,
             client_ip=client_ip,
@@ -226,6 +226,7 @@ class FichaServiceMixin:
         novos = {
             "polo_id": polo_id, "escola_id": escola_id,
             "valor_hora_aula": dados.valor_hora_aula, "chave_pix": dados.chave_pix, "status": dados.status,
+            "tipo": dados.tipo,
         }
         antes = {k: professor.get(k) for k in novos}
         antes = {k: (str(v) if k in ("polo_id", "escola_id") and v else v) for k, v in antes.items()}

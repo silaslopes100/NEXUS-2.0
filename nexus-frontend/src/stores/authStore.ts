@@ -147,7 +147,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
     const allowedRoles = (Array.isArray(roles) ? roles : [roles]).map(normalizeUserRole);
     return (
-      allowedRoles.includes(currentRole) || (!!user?.tambem_aluno && allowedRoles.includes('aluno'))
+      allowedRoles.includes(currentRole)
+      || (!!user?.tambem_aluno && allowedRoles.includes('aluno'))
+      // Usuário Polo que também atua como Escola (escolas extras no mesmo login).
+      || (!!user?.tambem_escola && allowedRoles.includes('escola'))
     );
   },
 

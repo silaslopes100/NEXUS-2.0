@@ -62,6 +62,9 @@ def check_escola_scope(current_user: UserResponse, escola_id: str) -> None:
     perfil = perfil_do_usuario(current_user)
     if perfil in ("admin", "secretario_geral", "polo"):
         if perfil == "polo":
+            # Usuário Polo que também atua como Escola (usuario_escolas): acesso às escolas extras.
+            if any(str(e.id) == str(escola_id) for e in current_user.escolas_extras):
+                return
             if not current_user.polo_id:
                 raise HTTPException(status.HTTP_403_FORBIDDEN, detail="Usuário Polo sem vínculo")
             escola = get_polos_escolas_repository().get_escola(escola_id)

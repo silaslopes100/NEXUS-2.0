@@ -154,6 +154,7 @@ class AcessoUpdate(BaseModel):
     polo_id: Optional[str] = None
     escola_id: Optional[str] = None
     permissoes: List[str] = Field(default_factory=list)
+    escolas_extras: List[str] = Field(default_factory=list)
 
 
 class VinculoAlunoUpdate(BaseModel):
@@ -176,6 +177,7 @@ class VinculoProfessorUpdate(BaseModel):
     valor_hora_aula: Optional[float] = Field(default=None, ge=0)
     chave_pix: Optional[str] = Field(default=None, max_length=255)
     status: Literal["ativo", "inativo"] = "ativo"
+    tipo: Literal["polo", "ead"] = "polo"
 
     @field_validator("polo_id", "escola_id", "chave_pix")
     @classmethod

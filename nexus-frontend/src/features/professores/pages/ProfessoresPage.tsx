@@ -397,6 +397,11 @@ export const ProfessoresPage: React.FC = () => {
                       >
                         {p.status || 'ativo'}
                       </span>
+                      {p.tipo === 'ead' && (
+                        <span className="ml-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold border border-blue-500/30 bg-blue-500/10 text-blue-300">
+                          EAD
+                        </span>
+                      )}
                     </td>
 
                     <td className="py-3.5 px-4 text-right">

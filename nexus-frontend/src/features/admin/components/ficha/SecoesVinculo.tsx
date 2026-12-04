@@ -7,7 +7,8 @@ import { adminApi } from '@/features/admin/api';
 import { PERMISSOES_LABELS } from '@/features/admin/components/UsuarioFormModal';
 import { polosEscolasApi } from '@/features/polos_escolas/api';
 import { tipoLabel, TipoTransferencia } from '@/features/transferencias/api';
-import { ResumoMetricasUsuario, UsuarioFicha } from '@/types/admin';
+import { EscolaExtra, ResumoMetricasUsuario, UsuarioFicha } from '@/types/admin';
+import { EscolasExtrasPicker } from '@/features/admin/components/EscolasExtrasPicker';
 import { Campo, DadoItem, MetricaCard, SecaoEditavel } from './SecaoEditavel';
 import { MODALIDADE, fmtBRL, fmtNum, formatarData, inputCls, ouNull, rotuloStatus, statusBadge, vazio } from './fichaUtils';
 
@@ -63,7 +64,10 @@ const SelectsUnidade: React.FC<{
 
 const SecaoAcesso: React.FC<{ ficha: UsuarioFicha; aoSalvar: (m: string) => void }> = ({ ficha, aoSalvar }) => {
   const [editando, setEditando] = useState(false);
-  const [f, setF] = useState({ perfil_nome: '', polo_id: '', escola_id: '', permissoes: [] as string[] });
+  const [f, setF] = useState({
+    perfil_nome: '', polo_id: '', escola_id: '', permissoes: [] as string[], escolas_extras: [] as EscolaExtra[],
+  });
+  const ehPolo = (perfil: string) => perfil === 'polo' || perfil === 'coordenador_polo';
   const [perfis, setPerfis] = useState<string[]>([]);
   const [chaves, setChaves] = useState<string[]>(Object.keys(PERMISSOES_LABELS));
 
@@ -86,7 +90,7 @@ const SecaoAcesso: React.FC<{ ficha: UsuarioFicha; aoSalvar: (m: string) => void
       aoEditar={() => {
         setF({
           perfil_nome: ficha.perfil_nome || '', polo_id: ficha.polo_id || '', escola_id: ficha.escola_id || '',
-          permissoes: [...(ficha.permissoes || [])],
+          permissoes: [...(ficha.permissoes || [])], escolas_extras: [...(ficha.escolas_extras || [])],
         });
         setEditando(true);
       }}
@@ -94,6 +98,7 @@ const SecaoAcesso: React.FC<{ ficha: UsuarioFicha; aoSalvar: (m: string) => void
         await adminApi.salvarSecaoFicha(ficha.id, 'acesso', {
           perfil_nome: f.perfil_nome, polo_id: ouNull(f.polo_id), escola_id: ouNull(f.escola_id),
           permissoes: f.permissoes,
+          escolas_extras: ehPolo(f.perfil_nome) ? f.escolas_extras.map((e) => e.id) : [],
         });
         setEditando(false);
         aoSalvar('Acesso e permissões atualizados.');
@@ -105,6 +110,12 @@ const SecaoAcesso: React.FC<{ ficha: UsuarioFicha; aoSalvar: (m: string) => void
             <DadoItem icon={<MapPin className="w-3 h-3" />} label="Polo" value={vazio(ficha.polo_nome)} />
             <DadoItem icon={<Building2 className="w-3 h-3" />} label="Escola" value={vazio(ficha.escola_nome)} />
           </div>
+          {(ficha.escolas_extras || []).length > 0 && (
+            <div>
+              <p className="text-[11px] font-semibold text-slate-400 mb-1">Também acessa como Escola</p>
+              <EscolasExtrasPicker value={ficha.escolas_extras || []} onChange={() => undefined} disabled />
+            </div>
+          )}
           <div className="flex flex-wrap gap-1.5">
             {(ficha.permissoes || []).length === 0 && <span className="text-xs text-slate-500">Sem permissões extras.</span>}
             {(ficha.permissoes || []).map((p) => (
@@ -130,6 +141,12 @@ const SecaoAcesso: React.FC<{ ficha: UsuarioFicha; aoSalvar: (m: string) => void
             <SelectsUnidade ativo={editando} poloId={f.polo_id} escolaId={f.escola_id}
               onChange={(polo_id, escola_id) => setF({ ...f, polo_id, escola_id })} />
           </div>
+          {ehPolo(f.perfil_nome) && (
+            <div className="space-y-1">
+              <p className="text-xs font-semibold text-slate-300">Também acessa como Escola</p>
+              <EscolasExtrasPicker value={f.escolas_extras} onChange={(escolas_extras) => setF({ ...f, escolas_extras })} />
+            </div>
+          )}
           <fieldset>
             <legend className="text-xs font-semibold text-slate-300 mb-2">Permissões</legend>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
@@ -264,7 +281,10 @@ const SecaoProfessor: React.FC<{ ficha: UsuarioFicha; resumo: ResumoMetricasUsua
   const prof = ficha.professor!;
   const m = resumo?.professor;
   const [editando, setEditando] = useState(false);
-  const [f, setF] = useState({ polo_id: '', escola_id: '', valor_hora_aula: '', chave_pix: '', status: 'ativo' as 'ativo' | 'inativo' });
+  const [f, setF] = useState({
+    polo_id: '', escola_id: '', valor_hora_aula: '', chave_pix: '',
+    status: 'ativo' as 'ativo' | 'inativo', tipo: 'polo' as 'polo' | 'ead',
+  });
   return (
     <SecaoEditavel
       titulo="Vínculo de professor"
@@ -274,6 +294,7 @@ const SecaoProfessor: React.FC<{ ficha: UsuarioFicha; resumo: ResumoMetricasUsua
           polo_id: prof.polo_id || '', escola_id: prof.escola_id || '',
           valor_hora_aula: prof.valor_hora_aula != null ? String(prof.valor_hora_aula) : '',
           chave_pix: prof.chave_pix || '', status: prof.status === 'inativo' ? 'inativo' : 'ativo',
+          tipo: prof.tipo === 'ead' ? 'ead' : 'polo',
         });
         setEditando(true);
       }}
@@ -282,6 +303,7 @@ const SecaoProfessor: React.FC<{ ficha: UsuarioFicha; resumo: ResumoMetricasUsua
         await adminApi.salvarSecaoFicha(ficha.id, 'vinculo-professor', {
           polo_id: ouNull(f.polo_id), escola_id: ouNull(f.escola_id),
           valor_hora_aula: valor ? Number(valor) : null, chave_pix: ouNull(f.chave_pix), status: f.status,
+          tipo: f.tipo,
         });
         setEditando(false);
         aoSalvar('Vínculo de professor atualizado.');
@@ -293,6 +315,7 @@ const SecaoProfessor: React.FC<{ ficha: UsuarioFicha; resumo: ResumoMetricasUsua
             <DadoItem icon={<Building2 className="w-3 h-3" />} label="Escola" value={vazio(prof.escola_nome)} />
             <DadoItem icon={<Wallet className="w-3 h-3" />} label="Hora-aula" value={fmtBRL(prof.valor_hora_aula)} />
             <DadoItem label="Chave PIX" value={vazio(prof.chave_pix)} />
+            <DadoItem label="Tipo" value={prof.tipo === 'ead' ? 'EAD (edita o AVA)' : 'Polo (presencial)'} />
             <DadoItem label="Situação" value={
               <span className={`px-2 py-0.5 rounded-full text-[11px] border ${statusBadge(prof.status)}`}>{rotuloStatus(prof.status)}</span>
             } />
@@ -351,6 +374,12 @@ const SecaoProfessor: React.FC<{ ficha: UsuarioFicha; resumo: ResumoMetricasUsua
           </Campo>
           <Campo label="Chave PIX">
             <input className={inputCls} maxLength={255} value={f.chave_pix} onChange={(e) => setF({ ...f, chave_pix: e.target.value })} />
+          </Campo>
+          <Campo label="Tipo de professor">
+            <select className={inputCls} value={f.tipo} onChange={(e) => setF({ ...f, tipo: e.target.value as 'polo' | 'ead' })}>
+              <option value="polo">Polo (presencial)</option>
+              <option value="ead">EAD (edita o AVA)</option>
+            </select>
           </Campo>
           <Campo label="Situação no Corpo Docente">
             <select className={inputCls} value={f.status} onChange={(e) => setF({ ...f, status: e.target.value as 'ativo' | 'inativo' })}>

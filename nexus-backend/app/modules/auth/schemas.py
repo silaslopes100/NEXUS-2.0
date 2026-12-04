@@ -45,6 +45,19 @@ class UserResponse(BaseModel):
     aluno_desistente: bool = False
     # Aluno com modalidade EAD: único perfil com acesso ao AVA (Sala de Aula Virtual).
     aluno_ead: bool = False
+    # Professor: 'polo' (presencial) ou 'ead' (edita o conteúdo do AVA). None para outros perfis.
+    professor_tipo: Optional[str] = None
+    # Usuário Polo que também atua como Escola: escolas acessíveis além da principal.
+    escolas_extras: List["EscolaExtra"] = Field(default_factory=list)
+    tambem_escola: bool = False
+
+
+class EscolaExtra(BaseModel):
+    id: str
+    nome: Optional[str] = None
+
+
+UserResponse.model_rebuild()
 
 
 class LoginRequest(BaseModel):
