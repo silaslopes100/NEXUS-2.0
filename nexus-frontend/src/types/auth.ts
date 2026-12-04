@@ -31,6 +31,11 @@ export interface User {
   aluno_desistente?: boolean;
   /** Aluno da modalidade EAD: único perfil com acesso à Sala de Aula Virtual (AVA). */
   aluno_ead?: boolean;
+  /** Professor: 'polo' (presencial) ou 'ead' (edita o conteúdo do AVA). */
+  professor_tipo?: 'polo' | 'ead' | null;
+  /** Usuário Polo que também atua como Escola: escolas acessíveis no mesmo login. */
+  escolas_extras?: { id: string; nome?: string | null }[];
+  tambem_escola?: boolean;
 }
 
 export interface LoginResponse {

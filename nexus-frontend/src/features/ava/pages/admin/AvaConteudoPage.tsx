@@ -24,8 +24,13 @@ const salvarCurso = (id: string) => {
   }
 };
 
+interface Props {
+  /** Raiz das rotas do editor (admin: /admin/ava; professor EAD: /professor/ava). */
+  base?: string;
+}
+
 /** Gestor de Conteúdo EAD: escolhe o curso e a disciplina para montar Capítulos e Aulas. */
-export const AvaConteudoPage: React.FC = () => {
+export const AvaConteudoPage: React.FC<Props> = ({ base = '/admin/ava' }) => {
   const navigate = useNavigate();
   const [cursos, setCursos] = useState<Curso[]>([]);
   const [cursoId, setCursoId] = useState(lerCursoSalvo);
@@ -145,7 +150,7 @@ export const AvaConteudoPage: React.FC = () => {
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {filtradas.map((d) => (
-            <button key={d.id} type="button" onClick={() => navigate(`/admin/ava/disciplinas/${d.id}`)}
+            <button key={d.id} type="button" onClick={() => navigate(`${base}/disciplinas/${d.id}`)}
               className="group flex flex-col overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/60 text-left transition hover:-translate-y-0.5 hover:border-nexus-yellow/60 hover:shadow-nexus-glow">
               <div className="relative aspect-[16/7] w-full bg-gradient-to-br from-blue-900/60 via-slate-900 to-slate-950">
                 {d.capa_url ? (

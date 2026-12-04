@@ -894,8 +894,8 @@ class PostgresProfessoresRepository:
                 INSERT INTO professores (
                     id, usuario_id, polo_id, escola_id, materias, data_inicio,
                     quantidade_aulas, horas_totais, valor_hora_aula, pix,
-                    conteudo_programatico, status, criado_em, atualizado_em
-                ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'ativo', now(), now())
+                    conteudo_programatico, tipo, status, criado_em, atualizado_em
+                ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'ativo', now(), now())
                 """,
                 (
                     new_id,
@@ -909,6 +909,7 @@ class PostgresProfessoresRepository:
                     data.get("valor_hora_aula"),
                     data.get("pix"),
                     data.get("conteudo_programatico"),
+                    data.get("tipo") or "polo",
                 ),
             )
             self._sync_disciplina_ids(cur, new_id, data.get("disciplina_ids") or [])

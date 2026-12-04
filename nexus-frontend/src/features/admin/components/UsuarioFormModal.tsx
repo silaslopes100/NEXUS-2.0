@@ -13,7 +13,8 @@ import {
 } from 'lucide-react';
 import { adminApi } from '@/features/admin/api';
 import { polosEscolasApi } from '@/features/polos_escolas/api';
-import { UsuarioAdmin } from '@/types/admin';
+import { EscolaExtra, UsuarioAdmin } from '@/types/admin';
+import { EscolasExtrasPicker } from '@/features/admin/components/EscolasExtrasPicker';
 import { PoloItem, EscolaItem } from '@/types/polos';
 import { useModuloAtivo, usePerfilAtivoFn } from '@/stores/instalacaoStore';
 
@@ -85,6 +86,7 @@ export const UsuarioFormModal: React.FC<UsuarioFormModalProps> = ({
     polo_id: '',
     escola_id: '',
     permissoes: [] as string[],
+    escolas_extras: [] as EscolaExtra[],
   });
 
   const [isSaving, setIsSaving] = useState(false);
@@ -120,6 +122,7 @@ export const UsuarioFormModal: React.FC<UsuarioFormModalProps> = ({
         polo_id: editingUser.polo_id || '',
         escola_id: editingUser.escola_id || '',
         permissoes: editingUser.permissoes || [],
+        escolas_extras: editingUser.escolas_extras || [],
       });
     } else {
       setFormData({
@@ -135,8 +138,31 @@ export const UsuarioFormModal: React.FC<UsuarioFormModalProps> = ({
         polo_id: '',
         escola_id: '',
         permissoes: [...DEFAULT_PERMISSOES],
+        escolas_extras: [],
       });
     }
+  }, [open, editingUser]);
+
+  // A listagem não traz as escolas extras: busca o usuário completo ao editar.
+  const [extrasProntos, setExtrasProntos] = useState(true);
+  useEffect(() => {
+    if (!open || !editingUser || editingUser.escolas_extras) {
+      setExtrasProntos(true);
+      return;
+    }
+    let ativo = true;
+    setExtrasProntos(false);
+    adminApi
+      .getUsuario(editingUser.id)
+      .then((u) => {
+        if (!ativo) return;
+        setFormData((prev) => ({ ...prev, escolas_extras: u.escolas_extras || [] }));
+        setExtrasProntos(true);
+      })
+      .catch(() => undefined);
+    return () => {
+      ativo = false;
+    };
   }, [open, editingUser]);
 
   // Carrega perfis, permissões e polos
@@ -207,6 +233,8 @@ export const UsuarioFormModal: React.FC<UsuarioFormModalProps> = ({
     }));
   };
 
+  const ehPolo = formData.perfil_nome === 'polo' || formData.perfil_nome === 'coordenador_polo';
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSaving(true);
@@ -228,6 +256,8 @@ export const UsuarioFormModal: React.FC<UsuarioFormModalProps> = ({
           polo_id: formData.polo_id,
           escola_id: formData.escola_id,
           permissoes: formData.permissoes,
+          // Sem as escolas extras carregadas, não envia (o backend mantém as atuais).
+          escolas_extras: !extrasProntos ? undefined : ehPolo ? formData.escolas_extras.map((e) => e.id) : [],
         });
         onSaved(`Usuário ${formData.nome} atualizado com sucesso!`);
       } else {
@@ -249,6 +279,7 @@ export const UsuarioFormModal: React.FC<UsuarioFormModalProps> = ({
           polo_id: formData.polo_id || undefined,
           escola_id: formData.escola_id || undefined,
           permissoes: formData.permissoes,
+          escolas_extras: ehPolo ? formData.escolas_extras.map((e) => e.id) : [],
         });
         onSaved(`Novo usuário ${formData.nome} cadastrado com sucesso!`);
       }
@@ -437,6 +468,19 @@ export const UsuarioFormModal: React.FC<UsuarioFormModalProps> = ({
                     ))}
                   </select>
                 </div>
+                {ehPolo && (
+                  <div className="space-y-1 sm:col-span-2">
+                    <label className="text-xs font-semibold text-slate-300">Também acessa como Escola</label>
+                    <p className="text-[11px] text-slate-500">
+                      As escolas abaixo aparecem na "Área da Escola" deste usuário, no mesmo login.
+                    </p>
+                    <EscolasExtrasPicker
+                      disabled={!extrasProntos}
+                      value={formData.escolas_extras}
+                      onChange={(escolas_extras) => setFormData({ ...formData, escolas_extras })}
+                    />
+                  </div>
+                )}
                 </>)}
               </div>
             </section>

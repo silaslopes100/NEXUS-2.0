@@ -1,6 +1,7 @@
 """Camada de serviço contendo as regras de negócio de autenticação."""
 from __future__ import annotations
 
+import json
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional
 
@@ -52,6 +53,9 @@ class AuthService:
                 nome=user_data["perfil_nome"],
                 descricao=user_data.get("perfil_descricao"),
             )
+        escolas_extras = user_data.get("escolas_extras") or []
+        if isinstance(escolas_extras, str):
+            escolas_extras = json.loads(escolas_extras)
         return UserResponse(
             id=str(user_data["id"]),
             nome=user_data.get("nome", ""),
@@ -75,6 +79,13 @@ class AuthService:
             aluno_ead=(
                 perfil_canonico(user_data.get("perfil_nome")) == "aluno" and bool(user_data.get("aluno_ead"))
             ),
+            professor_tipo=(
+                (user_data.get("professor_tipo") or "polo")
+                if perfil_canonico(user_data.get("perfil_nome")) == "professor"
+                else None
+            ),
+            escolas_extras=escolas_extras,
+            tambem_escola=perfil_canonico(user_data.get("perfil_nome")) == "polo" and bool(escolas_extras),
         )
 
     def login(

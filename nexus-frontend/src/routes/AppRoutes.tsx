@@ -45,6 +45,8 @@ import { CalendariosPage } from '@/features/carga_horaria/pages/CalendariosPage'
 import { ProfessoresPage } from '@/features/professores/pages/ProfessoresPage';
 import { MinhasDisciplinasPage as MinhasDisciplinasProfessorPage } from '@/features/professores/pages/MinhasDisciplinasPage';
 import { MinhasConteudosPage as MinhasConteudosProfessorPage } from '@/features/professores/pages/MinhasConteudosPage';
+import { MaterialApoioPage } from '@/features/professores/pages/MaterialApoioPage';
+import { RequireProfessorEad } from '@/components/guards/RequireProfessorEad';
 import { PresencasPage } from '@/features/presencas/pages/PresencasPage';
 import { MinhasPresencasPage } from '@/features/presencas/pages/MinhasPresencasPage';
 import { FrequenciaUnidadePage } from '@/features/presencas/pages/FrequenciaUnidadePage';
@@ -93,6 +95,20 @@ const RootRedirect: React.FC = () => {
 };
 
 /** Player do AVA no modo treinamento (mesma experiência da Sala de Aula Virtual). */
+/** Player do AVA em leitura para o Material de Apoio do professor. */
+const rotasMaterialApoio = (disciplinaId: string) => ({
+  base: `/professor/material-apoio/disciplinas/${disciplinaId}`,
+  voltar: '/professor/material-apoio',
+  rotuloVoltar: 'Voltar ao Material de Apoio',
+  aviso: 'Material de Apoio: consulta do conteúdo do AVA, sem travas e sem gravar progresso.',
+});
+
+/** Prévia do editor do professor EAD (inclui rascunhos). */
+const rotasPreviaProfessorAva = (disciplinaId: string) => ({
+  base: `/professor/ava/disciplinas/${disciplinaId}/previa`,
+  voltar: `/professor/ava/disciplinas/${disciplinaId}`,
+});
+
 const TreinamentoPlayer: React.FC<{ previa?: boolean }> = ({ previa }) => (
   <AvaDisciplinaPage modo="treinamento" previa={previa} api={treinamentoPlayerApi} onBaixarCertificado={treinamentosApi.baixarCertificado} />
 );
@@ -223,6 +239,16 @@ export const AppRoutes: React.FC = () => {
           <Route path="/professor/dashboard" element={<ProfessorDashboardPage />} />
           <Route path="/professor/disciplinas" element={<MinhasDisciplinasProfessorPage />} />
           <Route path="/professor/conteudos" element={<MinhasConteudosProfessorPage />} />
+          <Route path="/professor/material-apoio" element={<MaterialApoioPage />} />
+          <Route path="/professor/material-apoio/disciplinas/:disciplinaId" element={<AvaDisciplinaPage previa rotas={rotasMaterialApoio} />} />
+          <Route path="/professor/material-apoio/disciplinas/:disciplinaId/aulas/:aulaId" element={<AvaDisciplinaPage previa rotas={rotasMaterialApoio} />} />
+          {/* Professor AVA (tipo EAD): editor de conteúdo, sem configurações de preço/publicação */}
+          <Route element={<RequireProfessorEad />}>
+            <Route path="/professor/ava" element={<AvaConteudoPage base="/professor/ava" />} />
+            <Route path="/professor/ava/disciplinas/:disciplinaId" element={<AvaDisciplinaEditorPage base="/professor/ava" podeConfigurar={false} />} />
+            <Route path="/professor/ava/disciplinas/:disciplinaId/previa" element={<AvaDisciplinaPage previa rotas={rotasPreviaProfessorAva} />} />
+            <Route path="/professor/ava/disciplinas/:disciplinaId/previa/aulas/:aulaId" element={<AvaDisciplinaPage previa rotas={rotasPreviaProfessorAva} />} />
+          </Route>
           <Route path="/professor/notas" element={<NotasProfessorPage />} />
           <Route path="/professor/aulas" element={<DiarioAulasPage />} />
           {/* Presença e atas agora vivem no Diário de Aulas */}
