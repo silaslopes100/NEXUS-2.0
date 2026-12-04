@@ -176,6 +176,18 @@ export interface AvisoPayload {
   cor_destaque?: string | null;
   largura: LarguraAviso;
   midias: AvisoMidiaPayload[];
+  /** Ao salvar, envia também a mensagem no Chat (como Admin) para cada destinatário. */
+  disparar_chat?: boolean;
+}
+
+export interface DisparoChat {
+  id: string;
+  enviado_em: string;
+  total: number;
+  enviados: number;
+  status: 'processando' | 'concluido' | 'erro';
+  erro?: string | null;
+  enviado_por_nome?: string | null;
 }
 
 export interface AvisoPopup {
@@ -286,6 +298,10 @@ export const avisosApi = {
     apiClient.get<EstatisticasAviso>(`${A}/${id}/estatisticas`, { params: { offset } }).then((r) => r.data),
   buscarUsuarios: (q: string) =>
     apiClient.get<UsuarioBusca[]>(`${A}/usuarios/busca`, { params: { q } }).then((r) => r.data),
+  /** Envia o aviso no Chat (como Admin) para cada destinatário; chamar de novo = "Enviar novamente". */
+  dispararChat: (id: string) => apiClient.post<DisparoChat>(`${A}/${id}/disparar-chat`).then((r) => r.data),
+  disparosChat: (id: string) =>
+    apiClient.get<{ itens: DisparoChat[] }>(`${A}/${id}/disparos-chat`).then((r) => r.data.itens),
   pendentes: () => apiClient.get<AvisoPopup[]>(`${A}/pendentes`).then((r) => r.data),
   visualizado: (id: string) => apiClient.post(`${A}/${id}/visualizado`),
   confirmar: (id: string) => apiClient.post(`${A}/${id}/confirmar`),

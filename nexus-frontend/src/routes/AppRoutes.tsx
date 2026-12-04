@@ -44,7 +44,6 @@ import { NovaTurmaPage } from '@/features/turmas/pages/NovaTurmaPage';
 import { CalendariosPage } from '@/features/carga_horaria/pages/CalendariosPage';
 import { ProfessoresPage } from '@/features/professores/pages/ProfessoresPage';
 import { MinhasDisciplinasPage as MinhasDisciplinasProfessorPage } from '@/features/professores/pages/MinhasDisciplinasPage';
-import { MinhasConteudosPage as MinhasConteudosProfessorPage } from '@/features/professores/pages/MinhasConteudosPage';
 import { MaterialApoioPage } from '@/features/professores/pages/MaterialApoioPage';
 import { RequireProfessorEad } from '@/components/guards/RequireProfessorEad';
 import { PresencasPage } from '@/features/presencas/pages/PresencasPage';
@@ -59,6 +58,7 @@ import { TransferenciasPage } from '@/features/transferencias/pages/Transferenci
 import { MinhasDisciplinasPage } from '@/features/alunos/pages/MinhasDisciplinasPage';
 import { AoVivoListaPage } from '@/features/ao_vivo/pages/AoVivoListaPage';
 import { AlunoAoVivoPage } from '@/features/ao_vivo/pages/AlunoAoVivoPage';
+import { IncluirAvaPage } from '@/features/ao_vivo/pages/IncluirAvaPage';
 import { RealizarAvaliacaoPage } from '@/features/avaliacoes/pages/RealizarAvaliacaoPage';
 import { SolicitacoesEscolaPage } from '@/features/solicitacoes/pages/SolicitacoesEscolaPage';
 import { SolicitacoesPoloPage } from '@/features/solicitacoes/pages/SolicitacoesPoloPage';
@@ -140,9 +140,12 @@ export const AppRoutes: React.FC = () => {
       <Route path="/matricula-ead" element={<RequireModulo modulo="ead_vendas"><VitrineEadPage /></RequireModulo>} />
       <Route path="/matricula-ead/:turmaId" element={<RequireModulo modulo="ead_vendas"><TurmaEadPage /></RequireModulo>} />
 
-      {/* Estúdio ao vivo: tela cheia, fora do layout (o AppLayout é que confere os módulos, então confere aqui) */}
+      {/* Estúdio ao vivo: tela cheia, fora do layout (o AppLayout é que confere os módulos, então confere aqui).
+          O Admin usa o mesmo estúdio pelo painel Admin. */}
+      {['/professor/ao-vivo/:id', '/admin/ao-vivo/:id'].map((caminho) => (
       <Route
-        path="/professor/ao-vivo/:id"
+        key={caminho}
+        path={caminho}
         element={
           <RequireRole roles={['admin', 'professor']}>
             <RequireModulo modulo="professores">
@@ -155,6 +158,7 @@ export const AppRoutes: React.FC = () => {
           </RequireRole>
         }
       />
+      ))}
 
       {/* Rotas Protegidas - Layout Principal */}
       <Route element={<AppLayout />}>
@@ -200,6 +204,9 @@ export const AppRoutes: React.FC = () => {
           <Route path="/admin/treinamentos/:disciplinaId/previa" element={<TreinamentoPlayer previa />} />
           <Route path="/admin/treinamentos/:disciplinaId/previa/aulas/:aulaId" element={<TreinamentoPlayer previa />} />
           <Route path="/admin/avisos" element={<AvisosAdminPage />} />
+          {/* Aulas ao vivo pelo painel Admin (o estúdio, em tela cheia, fica fora do layout) */}
+          <Route path="/admin/ao-vivo" element={<AoVivoListaPage />} />
+          <Route path="/admin/ao-vivo/:id/incluir-ava" element={<IncluirAvaPage />} />
         </Route>
 
         {/* Módulo 2.4 — Financeiro (admin + perfil financeiro; o backend restringe por área) */}
@@ -265,7 +272,8 @@ export const AppRoutes: React.FC = () => {
         <Route element={<RequireRole roles={['admin', 'professor']} />}>
           <Route path="/professor/dashboard" element={<ProfessorDashboardPage />} />
           <Route path="/professor/disciplinas" element={<MinhasDisciplinasProfessorPage />} />
-          <Route path="/professor/conteudos" element={<MinhasConteudosProfessorPage />} />
+          {/* "Materiais para a turma" agora vive só no Diário de Aulas */}
+          <Route path="/professor/conteudos" element={<Navigate to="/professor/aulas" replace />} />
           <Route path="/professor/material-apoio" element={<MaterialApoioPage />} />
           <Route path="/professor/material-apoio/disciplinas/:disciplinaId" element={<AvaDisciplinaPage previa rotas={rotasMaterialApoio} />} />
           <Route path="/professor/material-apoio/disciplinas/:disciplinaId/aulas/:aulaId" element={<AvaDisciplinaPage previa rotas={rotasMaterialApoio} />} />
@@ -275,6 +283,8 @@ export const AppRoutes: React.FC = () => {
             <Route path="/professor/ava/disciplinas/:disciplinaId" element={<AvaDisciplinaEditorPage base="/professor/ava" podeConfigurar={false} />} />
             <Route path="/professor/ava/disciplinas/:disciplinaId/previa" element={<AvaDisciplinaPage previa rotas={rotasPreviaProfessorAva} />} />
             <Route path="/professor/ava/disciplinas/:disciplinaId/previa/aulas/:aulaId" element={<AvaDisciplinaPage previa rotas={rotasPreviaProfessorAva} />} />
+            {/* Aula ao vivo finalizada -> aula do AVA */}
+            <Route path="/professor/ao-vivo/:id/incluir-ava" element={<IncluirAvaPage />} />
           </Route>
           <Route path="/professor/notas" element={<NotasProfessorPage />} />
           <Route path="/professor/aulas" element={<DiarioAulasPage />} />
@@ -325,12 +335,11 @@ export const AppRoutes: React.FC = () => {
         >
           <Route path="/feed" element={<FeedPage />} />
           <Route path="/feed/:postId" element={<FeedPostPage />} />
+          {/* Aulas ao vivo abertas a todos (e, para aluno, as da turma) */}
+          <Route path="/ao-vivo" element={<AlunoAoVivoPage />} />
         </Route>
-        <Route
-          element={<RequireRole roles={['admin', 'polo', 'escola', 'professor', 'financeiro', 'logistica']} />}
-        >
-          <Route path="/feed/moderacao" element={<ModeracaoFeedPage />} />
-        </Route>
+        {/* Moderação do Feed: só o Admin (tela em /admin/feed/moderacao) */}
+        <Route path="/feed/moderacao" element={<Navigate to="/admin/feed/moderacao" replace />} />
 
         {/* Treinamentos (Polos, Escolas e Professores) */}
         <Route element={<RequireRole roles={['polo', 'escola', 'professor']} />}>

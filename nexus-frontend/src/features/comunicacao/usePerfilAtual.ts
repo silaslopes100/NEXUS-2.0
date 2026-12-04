@@ -13,7 +13,7 @@ export const usePerfilAtual = () => {
     papel,
     admin: papel === 'admin',
     podePublicar: PERFIS_PUBLICAR.includes(papel),
-    /** Rota da tela de moderação do perfil. */
-    rotaModeracao: papel === 'admin' ? '/admin/feed/moderacao' : '/feed/moderacao',
+    /** Tela de moderação do Feed: só o Admin. */
+    rotaModeracao: '/admin/feed/moderacao',
   };
 };

@@ -18,6 +18,8 @@ export const ProfessorDashboardPage: React.FC = () => {
   const periodo = useMemo(() => resolverPeriodo(filtros), [filtros]);
   const [detalhe, setDetalhe] = useState<ProfessorDetalhe | null>(null);
   const [versao, setVersao] = useState(0);
+  // Professor EAD não usa o Diário: a presença é o avanço do aluno no AVA.
+  const professorEad = user?.professor_tipo === 'ead';
 
   return (
     <div className="max-w-7xl space-y-6">
@@ -26,13 +28,13 @@ export const ProfessorDashboardPage: React.FC = () => {
         subtitulo="Suas aulas e horas, presença por matéria, atas, materiais e chamadas no período escolhido."
         onRecarregar={() => setVersao((v) => v + 1)}
       >
-        <Link to="/professor/aulas" className="flex items-center gap-1.5 rounded-xl bg-nexus-yellow px-4 py-2.5 text-xs font-bold text-ink shadow-lg hover:bg-nexus-yellow-hover">
+        {!professorEad && <Link to="/professor/aulas" className="flex items-center gap-1.5 rounded-xl bg-nexus-yellow px-4 py-2.5 text-xs font-bold text-ink shadow-lg hover:bg-nexus-yellow-hover">
           <ClipboardList className="h-4 w-4" /> Diário de Aulas
-        </Link>
+        </Link>}
       </Banner>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <Secao icone={CalendarClock} titulo="Próximas aulas" subtitulo="Próximos 7 dias" to="/professor/aulas" acao="Registrar aula">
+        <Secao icone={CalendarClock} titulo="Próximas aulas" subtitulo="Próximos 7 dias" to={professorEad ? undefined : '/professor/aulas'} acao={professorEad ? undefined : 'Registrar aula'}>
           {!detalhe ? <p className="text-sm text-slate-500">Carregando...</p> : detalhe.proximas_aulas.length === 0 ? <Vazio>Nenhuma aula prevista para os próximos 7 dias.</Vazio> : (
             <ul className="max-h-80 space-y-1.5 overflow-y-auto pr-1">
               {detalhe.proximas_aulas.map((a) => (

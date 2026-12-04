@@ -31,18 +31,22 @@ _SELECT_VINCULO = """
 _VINCULO_ATIVO = "pd.ativo AND t.cancelada_em IS NULL"
 
 _SELECT_AULA = """
-    SELECT a.id::text AS id, a.professor_disciplina_id::text AS vinculo_id,
-           a.turma_id::text AS turma_id, t.nome AS turma_nome,
+    SELECT a.id::text AS id, a.publico, a.professor_disciplina_id::text AS vinculo_id,
+           a.turma_id::text AS turma_id, COALESCE(t.nome, 'Todos os alunos') AS turma_nome,
            a.disciplina_id::text AS disciplina_id, d.nome AS disciplina_nome,
            a.professor_id::text AS professor_id, pr.usuario_id::text AS professor_usuario_id,
            TRIM(CONCAT_WS(' ', u.nome, u.sobrenome)) AS professor_nome,
-           a.titulo, a.status, a.youtube_url, a.iniciada_em, a.encerrada_em, a.criado_em
+           a.titulo, a.status, a.youtube_url, a.iniciada_em, a.encerrada_em, a.criado_em,
+           a.ava_aula_id::text AS ava_aula_id
       FROM aulas_ao_vivo a
-      JOIN turmas t ON t.id = a.turma_id
+      LEFT JOIN turmas t ON t.id = a.turma_id
       JOIN disciplinas d ON d.id = a.disciplina_id
-      JOIN professores pr ON pr.id = a.professor_id
+      LEFT JOIN professores pr ON pr.id = a.professor_id
       LEFT JOIN usuarios u ON u.id = pr.usuario_id
 """
+
+# Aula aberta ("Todos os alunos") no ar: qualquer usuário logado assiste.
+_ABERTA_NO_AR = "(a.publico = 'todos' AND a.status = 'ao_vivo')"
 
 _SELECT_SLIDE = """
     SELECT id::text AS id, turma_id::text AS turma_id, enviado_por::text AS enviado_por, nome,
@@ -60,19 +64,27 @@ class AoVivoRepositoryInterface(Protocol):
 
     def leciona_na_turma(self, usuario_id: str, turma_id: str) -> bool: ...
 
+    def disciplina_ativa(self, disciplina_id: str) -> Optional[Linha]: ...
+
     def criar_aula(self, dados: Linha) -> str: ...
 
     def obter_aula(self, aula_id: str) -> Optional[Linha]: ...
 
-    def listar_aulas(self, usuario_id: Optional[str], limite: int) -> List[Linha]: ...
+    def listar_aulas(self, usuario_id: Optional[str], limite: int) -> List[Linha]:
+        """Aulas do professor (usuario_id) + abertas no ar; None (admin): todas."""
+        ...
 
     def atualizar_aula(self, aula_id: str, campos: Linha) -> None:
         """Atualiza campos; 409 se a mudança puser no ar uma segunda aula da turma."""
         ...
 
-    def aulas_no_ar_do_aluno(self, usuario_id: str) -> List[Linha]: ...
+    def aulas_no_ar(self, usuario_id: str, aluno: bool) -> List[Linha]:
+        """Aulas abertas no ar + (aluno) as das turmas em que está matriculado."""
+        ...
 
-    def listar_slides(self, turma_id: str) -> List[Linha]: ...
+    def listar_slides(self, turma_id: Optional[str], enviado_por: str) -> List[Linha]:
+        """Slides da turma; sem turma (aula aberta), os enviados por `enviado_por`."""
+        ...
 
     def criar_slide(self, dados: Linha) -> str: ...
 
@@ -109,12 +121,18 @@ class PostgresAoVivoRepository:
                         (turma_id, usuario_id))
             return cur.fetchone() is not None
 
+    def disciplina_ativa(self, disciplina_id: str) -> Optional[Linha]:
+        with get_db_cursor() as cur:
+            cur.execute("SELECT id::text AS id, nome FROM disciplinas WHERE id = %s AND ativo", (disciplina_id,))
+            r = cur.fetchone()
+            return dict(r) if r else None
+
     def criar_aula(self, dados: Linha) -> str:
         with get_db_cursor() as cur:
             cur.execute("""INSERT INTO aulas_ao_vivo (professor_disciplina_id, turma_id, disciplina_id, professor_id,
-                                                      criado_por, titulo)
+                                                      criado_por, titulo, publico)
                            VALUES (%(vinculo_id)s, %(turma_id)s, %(disciplina_id)s, %(professor_id)s,
-                                   %(criado_por)s, %(titulo)s)
+                                   %(criado_por)s, %(titulo)s, %(publico)s)
                            RETURNING id::text AS id""", dados)
             return cur.fetchone()["id"]
 
@@ -125,7 +143,8 @@ class PostgresAoVivoRepository:
             return dict(r) if r else None
 
     def listar_aulas(self, usuario_id: Optional[str], limite: int) -> List[Linha]:
-        filtro, params = ("pr.usuario_id = %s", [usuario_id]) if usuario_id is not None else ("true", [])
+        filtro, params = ((f"(pr.usuario_id = %s OR {_ABERTA_NO_AR})", [usuario_id]) if usuario_id is not None
+                          else ("true", []))
         with get_db_cursor() as cur:
             cur.execute(f"{_SELECT_AULA} WHERE {filtro} "  # noqa: S608 — filtro fixo
                         "ORDER BY (a.status = 'encerrada'), a.criado_em DESC LIMIT %s", (*params, limite))
@@ -142,19 +161,23 @@ class PostgresAoVivoRepository:
         except UniqueViolation as exc:
             raise HTTPException(status.HTTP_409_CONFLICT, detail=_JA_NO_AR) from exc
 
-    def aulas_no_ar_do_aluno(self, usuario_id: str) -> List[Linha]:
+    def aulas_no_ar(self, usuario_id: str, aluno: bool) -> List[Linha]:
+        da_turma = """(a.status = 'ao_vivo' AND t.cancelada_em IS NULL
+                     AND EXISTS (SELECT 1 FROM turma_alunos ta JOIN alunos al ON al.id = ta.aluno_id
+                                  WHERE ta.turma_id = a.turma_id AND COALESCE(ta.status, 'ativo') = 'ativo'
+                                    AND al.usuario_id = %s))"""
+        filtro, params = (f"({_ABERTA_NO_AR} OR {da_turma})", (usuario_id,)) if aluno else (_ABERTA_NO_AR, ())
         with get_db_cursor() as cur:
-            cur.execute(f"""{_SELECT_AULA}
-                            WHERE a.status = 'ao_vivo' AND t.cancelada_em IS NULL
-                              AND EXISTS (SELECT 1 FROM turma_alunos ta JOIN alunos al ON al.id = ta.aluno_id
-                                           WHERE ta.turma_id = a.turma_id AND COALESCE(ta.status, 'ativo') = 'ativo'
-                                             AND al.usuario_id = %s)
-                            ORDER BY a.iniciada_em DESC""", (usuario_id,))
+            cur.execute(f"{_SELECT_AULA} WHERE {filtro} ORDER BY a.iniciada_em DESC", params)  # noqa: S608
             return [dict(r) for r in cur.fetchall()]
 
-    def listar_slides(self, turma_id: str) -> List[Linha]:
+    def listar_slides(self, turma_id: Optional[str], enviado_por: str) -> List[Linha]:
         with get_db_cursor() as cur:
-            cur.execute(f"{_SELECT_SLIDE} WHERE turma_id = %s ORDER BY criado_em DESC", (turma_id,))
+            if turma_id:
+                cur.execute(f"{_SELECT_SLIDE} WHERE turma_id = %s ORDER BY criado_em DESC", (turma_id,))
+            else:
+                cur.execute(f"{_SELECT_SLIDE} WHERE turma_id IS NULL AND enviado_por = %s ORDER BY criado_em DESC",
+                            (enviado_por,))
             return [dict(r) for r in cur.fetchall()]
 
     def criar_slide(self, dados: Linha) -> str:
@@ -189,6 +212,7 @@ class InMemoryAoVivoRepository:
         self.alunos_turma: Dict[str, List[str]] = {}
         self.aulas: Dict[str, Linha] = {}
         self.slides: Dict[str, Linha] = {}
+        self.disciplinas: Dict[str, Linha] = {}
 
     def vinculos(self, usuario_id: Optional[str], busca: Optional[str], limite: int) -> List[Linha]:
         termo = (busca or "").strip().lower()
@@ -205,7 +229,15 @@ class InMemoryAoVivoRepository:
         return any(v["turma_id"] == turma_id and v["professor_usuario_id"] == usuario_id and v.get("ativo", True)
                    for v in self.vinculos_.values())
 
+    def disciplina_ativa(self, disciplina_id: str) -> Optional[Linha]:
+        d = self.disciplinas.get(str(disciplina_id))
+        return dict(d) if d else None
+
     def _completar(self, aula: Linha) -> Linha:
+        if not aula.get("vinculo_id"):
+            d = self.disciplinas.get(aula["disciplina_id"], {})
+            return {**aula, "turma_nome": "Todos os alunos", "disciplina_nome": d.get("nome"),
+                    "professor_usuario_id": None, "professor_nome": None}
         v = self.vinculos_[aula["vinculo_id"]]
         return {**aula, "turma_nome": v["turma_nome"], "disciplina_nome": v["disciplina_nome"],
                 "professor_usuario_id": v["professor_usuario_id"], "professor_nome": v.get("professor_nome")}
@@ -213,7 +245,8 @@ class InMemoryAoVivoRepository:
     def criar_aula(self, dados: Linha) -> str:
         aula_id = str(uuid.uuid4())
         self.aulas[aula_id] = {
-            "id": aula_id, "vinculo_id": dados["vinculo_id"], "turma_id": dados["turma_id"],
+            "id": aula_id, "publico": dados.get("publico", "turma"), "ava_aula_id": None,
+            "vinculo_id": dados["vinculo_id"], "turma_id": dados["turma_id"],
             "disciplina_id": dados["disciplina_id"], "professor_id": dados["professor_id"],
             "titulo": dados["titulo"], "status": "preparando", "youtube_url": None,
             "iniciada_em": None, "encerrada_em": None, "criado_em": datetime.now(timezone.utc),
@@ -227,23 +260,29 @@ class InMemoryAoVivoRepository:
     def listar_aulas(self, usuario_id: Optional[str], limite: int) -> List[Linha]:
         todas = [self._completar(a) for a in self.aulas.values()]
         if usuario_id is not None:
-            todas = [a for a in todas if a["professor_usuario_id"] == usuario_id]
+            todas = [a for a in todas if a["professor_usuario_id"] == usuario_id
+                     or (a["publico"] == "todos" and a["status"] == "ao_vivo")]
         return sorted(todas, key=lambda a: (a["status"] == "encerrada", -a["criado_em"].timestamp()))[:limite]
 
     def atualizar_aula(self, aula_id: str, campos: Linha) -> None:
         aula = self.aulas[str(aula_id)]
         if campos.get("status") == "ao_vivo" and any(
-                a["turma_id"] == aula["turma_id"] and a["status"] == "ao_vivo" and a["id"] != aula["id"]
+                a["turma_id"] == aula["turma_id"] and a["publico"] == aula["publico"]
+                and a["status"] == "ao_vivo" and a["id"] != aula["id"]
                 for a in self.aulas.values()):
             raise HTTPException(status.HTTP_409_CONFLICT, detail=_JA_NO_AR)
         aula.update(campos)
 
-    def aulas_no_ar_do_aluno(self, usuario_id: str) -> List[Linha]:
+    def aulas_no_ar(self, usuario_id: str, aluno: bool) -> List[Linha]:
         return [self._completar(a) for a in self.aulas.values()
-                if a["status"] == "ao_vivo" and usuario_id in self.alunos_turma.get(a["turma_id"], [])]
+                if a["status"] == "ao_vivo" and (
+                    a["publico"] == "todos"
+                    or (aluno and usuario_id in self.alunos_turma.get(a["turma_id"] or "", [])))]
 
-    def listar_slides(self, turma_id: str) -> List[Linha]:
-        return sorted((dict(s) for s in self.slides.values() if s["turma_id"] == turma_id),
+    def listar_slides(self, turma_id: Optional[str], enviado_por: str) -> List[Linha]:
+        return sorted((dict(s) for s in self.slides.values()
+                       if (s["turma_id"] == turma_id if turma_id
+                           else s["turma_id"] is None and s.get("enviado_por") == enviado_por)),
                       key=lambda s: s["criado_em"], reverse=True)
 
     def criar_slide(self, dados: Linha) -> str:
