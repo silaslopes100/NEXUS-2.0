@@ -7,7 +7,12 @@ banco novo do cliente, no passo "carga" do provisionamento:
   polo e das escolas (com o coordenador e os secretários), os perfis que esses usuários usam e os cadastros
   de aluno e de professor desses usuários. As matrículas dos alunos são **renumeradas** no padrão do cliente
   (``<prefixo da marca>-<ano>-<7 dígitos>``, a mesma sequência que a instalação usa para matrículas novas).
-- **Cursos** (um ou mais): leva junto as disciplinas vinculadas e o calendário acadêmico do curso.
+- **Cursos** (um ou mais): leva junto as disciplinas vinculadas, as avaliações delas (com questões e
+  alternativas; as tentativas dos alunos não), o conteúdo delas (materiais, configuração e estrutura do AVA:
+  capítulos, aulas e itens; produto/kit) e o calendário acadêmico do curso.
+
+  Os **arquivos** dos materiais e anexos são copiados depois, no passo "arquivos" (``console.arquivos_carga``),
+  quando os stores do Blob da instalação já existem.
 
 As tabelas relacionadas não são opcionais: o servidor sempre as inclui (:func:`normalizar`), mesmo que a
 tela mande outra coisa. Os registros mantêm o mesmo ``id`` (UUID) da origem, então as ligações entre eles
@@ -46,6 +51,15 @@ GRUPOS: List[Dict[str, Any]] = [
         "selecao": "varios",
         "relacionadas": [
             {"tabela": "disciplinas", "motivo": "Disciplinas (matriz) vinculadas aos cursos."},
+            {"tabela": "avaliacoes", "motivo": "Avaliações das disciplinas (sem as tentativas dos alunos)."},
+            {"tabela": "avaliacao_questoes", "motivo": "Questões das avaliações."},
+            {"tabela": "avaliacao_alternativas", "motivo": "Alternativas das questões."},
+            {"tabela": "disciplina_conteudos", "motivo": "Materiais das disciplinas (os arquivos são copiados em seguida)."},
+            {"tabela": "ava_disciplina_config", "motivo": "Configuração das disciplinas no AVA (capa, valores, sequencial)."},
+            {"tabela": "ava_capitulos", "motivo": "Capítulos do AVA das disciplinas."},
+            {"tabela": "ava_aulas", "motivo": "Aulas dos capítulos (ligadas às avaliações copiadas)."},
+            {"tabela": "ava_aula_itens", "motivo": "Itens das aulas: vídeos, textos e anexos (os arquivos são copiados em seguida)."},
+            {"tabela": "produtos", "motivo": "Produto/kit de cada disciplina (mesmo SKU)."},
             {"tabela": "calendarios_academicos", "motivo": "Calendário acadêmico ligado ao curso, se houver."},
         ],
     },
@@ -54,7 +68,8 @@ _GRUPO = {g["chave"]: g for g in GRUPOS}
 
 # Ordem de gravação (pai antes de filho).
 ORDEM = ["perfis", "polos", "escolas", "usuarios", "alunos", "professores", "calendarios_academicos", "cursos",
-         "disciplinas"]
+         "disciplinas", "avaliacoes", "avaliacao_questoes", "avaliacao_alternativas", "disciplina_conteudos",
+         "ava_disciplina_config", "ava_capitulos", "ava_aulas", "ava_aula_itens", "produtos"]
 
 TIMEOUT_CONEXAO_S = 10
 PREFIXO_PADRAO = "NX"
@@ -129,7 +144,13 @@ def listar_cursos(dsn: str) -> List[Dict[str, Any]]:
     with closing(_conectar_origem(dsn)) as conn, conn.cursor(cursor_factory=RealDictCursor) as cur:
         cur.execute(
             "SELECT c.id::text AS id, c.nome, c.modalidade, c.status, c.nivel_academico, ca.nome AS calendario, "
-            "       (SELECT count(*) FROM disciplinas d WHERE d.curso_id = c.id) AS disciplinas "
+            "       (SELECT count(*) FROM disciplinas d WHERE d.curso_id = c.id) AS disciplinas, "
+            "       (SELECT count(*) FROM avaliacoes a JOIN disciplinas d ON d.id = a.disciplina_id "
+            "         WHERE d.curso_id = c.id) AS avaliacoes, "
+            "       (SELECT count(*) FROM disciplina_conteudos m JOIN disciplinas d ON d.id = m.disciplina_id "
+            "         WHERE d.curso_id = c.id) AS materiais, "
+            "       (SELECT count(*) FROM ava_aulas a JOIN ava_capitulos cap ON cap.id = a.capitulo_id "
+            "         JOIN disciplinas d ON d.id = cap.disciplina_id WHERE d.curso_id = c.id) AS aulas_ava "
             "FROM cursos c LEFT JOIN calendarios_academicos ca ON ca.id = c.calendario_id ORDER BY c.nome"
         )
         return [dict(r) for r in cur.fetchall()]
@@ -169,7 +190,7 @@ def _colunas(cur, tabela: str) -> Dict[str, str]:
 
 
 class _Copia:
-    def __init__(self, origem, destino, log: Callable[[str], None], prefixo: str = PREFIXO_PADRAO) -> None:
+    def __init__(self, origem, destino, log: Callable[..., None], prefixo: str = PREFIXO_PADRAO) -> None:
         self.prefixo = prefixo
         self.o = origem.cursor(cursor_factory=RealDictCursor)
         self.d = destino.cursor()
@@ -297,10 +318,61 @@ class _Copia:
         self.gravar("calendarios_academicos", calendarios)
         self.gravar("cursos", cursos)
         self.gravar("disciplinas", disciplinas)
+        # Só o que pertence a disciplinas que de fato estão no destino (uma ignorada por SKU repetido, não).
+        presentes = sorted(self._existentes("disciplinas", [str(d["id"]) for d in disciplinas]))
+        self.avaliacoes(presentes)
+        self.conteudos(presentes)
+
+    def _existentes(self, tabela: str, ids: List[str]) -> set:
+        """Ids que existem no destino (o pai pode ter sido ignorado por conflito, e a FK recusaria o filho)."""
+        if not ids:
+            return set()
+        self.d.execute(f"SELECT id::text FROM {tabela} WHERE id = ANY(%s::uuid[])", (ids,))  # noqa: S608
+        return {r[0] for r in self.d.fetchall()}
+
+    def _filhos(self, tabela: str, coluna: str, pais: List[str]) -> List[Dict[str, Any]]:
+        return self.ler(tabela, f"{coluna} = ANY(%s::uuid[])", (pais,)) if pais else []
+
+    def avaliacoes(self, presentes: List[str]) -> None:
+        """Avaliações das disciplinas, com questões e alternativas. As tentativas dos alunos não vêm."""
+        avaliacoes = self.ler("avaliacoes", "disciplina_id = ANY(%s::uuid[])", (presentes,)) if presentes else []
+        autores = self._existentes("usuarios", sorted({str(a["criado_por"]) for a in avaliacoes if a.get("criado_por")}))
+        self.gravar("avaliacoes", [{**a, "criado_por": a["criado_por"] if str(a.get("criado_por")) in autores else None}
+                                   for a in avaliacoes])
+        aval_ids = sorted(self._existentes("avaliacoes", [str(a["id"]) for a in avaliacoes]))
+        questoes = self.ler("avaliacao_questoes", "avaliacao_id = ANY(%s::uuid[])", (aval_ids,)) if aval_ids else []
+        self.gravar("avaliacao_questoes", questoes)
+        questao_ids = sorted(self._existentes("avaliacao_questoes", [str(q["id"]) for q in questoes]))
+        alternativas = (self.ler("avaliacao_alternativas", "questao_id = ANY(%s::uuid[])", (questao_ids,))
+                        if questao_ids else [])
+        self.gravar("avaliacao_alternativas", alternativas)
+
+    def conteudos(self, presentes: List[str]) -> None:
+        """Materiais, configuração e estrutura do AVA (capítulos > aulas > itens) e o produto/kit das disciplinas."""
+        materiais = self._filhos("disciplina_conteudos", "disciplina_id", presentes)
+        self.gravar("disciplina_conteudos", materiais)
+        self.gravar("ava_disciplina_config", self._filhos("ava_disciplina_config", "disciplina_id", presentes))
+        # Capítulo de disciplina não é de treinamento (treinamentos não vêm na carga).
+        capitulos = [{**c, "treinamento_id": None} for c in self._filhos("ava_capitulos", "disciplina_id", presentes)]
+        self.gravar("ava_capitulos", capitulos)
+        caps = sorted(self._existentes("ava_capitulos", [str(c["id"]) for c in capitulos]))
+        aulas = self._filhos("ava_aulas", "capitulo_id", caps)
+        avals = self._existentes("avaliacoes", sorted({str(a["avaliacao_id"]) for a in aulas if a.get("avaliacao_id")}))
+        self.gravar("ava_aulas", [{**a, "avaliacao_id": a["avaliacao_id"] if str(a.get("avaliacao_id")) in avals else None}
+                                  for a in aulas])
+        aula_ids = sorted(self._existentes("ava_aulas", [str(a["id"]) for a in aulas]))
+        itens = self._filhos("ava_aula_itens", "aula_id", aula_ids)
+        self.gravar("ava_aula_itens", itens)
+        self.gravar("produtos", self._filhos("produtos", "disciplina_id", presentes))
+
+        arquivos = (sum(1 for m in materiais if m.get("arquivo_storage_key"))
+                    + sum(1 for i in itens if i.get("arquivo_pathname")))
+        if arquivos:
+            self.log(f"{arquivos} material(is)/anexo(s) com arquivo: serão copiados no passo de arquivos.")
 
 
 def executar(origem_dsn: str, destino_dsn: str, parametros: Dict[str, Any],
-             log: Callable[[str], None] = lambda _m: None,
+             log: Callable[..., None] = lambda _m, _nivel="info": None,
              prefixo_matricula: str = PREFIXO_PADRAO) -> Dict[str, Dict[str, int]]:
     """Copia o que os parâmetros pedem, numa transação no destino. Devolve {tabela: {lidos, inseridos}}.
 
