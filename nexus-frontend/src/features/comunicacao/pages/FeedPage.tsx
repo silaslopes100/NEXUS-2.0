@@ -10,7 +10,7 @@ import { FeedPostCard } from '../components/FeedPostCard';
 const INTERVALO_NOVIDADES_MS = 60_000;
 
 export const FeedPage: React.FC = () => {
-  const { podePublicar, rotaModeracao } = usePerfilAtual();
+  const { admin, podePublicar, rotaModeracao } = usePerfilAtual();
   const [posts, setPosts] = useState<Post[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [carregando, setCarregando] = useState(true);
@@ -42,9 +42,9 @@ export const FeedPage: React.FC = () => {
   }, [carregar]);
 
   useEffect(() => {
-    if (!podePublicar) return;
+    if (!admin) return;
     feedApi.resumoModeracao().then((r) => setPendentes(r.pendentes)).catch(() => undefined);
-  }, [podePublicar, posts.length]);
+  }, [admin, posts.length]);
 
   // Verifica se há publicações novas sem recarregar a lista (banner "Novas publicações").
   useIntervalo(() => {
@@ -105,7 +105,7 @@ export const FeedPage: React.FC = () => {
             <p className="text-sm text-slate-400">Artigos, reflexões teológicas e novidades da Etademp.</p>
           </div>
         </div>
-        {podePublicar && pendentes > 0 && (
+        {admin && pendentes > 0 && (
           <Link to={rotaModeracao}
             className="inline-flex items-center gap-1.5 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-1.5 text-xs font-semibold text-amber-300 hover:bg-amber-500/20">
             <ShieldCheck size={14} /> {pendentes} comentário{pendentes > 1 ? 's' : ''} para moderar

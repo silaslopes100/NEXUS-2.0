@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import List, Literal, Optional
 
-from fastapi import APIRouter, Depends, File, Query, Request, Response, UploadFile, status
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Query, Request, Response, UploadFile, status
 from fastapi.responses import FileResponse
 
 from app.modules.auth.dependencies import get_client_ip, get_current_user, require_role
@@ -26,6 +26,8 @@ from app.modules.comunicacao.schemas import (
     ComentarioOut,
     ComentariosPage,
     CurtidaOut,
+    DisparoChatOut,
+    DisparosChatOut,
     EstatisticasOut,
     FeedPage,
     LinkPreviewIn,
@@ -82,10 +84,11 @@ async def feed_link_preview(payload: LinkPreviewIn, service: ComunicacaoService 
 
 
 # ===========================================================================
-# Feed — moderação (antes de /feed/{post_id})
+# Feed — moderação (antes de /feed/{post_id}). Tela de moderação: só o Admin.
+# O autor do post ainda aprova/rejeita os comentários dentro da própria publicação.
 # ===========================================================================
 
-@router.get("/feed/moderacao", response_model=ModeracaoPage, dependencies=_publicar)
+@router.get("/feed/moderacao", response_model=ModeracaoPage, dependencies=_admin)
 async def feed_moderacao(situacao: Literal["pendente", "aprovado", "rejeitado"] = Query("pendente", alias="status"),
                          somente_meus: bool = False,
                          limite: int = Query(30, ge=1, le=100), offset: int = Query(0, ge=0),
@@ -94,13 +97,13 @@ async def feed_moderacao(situacao: Literal["pendente", "aprovado", "rejeitado"] 
     return service.moderacao(user, situacao, limite, offset, somente_meus)
 
 
-@router.get("/feed/moderacao/resumo", response_model=ResumoOut, dependencies=_publicar)
+@router.get("/feed/moderacao/resumo", response_model=ResumoOut, dependencies=_admin)
 async def feed_moderacao_resumo(user: UserResponse = Depends(get_current_user),
                                 service: ComunicacaoService = Depends(get_service)):
     return ResumoOut(pendentes=service.resumo_moderacao(user))
 
 
-@router.post("/feed/moderacao/lote", dependencies=_publicar)
+@router.post("/feed/moderacao/lote", dependencies=_admin)
 async def feed_moderar_lote(payload: LoteModeracaoIn, user: UserResponse = Depends(get_current_user),
                             service: ComunicacaoService = Depends(get_service)):
     return {"processados": service.moderar_lote(user, payload.ids, payload.acao, payload.motivo)}
@@ -273,9 +276,13 @@ async def avisos_listar(situacao: Optional[Literal["agendado", "ativo", "expirad
 
 
 @router.post("/avisos", response_model=AvisoOut, status_code=status.HTTP_201_CREATED, dependencies=_admin)
-async def avisos_criar(payload: AvisoIn, user: UserResponse = Depends(get_current_user),
+async def avisos_criar(payload: AvisoIn, tarefas: BackgroundTasks, user: UserResponse = Depends(get_current_user),
                        service: ComunicacaoService = Depends(get_service)):
-    return await service.salvar_aviso(user, None, payload)
+    aviso = await service.salvar_aviso(user, None, payload)
+    if payload.disparar_chat:
+        _, enviar = service.iniciar_disparo_chat(user, aviso.id)
+        tarefas.add_task(enviar)
+    return aviso
 
 
 @router.get("/avisos/{aviso_id}", response_model=AvisoOut, dependencies=_admin)
@@ -284,9 +291,29 @@ async def avisos_detalhe(aviso_id: str, service: ComunicacaoService = Depends(ge
 
 
 @router.patch("/avisos/{aviso_id}", response_model=AvisoOut, dependencies=_admin)
-async def avisos_editar(aviso_id: str, payload: AvisoIn, user: UserResponse = Depends(get_current_user),
+async def avisos_editar(aviso_id: str, payload: AvisoIn, tarefas: BackgroundTasks,
+                        user: UserResponse = Depends(get_current_user),
                         service: ComunicacaoService = Depends(get_service)):
-    return await service.salvar_aviso(user, aviso_id, payload)
+    aviso = await service.salvar_aviso(user, aviso_id, payload)
+    if payload.disparar_chat:
+        _, enviar = service.iniciar_disparo_chat(user, aviso.id)
+        tarefas.add_task(enviar)
+    return aviso
+
+
+@router.post("/avisos/{aviso_id}/disparar-chat", response_model=DisparoChatOut, status_code=status.HTTP_202_ACCEPTED,
+             dependencies=_admin)
+async def avisos_disparar_chat(aviso_id: str, tarefas: BackgroundTasks, user: UserResponse = Depends(get_current_user),
+                               service: ComunicacaoService = Depends(get_service)):
+    """Envia o aviso no Chat (como Admin) para cada destinatário. Chamar de novo = "Enviar novamente"."""
+    disparo, enviar = service.iniciar_disparo_chat(user, aviso_id)
+    tarefas.add_task(enviar)
+    return disparo
+
+
+@router.get("/avisos/{aviso_id}/disparos-chat", response_model=DisparosChatOut, dependencies=_admin)
+async def avisos_disparos_chat(aviso_id: str, service: ComunicacaoService = Depends(get_service)):
+    return service.disparos_chat(aviso_id)
 
 
 @router.delete("/avisos/{aviso_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=_admin)

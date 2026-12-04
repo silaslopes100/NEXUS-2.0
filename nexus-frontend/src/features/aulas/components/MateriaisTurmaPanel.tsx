@@ -53,6 +53,28 @@ export const MateriaisTurmaPanel: React.FC<{ vinculos: PresencaVinculo[]; vincul
 
   const daTurma = useMemo(() => materiais.filter((m) => m.professor_disciplina_id === vinculoId), [materiais, vinculoId]);
 
+  // Turma e Disciplina em selects separados; o par define o vínculo (professor_disciplina_id).
+  const vinculoAtual = vinculos.find((v) => v.id === vinculoId);
+  const turmaId = vinculoAtual?.turma_id ?? '';
+  const turmas = useMemo(() => {
+    const mapa = new Map<string, string>();
+    vinculos.forEach((v) => !mapa.has(v.turma_id) && mapa.set(v.turma_id, v.turma_nome || 'Turma'));
+    return Array.from(mapa, ([id, nome]) => ({ id, nome })).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+  }, [vinculos]);
+  const disciplinasDaTurma = useMemo(
+    () =>
+      vinculos
+        .filter((v) => v.turma_id === turmaId)
+        .sort((a, b) => (a.disciplina_nome || '').localeCompare(b.disciplina_nome || '', 'pt-BR')),
+    [vinculos, turmaId],
+  );
+  const trocarTurma = (novaTurma: string) => {
+    const primeira = vinculos
+      .filter((v) => v.turma_id === novaTurma)
+      .sort((a, b) => (a.disciplina_nome || '').localeCompare(b.disciplina_nome || '', 'pt-BR'))[0];
+    setVinculoId(primeira?.id ?? '');
+  };
+
   const excluir = async (m: ProfessorMaterialResumo) => {
     if (!window.confirm(`Excluir "${m.descricao || m.arquivo_nome || 'material'}"? Os alunos deixam de ver.`)) return;
     setExcluindo(m.id);
@@ -76,25 +98,40 @@ export const MateriaisTurmaPanel: React.FC<{ vinculos: PresencaVinculo[]; vincul
             <FolderOpen className="h-5 w-5 text-emerald-300" /> Materiais para a turma
           </h2>
           <p className="mt-0.5 text-xs text-slate-400">
-            Apostilas, listas e links que não pertencem a uma aula específica. Os visíveis aparecem para os alunos em
-            &quot;Materiais de Sala de Aula&quot;, junto com os materiais anexados às atas.
+            Apostilas, listas e links que não pertencem a uma aula específica. Visíveis apenas para os alunos da turma
+            selecionada, em &quot;Materiais de Sala de Aula&quot;, junto com os materiais anexados às atas.
           </p>
         </div>
         <button
           type="button"
           onClick={() => setForm({})}
-          disabled={!vinculoId}
+          disabled={!vinculoAtual}
           className="inline-flex shrink-0 items-center gap-2 self-start rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-4 py-2 text-sm font-semibold text-emerald-200 hover:bg-emerald-500/20 disabled:opacity-50"
         >
           <Plus className="h-4 w-4" /> Publicar material para a turma
         </button>
       </div>
 
-      <select aria-label="Disciplina e turma dos materiais" value={vinculoId} onChange={(e) => setVinculoId(e.target.value)} className={`${campo} mb-3`}>
-        {vinculos.map((v) => (
-          <option key={v.id} value={v.id}>{nomeVinculo(v)}</option>
-        ))}
-      </select>
+      <div className="mb-3 grid gap-3 sm:grid-cols-2">
+        <label className="flex flex-col gap-1 text-xs text-slate-400">
+          Turma
+          <select value={turmaId} onChange={(e) => trocarTurma(e.target.value)} className={campo}>
+            {!turmaId && <option value="">Selecione a turma</option>}
+            {turmas.map((t) => (
+              <option key={t.id} value={t.id}>{t.nome}</option>
+            ))}
+          </select>
+        </label>
+        <label className="flex flex-col gap-1 text-xs text-slate-400">
+          Disciplina
+          <select value={vinculoId} onChange={(e) => setVinculoId(e.target.value)} disabled={!turmaId} className={`${campo} disabled:opacity-50`}>
+            {!vinculoId && <option value="">Selecione a disciplina</option>}
+            {disciplinasDaTurma.map((v) => (
+              <option key={v.id} value={v.id}>{v.disciplina_nome || 'Disciplina'}</option>
+            ))}
+          </select>
+        </label>
+      </div>
 
       {erro && <p role="alert" className="mb-3 rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-200">{erro}</p>}
 
@@ -102,7 +139,9 @@ export const MateriaisTurmaPanel: React.FC<{ vinculos: PresencaVinculo[]; vincul
         <p className="flex items-center gap-2 py-4 text-sm text-slate-400"><Loader2 className="h-4 w-4 animate-spin" /> Carregando...</p>
       ) : daTurma.length === 0 ? (
         <p className="rounded-xl border border-dashed border-slate-800 p-4 text-center text-sm text-slate-500">
-          Nenhum material avulso publicado para esta turma.
+          {vinculoAtual
+            ? `Nenhum material avulso publicado para ${nomeVinculo(vinculoAtual)}.`
+            : 'Selecione a turma e a disciplina.'}
         </p>
       ) : (
         <ul className="space-y-2">

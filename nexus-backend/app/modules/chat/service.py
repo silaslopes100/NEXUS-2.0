@@ -355,6 +355,41 @@ class ChatService:
         })
         return MensagemOut(**msg, remetente_nome=self._nome(user))
 
+    def disparar_individual(self, remetente_id: str, destinatarios: List[str], texto: str,
+                            ref: Optional[Dict[str, str]] = None) -> int:
+        """Mensagem institucional do Admin na conversa individual com cada destinatário (Avisos -> Chat).
+
+        Reaproveita a conversa existente (reabre se encerrada) ou cria uma nova. Não aplica as restrições
+        entre alunos/EAD: quem envia é a instituição. Retorna quantas mensagens foram gravadas.
+        """
+        enviados = 0
+        for destino in destinatarios:
+            if str(destino) == str(remetente_id):
+                continue
+            try:
+                chave = regras.chave_individual(remetente_id, destino)
+                conversa = self.repo.get_conversa_por_chave(chave)
+                if conversa is None:
+                    self.repo.criar_conversa(
+                        {"id": regras.id_da_chave(chave), "chave": chave, "tipo": "individual", "titulo": None,
+                         "turma_id": None, "criado_por": remetente_id},
+                        [(remetente_id, "membro"), (str(destino), "membro")],
+                    )
+                    conversa = self.repo.get_conversa_por_chave(chave)
+                else:
+                    self.repo.adicionar_membros(conversa["id"], [(remetente_id, "membro"), (str(destino), "membro")])
+                    if conversa["status"] != "ativa":
+                        self.repo.set_status(conversa["id"], "ativa", remetente_id)
+                self.repo.inserir_mensagem({
+                    "conversa_id": conversa["id"], "remetente_id": remetente_id, "tipo": "texto", "texto": texto,
+                    "anexo_url": None, "anexo_storage_key": None, "anexo_nome": None, "anexo_mime": None,
+                    "anexo_tamanho": None, "ref_tipo": (ref or {}).get("ref_tipo"), "ref_id": (ref or {}).get("ref_id"),
+                })
+                enviados += 1
+            except Exception:  # noqa: BLE001 — um destinatário com problema não interrompe o disparo
+                logger.exception("Falha ao disparar mensagem de chat para %s", destino)
+        return enviados
+
     def marcar_lida(self, user: UserResponse, conversa_id: str) -> None:
         self._exigir_membro(conversa_id, user)
         self.repo.marcar_lida(conversa_id, user.id)
