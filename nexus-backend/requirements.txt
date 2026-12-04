@@ -1,19 +1,56 @@
-PyMySQL>=1.1.0
-psycopg2-binary>=2.9.9
-python-dotenv>=1.0.1
-pytest>=8.0.0
-pytest-asyncio>=0.23.0
-fastapi>=0.110.0
-uvicorn>=0.29.0
-pydantic>=2.0.0
-argon2-cffi>=23.1.0
-bcrypt>=4.0.0
-pyjwt>=2.8.0
-httpx>=0.27.0
-python-multipart>=0.0.9
-email-validator>=2.0.0
-fpdf2>=2.7.9
-Pillow>=10.0.0
-vercel-blob>=0.5.0
-cryptography>=42.0.0
-openpyxl>=3.1.0
+# Versões FIXADAS: o build da Vercel instala exatamente o que foi testado localmente.
+# Com faixas abertas (>=), cada deploy podia puxar uma versão nova; foi assim que o fastapi 0.16x
+# (telemetria nativa) derrubou a API no runtime Python da Vercel (TypeError em get_logger).
+# Para atualizar: suba a versão aqui, rode a suíte (pytest) e teste num deploy de preview antes da produção.
+
+# --- Dependências diretas ---
+fastapi==0.141.1
+starlette==1.6.0
+uvicorn==0.52.4
+pydantic==2.13.5
+psycopg2-binary==2.9.12
+PyMySQL==1.2.0
+python-dotenv==1.2.3
+argon2-cffi==25.1.0
+bcrypt==5.0.0
+PyJWT==2.13.0
+httpx==0.28.1
+python-multipart==0.0.32
+email-validator==2.3.0
+fpdf2==2.8.8
+pillow==12.3.0
+vercel-blob==0.5.1
+cryptography==50.0.2
+openpyxl==3.1.5
+pytest==9.1.1
+pytest-asyncio==1.4.0
+
+# --- Dependências indiretas (fixadas para o build ser reproduzível) ---
+annotated-doc==0.0.5
+annotated-types==0.8.0
+anyio==4.15.1
+argon2-cffi-bindings==26.1.0
+certifi==2026.7.22
+cffi==2.1.1
+click==8.5.0
+defusedxml==0.7.1
+dnspython==2.8.0
+et_xmlfile==2.0.0
+fonttools==4.65.0
+h11==0.16.0
+httpcore==1.0.9
+httpcore2==2.16.0
+httpx2==2.16.0
+idna==3.19
+iniconfig==2.3.0
+packaging==26.3
+pluggy==1.6.0
+pycparser==3.0
+pydantic_core==2.46.5
+Pygments==2.21.0
+truststore==0.10.5
+typing-inspection==0.4.4
+typing_extensions==4.16.0
+vercel-headers==0.7.2
+vercel-internal-core==0.2.2
+vercel-oidc==0.11.0

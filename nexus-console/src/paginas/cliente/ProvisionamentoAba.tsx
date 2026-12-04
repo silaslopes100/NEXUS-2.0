@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Loader2, Rocket } from 'lucide-react';
-import { api, Cliente, Job, SituacaoProvedores } from '@/lib/api';
+import { api, CargaCliente, Cliente, Job, SituacaoProvedores } from '@/lib/api';
 import { rotaCliente } from '@/lib/rotas';
 import { ProgressoJob, useJob } from '@/componentes/ProgressoJob';
 
@@ -10,6 +10,7 @@ export const ProvisionamentoAba: React.FC<{ cliente: Cliente; aoMudar: () => voi
   const [jobId, setJobId] = useState<string | null>(null);
   const [carregado, setCarregado] = useState(false);
   const [provedores, setProvedores] = useState<SituacaoProvedores | null>(null);
+  const [carga, setCarga] = useState<CargaCliente | null>(null);
   const [form, setForm] = useState({ admin_nome: '', admin_email: '', dominio_front: '', dominio_api: '', regiao: '', dias_teste: '30' });
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
@@ -23,6 +24,7 @@ export const ProvisionamentoAba: React.FC<{ cliente: Cliente; aoMudar: () => voi
         setProvedores(prov);
         setForm((f) => ({ ...f, regiao: prov.regiao_neon }));
       })
+      .then(() => api.get<CargaCliente>(`/clientes/${cliente.id}/carga`).then(setCarga))
       .catch((e) => setErro(e.message))
       .finally(() => setCarregado(true));
   }, [cliente.id]);
@@ -117,6 +119,18 @@ export const ProvisionamentoAba: React.FC<{ cliente: Cliente; aoMudar: () => voi
           <p className="text-amber-300">Falta configurar no Console: {provedores.pendencias.join(', ')}.</p>
         ) : (
           <p className="text-emerald-300">✓ Neon e Vercel configurados.</p>
+        )}
+        {carga && (carga.parametros.polo.ativo || carga.parametros.cursos.ativo) ? (
+          <p className={carga.origem_configurada ? 'text-emerald-300' : 'text-amber-300'}>
+            {carga.origem_configurada ? '✓ ' : ''}<Link to={rotaCliente(cliente.id, 'carga')} className="underline">Carga inicial</Link>:{' '}
+            {[carga.parametros.polo.ativo && '1 polo com escolas, usuários, alunos e professores',
+              carga.parametros.cursos.ativo && `${carga.parametros.cursos.curso_ids.length} curso(s) com disciplinas, avaliações e conteúdos`].filter(Boolean).join(' e ')}
+            {carga.origem_configurada ? '.' : ' — falta configurar CONSOLE_NEXUS_ORIGEM_DSN.'}
+          </p>
+        ) : (
+          <p className="text-slate-400">
+            Sem <Link to={rotaCliente(cliente.id, 'carga')} className="underline">carga inicial</Link>: a instalação começa vazia (opcional).
+          </p>
         )}
         {provedores && (
           <p className="text-xs text-slate-500">

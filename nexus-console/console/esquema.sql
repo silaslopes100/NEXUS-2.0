@@ -107,7 +107,7 @@ ALTER TABLE instalacoes ADD COLUMN IF NOT EXISTS versao_publicada VARCHAR(40);
 -- Tarefas em passos (provisionamento de um cliente ou atualização de versão), retomáveis.
 CREATE TABLE IF NOT EXISTS jobs (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    tipo VARCHAR(20) NOT NULL CHECK (tipo IN ('provisionamento', 'atualizacao')),
+    tipo VARCHAR(20) NOT NULL CHECK (tipo IN ('provisionamento', 'atualizacao', 'carga')),
     cliente_id UUID NOT NULL REFERENCES clientes(id) ON DELETE CASCADE,
     -- Atualizações em lote: um cliente por vez, na ordem, parando no primeiro erro.
     lote_id UUID,
@@ -133,6 +133,12 @@ CREATE INDEX IF NOT EXISTS idx_jobs_ativos ON jobs (status) WHERE status IN ('pe
 -- Um provisionamento ativo por cliente (cancelado/desfeito libera um novo).
 CREATE UNIQUE INDEX IF NOT EXISTS uq_jobs_provisionamento_cliente ON jobs (cliente_id)
     WHERE tipo = 'provisionamento' AND status <> 'cancelado';
+-- Tipo 'carga' (carga inicial executada depois da implantação): bancos criados antes dele têm o CHECK antigo.
+ALTER TABLE jobs DROP CONSTRAINT IF EXISTS jobs_tipo_check;
+ALTER TABLE jobs ADD CONSTRAINT jobs_tipo_check CHECK (tipo IN ('provisionamento', 'atualizacao', 'carga'));
+-- Uma carga em execução por cliente.
+CREATE UNIQUE INDEX IF NOT EXISTS uq_jobs_carga_ativa ON jobs (cliente_id)
+    WHERE tipo = 'carga' AND status IN ('pendente', 'em_andamento');
 
 CREATE TABLE IF NOT EXISTS job_eventos (
     id BIGSERIAL PRIMARY KEY,
@@ -219,4 +225,13 @@ CREATE TABLE IF NOT EXISTS webhook_eventos (
     asaas_id VARCHAR(60),
     resultado TEXT,
     recebido_em TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Parâmetros da carga inicial do cliente (o que vem da base atual do NEXUS na implantação).
+-- {"polo": {"ativo", "polo_id", "tabelas"}, "cursos": {"ativo", "curso_ids", "tabelas"}}
+CREATE TABLE IF NOT EXISTS cargas_iniciais (
+    cliente_id UUID PRIMARY KEY REFERENCES clientes(id) ON DELETE CASCADE,
+    parametros JSONB NOT NULL,
+    atualizado_por UUID REFERENCES operadores(id) ON DELETE SET NULL,
+    atualizado_em TIMESTAMPTZ NOT NULL DEFAULT now()
 );

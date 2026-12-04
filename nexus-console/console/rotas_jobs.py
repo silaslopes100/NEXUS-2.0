@@ -98,7 +98,13 @@ async def provisionar(cliente_id: str, dados: Provisionar, request: Request,
     if not await run_in_threadpool(repo.config, cliente_id):
         raise HTTPException(status.HTTP_409_CONFLICT,
                             detail="Defina antes a configuração (marca, tema, edição e módulos) do cliente.")
-    job = await run_in_threadpool(repo.criar_job, "provisionamento", cliente_id,
+    from console import carga
+
+    salvo = await run_in_threadpool(repo.carga_inicial, cliente_id)
+    if salvo and carga.tem_carga(carga.normalizar(salvo["parametros"])) and not config.nexus_origem_dsn:
+        raise HTTPException(status.HTTP_409_CONFLICT,
+                            detail="A carga inicial está definida, mas falta configurar CONSOLE_NEXUS_ORIGEM_DSN.")
+    job =await run_in_threadpool(repo.criar_job, "provisionamento", cliente_id,
                                   {"parametros": dados.model_dump(), "versao": config.versao or config.git_ref},
                                   str(op["id"]), "em_andamento", jobs.PASSOS["provisionamento"][0])
     await run_in_threadpool(repo.auditar, str(op["id"]), "provisionamento_iniciado", cliente_id,

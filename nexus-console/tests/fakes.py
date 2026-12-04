@@ -83,6 +83,10 @@ class FakeVercel:
     async def definir_env(self, projeto_id: str, env: List[Dict[str, Any]]) -> None:
         self.projetos[projeto_id]["env"].update({e["key"]: e for e in env})
 
+    async def ler_env(self, projeto_id: str, chave: str) -> Optional[str]:
+        env = self.projetos[projeto_id]["env"].get(chave)
+        return env["value"] if env else None
+
     async def dominios(self, projeto_id: str) -> List[str]:
         return list(self.projetos[projeto_id]["dominios"])
 

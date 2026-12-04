@@ -114,9 +114,13 @@ class AlunosTurmaPaginaSchema(BaseModel):
     offset: int
 
 
+class TurmaDoCursoSchema(TurmaSchema):
+    total_alunos: int = 0
+
+
 class CursoDetalhesSchema(BaseModel):
     disciplinas: List[Dict[str, Any]]
-    turmas: List[TurmaSchema]
+    turmas: List[TurmaDoCursoSchema]
 
 
 class CancelarTurmaRequest(BaseModel):
@@ -652,7 +656,7 @@ async def get_detalhes_curso(
         cur.execute(
             """
             SELECT id, curso_id, semestre, nome, ordem, carga_horaria,
-                   qtd_aulas_prevista, tipo, eh_extra_grade
+                   qtd_aulas_prevista, tipo, eh_extra_grade, ativo
             FROM disciplinas
             WHERE curso_id = %s
             ORDER BY ordem, id
@@ -662,9 +666,9 @@ async def get_detalhes_curso(
         disciplinas = [dict(row) for row in cur.fetchall()]
 
         cur.execute(
-            """
+            f"""
             SELECT id, codigo, curso_id, polo_id, escola_id, nome, modalidade, data_inicio, data_fim,
-                   concluida_em, cancelada_em
+                   concluida_em, cancelada_em, {_ALUNOS_ATIVOS_SQL}::int AS total_alunos
             FROM turmas t
             WHERE """
             + " AND ".join(turma_conditions),
@@ -1080,6 +1084,108 @@ async def matricular_aluno_turma(
             _sincronizar_matricula_ead(cur, turma, str(aluno["id"]), str(current_user.id), ativa=True)
     _auditar(current_user, "turma_aluno_matriculado", "turmas", uid, ip, depois={"aluno_id": aluno_id})
     return mensagem
+
+
+class MatricularAlunosRequest(BaseModel):
+    aluno_ids: List[Annotated[str, Field(min_length=1, max_length=64)]] = Field(min_length=1, max_length=200)
+
+
+class MatriculaLoteSchema(BaseModel):
+    matriculados: int
+    ja_matriculados: int
+
+
+def _nomes(alunos: List[Dict[str, Any]], limite: int = 3) -> str:
+    nomes = [a.get("nome") or str(a["id"]) for a in alunos]
+    extra = len(nomes) - limite
+    return ", ".join(nomes[:limite]) + (f" e mais {extra}" if extra > 0 else "")
+
+
+@router.post(
+    "/{turma_id}/matricular-alunos",
+    response_model=MatriculaLoteSchema,
+    dependencies=[Depends(require_role(_PERFIS_TURMA))],
+)
+async def matricular_alunos_turma(
+    turma_id: uuid.UUID,
+    dados: MatricularAlunosRequest,
+    current_user: UserResponse = Depends(get_current_user),
+    ip: Optional[str] = Depends(get_client_ip),
+):
+    """Matrícula em lote, tudo ou nada: se um aluno não puder entrar ou faltar vaga, ninguém é matriculado."""
+    uid = str(turma_id)
+    ids = list(dict.fromkeys(dados.aluno_ids))
+    if not settings.PG_DSN:
+        turma = _exigir_no_escopo(_turma_memoria(uid), current_user)
+        regras.exigir_turma_editavel(turma)
+        ja = [i for i in ids if {"turma_id": uid, "aluno_id": i} in _turma_alunos_db]
+        novos = [i for i in ids if i not in ja]
+        if turma.get("vagas") and turma["total_alunos"] + len(novos) > turma["vagas"]:
+            raise _mensagem_lote_lotada(turma["vagas"], turma["total_alunos"], len(novos))
+        _turma_alunos_db.extend({"turma_id": uid, "aluno_id": i} for i in novos)
+        return {"matriculados": len(novos), "ja_matriculados": len(ja)}
+
+    with get_db_cursor() as cur:
+        turma = _exigir_no_escopo(_buscar_turma(cur, uid, bloquear=True), current_user)
+        regras.exigir_turma_editavel(turma)
+        cur.execute(
+            f"""
+            SELECT a.id::text AS id, a.polo_id, a.escola_id, a.revalidado_em, {_ALUNO_NOME_SQL} AS nome
+              FROM alunos a JOIN usuarios u ON u.id = a.usuario_id
+             WHERE a.id::text = ANY(%s)
+            """,
+            (ids,),
+        )
+        alunos = {r["id"]: dict(r) for r in cur.fetchall()}
+        if len(alunos) != len(ids):
+            raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Um ou mais alunos não foram encontrados.")
+        lista = [alunos[i] for i in ids]
+        if _turma_ja_iniciada(turma):
+            revalidados = [a for a in lista if a.get("revalidado_em")]
+            if revalidados:
+                raise HTTPException(
+                    status.HTTP_409_CONFLICT,
+                    detail=f"Aluno revalidado só pode entrar em turmas que comecem do zero: {_nomes(revalidados)}.",
+                )
+        campo = "escola_id" if turma.get("escola_id") else "polo_id"
+        if turma.get(campo):
+            fora = [a for a in lista if str(a[campo]) != str(turma[campo])]
+            if fora:
+                raise HTTPException(
+                    status.HTTP_409_CONFLICT,
+                    detail=f"Aluno(s) não pertencem ao polo/escola da turma: {_nomes(fora)}.",
+                )
+        cur.execute(
+            "SELECT aluno_id::text AS aluno_id FROM turma_alunos WHERE turma_id = %s AND aluno_id::text = ANY(%s)",
+            (uid, ids),
+        )
+        ja = {r["aluno_id"] for r in cur.fetchall()}
+        novos = [i for i in ids if i not in ja]
+        total = int(turma.get("total_alunos") or 0)
+        if novos and turma.get("vagas") and total + len(novos) > turma["vagas"]:
+            raise _mensagem_lote_lotada(turma["vagas"], total, len(novos))
+        for aluno_id in novos:
+            cur.execute(
+                """
+                INSERT INTO turma_alunos (id, turma_id, aluno_id, data_matricula, status, criado_em, atualizado_em)
+                VALUES (%s, %s, %s, now(), 'ativo', now(), now())
+                ON CONFLICT DO NOTHING
+                """,
+                (str(uuid.uuid4()), uid, aluno_id),
+            )
+            if turma.get("modalidade") == "ead":
+                _sincronizar_matricula_ead(cur, turma, aluno_id, str(current_user.id), ativa=True)
+    if novos:
+        _auditar(current_user, "turma_alunos_matriculados", "turmas", uid, ip, depois={"aluno_ids": novos})
+    return {"matriculados": len(novos), "ja_matriculados": len(ja)}
+
+
+def _mensagem_lote_lotada(vagas: int, ocupadas: int, selecionados: int) -> HTTPException:
+    livres = max(vagas - ocupadas, 0)
+    return HTTPException(
+        status.HTTP_409_CONFLICT,
+        detail=f"Turma lotada ({vagas} vagas): restam {livres} vaga(s) para {selecionados} aluno(s) selecionado(s).",
+    )
 
 
 @router.delete(

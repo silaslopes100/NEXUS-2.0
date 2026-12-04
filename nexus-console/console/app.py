@@ -389,8 +389,10 @@ app.include_router(privado)
 from console.rotas_jobs import cron, router as rotas_jobs  # noqa: E402
 
 from console.rotas_licencas import publico as rotas_licencas_publicas, router as rotas_licencas  # noqa: E402
+from console.rotas_carga import router as rotas_carga  # noqa: E402
 
 app.include_router(rotas_jobs)
 app.include_router(cron)
 app.include_router(rotas_licencas)
 app.include_router(rotas_licencas_publicas)
+app.include_router(rotas_carga)
