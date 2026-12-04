@@ -540,28 +540,70 @@ class PostgresComunicacaoRepository:
         with get_db_cursor() as cur:
             cur.execute("UPDATE avisos_popup SET ativo = NOT ativo, atualizado_em = now() WHERE id = %s", (aviso_id,))
 
+    @staticmethod
+    def _publico_aviso(aviso: Dict[str, Any]) -> Tuple[str, Dict[str, Any]]:
+        """FROM/WHERE dos usuários ativos que casam com o público e a unidade do aviso."""
+        filtros = ["COALESCE(u.status, 'ativo') = 'ativo'"]
+        params: Dict[str, Any] = {"aid": aviso["id"]}
+        if aviso["publico_tipo"] == "perfis":
+            nomes = sorted({n for p in (aviso.get("perfis") or []) for n in nomes_equivalentes(p)})
+            filtros.append("lower(pf.nome) = ANY(%(nomes)s)")
+            params["nomes"] = nomes
+        elif aviso["publico_tipo"] == "usuarios":
+            filtros.append("u.id IN (SELECT usuario_id FROM avisos_popup_usuarios WHERE aviso_id = %(aid)s)")
+        if aviso.get("polo_id"):
+            filtros.append("COALESCE(al.polo_id, u.polo_id) = %(polo)s::uuid")
+            params["polo"] = aviso["polo_id"]
+        if aviso.get("escola_id"):
+            filtros.append("COALESCE(al.escola_id, u.escola_id) = %(escola)s::uuid")
+            params["escola"] = aviso["escola_id"]
+        return (f"""FROM usuarios u LEFT JOIN perfis pf ON pf.id = u.perfil_id
+                    LEFT JOIN alunos al ON al.usuario_id = u.id
+                   WHERE {' AND '.join(filtros)}""", params)
+
+    def destinatarios_aviso(self, aviso: Dict[str, Any]) -> List[str]:
+        """IDs dos usuários do público do aviso (para o disparo no Chat)."""
+        corpo, params = self._publico_aviso(aviso)
+        with get_db_cursor() as cur:
+            cur.execute(f"SELECT DISTINCT u.id::text AS id {corpo}", params)  # noqa: S608 — filtros fixos
+            return [r["id"] for r in cur.fetchall()]
+
+    # ------------------------------------------------------------------ disparos de aviso no Chat
+
+    def disparo_em_andamento(self, aviso_id: str) -> bool:
+        with get_db_cursor() as cur:
+            cur.execute("""SELECT 1 FROM avisos_popup_disparos_chat
+                            WHERE aviso_id = %s AND status = 'processando'
+                              AND enviado_em > now() - interval '1 hour' LIMIT 1""", (aviso_id,))
+            return cur.fetchone() is not None
+
+    def criar_disparo(self, aviso_id: str, enviado_por: str, total: int) -> str:
+        with get_db_cursor() as cur:
+            cur.execute("""INSERT INTO avisos_popup_disparos_chat (aviso_id, enviado_por, total)
+                           VALUES (%s, %s, %s) RETURNING id::text AS id""", (aviso_id, enviado_por, total))
+            return cur.fetchone()["id"]
+
+    def atualizar_disparo(self, disparo_id: str, *, enviados: int, status: Optional[str] = None,
+                          erro: Optional[str] = None) -> None:
+        with get_db_cursor() as cur:
+            cur.execute("""UPDATE avisos_popup_disparos_chat
+                              SET enviados = %s, status = COALESCE(%s, status), erro = COALESCE(%s, erro)
+                            WHERE id = %s""", (enviados, status, erro, disparo_id))
+
+    def listar_disparos(self, aviso_id: str, limite: int = 20) -> List[Dict[str, Any]]:
+        with get_db_cursor() as cur:
+            cur.execute(f"""SELECT d.id::text AS id, d.enviado_em, d.total, d.enviados, d.status, d.erro,
+                                   {_NOME_U} AS enviado_por_nome
+                              FROM avisos_popup_disparos_chat d LEFT JOIN usuarios u ON u.id = d.enviado_por
+                             WHERE d.aviso_id = %s ORDER BY d.enviado_em DESC LIMIT %s""", (aviso_id, limite))
+            return [_limpar(r) for r in cur.fetchall()]
+
     def estatisticas(self, aviso: Dict[str, Any], limite: int, offset: int) -> Dict[str, Any]:
         aid = aviso["id"]
+        corpo, params = self._publico_aviso(aviso)
         with get_db_cursor() as cur:
             # Público estimado: usuários ativos que casam com o público e a unidade do aviso.
-            filtros = ["COALESCE(u.status, 'ativo') = 'ativo'"]
-            params: Dict[str, Any] = {"aid": aid}
-            if aviso["publico_tipo"] == "perfis":
-                nomes = sorted({n for p in (aviso.get("perfis") or []) for n in nomes_equivalentes(p)})
-                filtros.append("lower(pf.nome) = ANY(%(nomes)s)")
-                params["nomes"] = nomes
-            elif aviso["publico_tipo"] == "usuarios":
-                filtros.append("u.id IN (SELECT usuario_id FROM avisos_popup_usuarios WHERE aviso_id = %(aid)s)")
-            if aviso.get("polo_id"):
-                filtros.append("COALESCE(al.polo_id, u.polo_id) = %(polo)s::uuid")
-                params["polo"] = aviso["polo_id"]
-            if aviso.get("escola_id"):
-                filtros.append("COALESCE(al.escola_id, u.escola_id) = %(escola)s::uuid")
-                params["escola"] = aviso["escola_id"]
-            cur.execute(f"""SELECT count(DISTINCT u.id) AS n FROM usuarios u
-                              LEFT JOIN perfis pf ON pf.id = u.perfil_id
-                              LEFT JOIN alunos al ON al.usuario_id = u.id
-                             WHERE {' AND '.join(filtros)}""", params)
+            cur.execute(f"SELECT count(DISTINCT u.id) AS n {corpo}", params)  # noqa: S608 — filtros fixos
             publico = int(cur.fetchone()["n"])
             cur.execute("""SELECT count(*) AS vis, count(confirmado_em) AS conf
                              FROM avisos_popup_visualizacoes WHERE aviso_id = %s""", (aid,))

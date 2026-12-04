@@ -17,7 +17,7 @@ import {
 import { authApi } from '@/features/auth/api';
 import { UsuarioAvatarProprio } from '@/components/layout/UsuarioAvatarProprio';
 import { estagiosApi } from '@/features/estagios/api';
-import { PERFIS_PUBLICAR, feedApi } from '@/features/comunicacao/api';
+import { feedApi } from '@/features/comunicacao/api';
 
 const INTERVALO_CONTADORES_MS = 60_000;
 
@@ -39,10 +39,10 @@ const useContadoresMenu = (perfil: UserRole, comAreaAluno: boolean, ativo: boole
           .then((r) => vivo && setContadores((c) => ({ ...c, '/admin/estagios': r.pendentes })))
           .catch(() => undefined);
       }
-      if (PERFIS_PUBLICAR.includes(perfil)) {
-        const rota = perfil === 'admin' ? '/admin/feed/moderacao' : '/feed/moderacao';
+      // Moderação do Feed: só o Admin.
+      if (perfil === 'admin') {
         feedApi.resumoModeracao()
-          .then((r) => vivo && setContadores((c) => ({ ...c, [rota]: r.pendentes })))
+          .then((r) => vivo && setContadores((c) => ({ ...c, '/admin/feed/moderacao': r.pendentes })))
           .catch(() => undefined);
       }
       if (perfil === 'aluno' || comAreaAluno) {
@@ -124,6 +124,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           (!item.somenteEad || alunoEad) &&
           !(item.ocultarEad && alunoEad) &&
           (!item.somenteProfessorEad || professorEad) &&
+          !(item.ocultarProfessorEad && professorEad) &&
           rotaDisponivel(item.path, moduloAtivo),
       ),
     }))

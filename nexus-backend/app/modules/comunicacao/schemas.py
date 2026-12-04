@@ -252,6 +252,8 @@ class AvisoIn(BaseModel):
     cor_destaque: Optional[str] = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")
     largura: Literal["pequena", "media", "grande"] = "media"
     midias: List[AvisoMidiaIn] = Field(default_factory=list, max_length=MAX_MIDIAS)
+    # Ao salvar, dispara também a mensagem no Chat (como Admin) para cada destinatário. Não é gravado.
+    disparar_chat: bool = False
 
     @field_validator("polo_id", "escola_id", "cor_destaque", mode="before")
     @classmethod
@@ -325,6 +327,20 @@ class VisualizacaoOut(BaseModel):
     ultima_vez_em: datetime
     vezes: int
     confirmado_em: Optional[datetime] = None
+
+
+class DisparoChatOut(BaseModel):
+    id: str
+    enviado_em: datetime
+    total: int
+    enviados: int
+    status: Literal["processando", "concluido", "erro"]
+    erro: Optional[str] = None
+    enviado_por_nome: Optional[str] = None
+
+
+class DisparosChatOut(BaseModel):
+    itens: List[DisparoChatOut]
 
 
 class EstatisticasOut(BaseModel):

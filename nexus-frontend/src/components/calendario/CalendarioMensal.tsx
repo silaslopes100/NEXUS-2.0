@@ -45,9 +45,10 @@ export const ESTILO_TIPO: Record<TipoItemCalendario, { rotulo: string; chip: str
   prevista: { rotulo: 'Aula prevista', chip: 'bg-blue-500/20 text-blue-200', ponto: 'bg-blue-400' },
   pendente: { rotulo: 'Sem ata (atrasada)', chip: 'bg-amber-500/20 text-amber-200', ponto: 'bg-amber-400' },
   registrada: { rotulo: 'Aula avulsa registrada', chip: 'bg-violet-500/20 text-violet-200', ponto: 'bg-violet-400' },
+  ao_vivo: { rotulo: 'Aula ao Vivo', chip: 'bg-rose-500/20 text-rose-200', ponto: 'bg-rose-500' },
   formatura: { rotulo: 'Formatura (término da turma)', chip: 'bg-nexus-yellow/20 text-nexus-yellow', ponto: 'bg-nexus-yellow' },
 };
-const ORDEM_TIPOS: TipoItemCalendario[] = ['formatura', 'pendente', 'prevista', 'realizada', 'registrada'];
+const ORDEM_TIPOS: TipoItemCalendario[] = ['formatura', 'ao_vivo', 'pendente', 'prevista', 'realizada', 'registrada'];
 const SEMANA = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
 
 export const mesAtual = () => isoLocal(new Date()).slice(0, 7);

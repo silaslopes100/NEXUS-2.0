@@ -58,6 +58,8 @@ export interface MenuItem {
   ocultarEad?: boolean;
   /** Só aparece para o professor do tipo EAD (editor do AVA). */
   somenteProfessorEad?: boolean;
+  /** Some para o professor do tipo EAD (itens do presencial: diário, material de apoio). */
+  ocultarProfessorEad?: boolean;
 }
 
 export interface MenuGroup {
@@ -120,6 +122,11 @@ export const menuByRole: Record<UserRole, MenuGroup[]> = {
           title: 'Auditoria de Aulas',
           path: '/admin/aulas',
           icon: ClipboardList,
+        },
+        {
+          title: 'Aulas ao Vivo',
+          path: '/admin/ao-vivo',
+          icon: Radio,
         },
         {
           title: 'Calendários Acadêmicos',
@@ -308,7 +315,7 @@ export const menuByRole: Record<UserRole, MenuGroup[]> = {
       items: [
         { title: 'Chat', path: '/chat', icon: MessageSquare },
         { title: 'Feed', path: '/feed', icon: Newspaper },
-        { title: 'Moderar Comentários', path: '/feed/moderacao', icon: MessageSquareWarning, contador: 'feed_moderacao' },
+        { title: 'Aulas ao Vivo', path: '/ao-vivo', icon: Radio },
       ],
     },
   ],
@@ -328,7 +335,7 @@ export const menuByRole: Record<UserRole, MenuGroup[]> = {
       items: [
         { title: 'Chat', path: '/chat', icon: MessageSquare },
         { title: 'Feed', path: '/feed', icon: Newspaper },
-        { title: 'Moderar Comentários', path: '/feed/moderacao', icon: MessageSquareWarning, contador: 'feed_moderacao' },
+        { title: 'Aulas ao Vivo', path: '/ao-vivo', icon: Radio },
       ],
     },
   ],
@@ -430,10 +437,9 @@ export const menuByRole: Record<UserRole, MenuGroup[]> = {
           icon: Newspaper,
         },
         {
-          title: 'Moderar Comentários',
-          path: '/feed/moderacao',
-          icon: MessageSquareWarning,
-          contador: 'feed_moderacao',
+          title: 'Aulas ao Vivo',
+          path: '/ao-vivo',
+          icon: Radio,
         },
       ],
     },
@@ -512,10 +518,9 @@ export const menuByRole: Record<UserRole, MenuGroup[]> = {
           icon: Newspaper,
         },
         {
-          title: 'Moderar Comentários',
-          path: '/feed/moderacao',
-          icon: MessageSquareWarning,
-          contador: 'feed_moderacao',
+          title: 'Aulas ao Vivo',
+          path: '/ao-vivo',
+          icon: Radio,
         },
       ],
     },
@@ -547,6 +552,8 @@ export const menuByRole: Record<UserRole, MenuGroup[]> = {
           icon: ClipboardList,
           badge: 'Novo',
           badgeColor: 'emerald',
+          // Professor EAD: a presença é o avanço do aluno no AVA dentro do calendário da turma.
+          ocultarProfessorEad: true,
         },
         {
           title: 'Aulas ao Vivo',
@@ -556,14 +563,10 @@ export const menuByRole: Record<UserRole, MenuGroup[]> = {
           badgeColor: 'emerald',
         },
         {
-          title: 'Materiais para a turma',
-          path: '/professor/conteudos',
-          icon: FolderKanban,
-        },
-        {
           title: 'Material de Apoio',
           path: '/professor/material-apoio',
           icon: BookOpen,
+          ocultarProfessorEad: true,
         },
         {
           title: 'Lançamento de Notas',
@@ -584,12 +587,6 @@ export const menuByRole: Record<UserRole, MenuGroup[]> = {
           title: 'Feed',
           path: '/feed',
           icon: Newspaper,
-        },
-        {
-          title: 'Moderar Comentários',
-          path: '/feed/moderacao',
-          icon: MessageSquareWarning,
-          contador: 'feed_moderacao',
         },
       ],
     },

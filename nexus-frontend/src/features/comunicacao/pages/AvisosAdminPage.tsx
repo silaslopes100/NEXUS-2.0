@@ -7,18 +7,21 @@ import {
   Eye,
   Loader2,
   Megaphone,
+  MessageSquare,
   Pause,
   Pencil,
   Play,
   Plus,
+  RefreshCw,
   Search,
+  Send,
   Trash2,
   Users,
   X,
 } from 'lucide-react';
 import { Avatar } from '@/features/chat/components/Avatar';
 import { rotuloPerfil } from '@/features/chat/utils';
-import { Aviso, EstatisticasAviso, StatusAviso, avisosApi, mensagemErro, rotuloPerfis } from '../api';
+import { Aviso, DisparoChat, EstatisticasAviso, StatusAviso, avisosApi, mensagemErro, rotuloPerfis } from '../api';
 import { AvisoFormDrawer } from '../components/AvisoFormDrawer';
 import { AvisoConteudo, LARGURAS } from '../components/AvisoModal';
 
@@ -103,6 +106,100 @@ const EstatisticasModal: React.FC<{ aviso: Aviso; onFechar: () => void }> = ({ a
   );
 };
 
+const STATUS_DISPARO: Record<DisparoChat['status'], { rotulo: string; classe: string }> = {
+  processando: { rotulo: 'Enviando…', classe: 'text-blue-300' },
+  concluido: { rotulo: 'Enviado', classe: 'text-emerald-300' },
+  erro: { rotulo: 'Falhou', classe: 'text-red-300' },
+};
+
+/** Disparo do aviso no Chat (mensagem do Admin para cada destinatário), com histórico e "Enviar novamente". */
+const DisparoChatModal: React.FC<{ aviso: Aviso; onFechar: () => void }> = ({ aviso, onFechar }) => {
+  const [disparos, setDisparos] = useState<DisparoChat[] | null>(null);
+  const [publico, setPublico] = useState<number | null>(null);
+  const [enviando, setEnviando] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+
+  const carregar = useCallback(() => {
+    avisosApi.disparosChat(aviso.id).then(setDisparos).catch((e) => setErro(mensagemErro(e)));
+  }, [aviso.id]);
+
+  useEffect(() => {
+    carregar();
+    avisosApi.estatisticas(aviso.id).then((e) => setPublico(e.publico_estimado)).catch(() => undefined);
+  }, [aviso.id, carregar]);
+
+  // Acompanha o envio em andamento.
+  const emAndamento = disparos?.some((d) => d.status === 'processando') ?? false;
+  useEffect(() => {
+    if (!emAndamento) return undefined;
+    const id = window.setInterval(carregar, 3000);
+    return () => window.clearInterval(id);
+  }, [emAndamento, carregar]);
+
+  const enviar = async () => {
+    const quantos = publico !== null ? ` para ${publico} destinatário(s)` : '';
+    if (!window.confirm(`Enviar "${aviso.titulo}" no Chat${quantos}, como mensagem do Admin?`)) return;
+    setEnviando(true);
+    setErro(null);
+    try {
+      await avisosApi.dispararChat(aviso.id);
+      carregar();
+    } catch (e) {
+      setErro(mensagemErro(e, 'Não foi possível enviar no Chat.'));
+    } finally {
+      setEnviando(false);
+    }
+  };
+
+  const jaEnviado = (disparos?.length ?? 0) > 0;
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onMouseDown={onFechar}>
+      <div className="flex max-h-[85vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-slate-700 bg-slate-900 shadow-2xl"
+        onMouseDown={(e) => e.stopPropagation()}>
+        <div className="flex items-center justify-between border-b border-slate-800 px-5 py-4">
+          <h3 className="flex items-center gap-2 font-semibold text-white"><MessageSquare size={16} /> Chat · {aviso.titulo}</h3>
+          <button type="button" onClick={onFechar} aria-label="Fechar" className="text-slate-400 hover:text-white"><X size={18} /></button>
+        </div>
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5">
+          <p className="text-sm text-slate-300">
+            Cada destinatário do aviso{publico !== null ? ` (${publico})` : ''} recebe o título e o texto na conversa
+            individual com o Admin.
+          </p>
+          {erro && <p role="alert" className="rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-200">{erro}</p>}
+          <button type="button" onClick={() => void enviar()} disabled={enviando || emAndamento}
+            className="inline-flex items-center gap-2 rounded-xl bg-nexus-yellow px-4 py-2.5 text-sm font-bold text-ink hover:bg-nexus-yellow-hover disabled:opacity-50">
+            {enviando || emAndamento ? <Loader2 size={16} className="animate-spin" /> : jaEnviado ? <RefreshCw size={16} /> : <Send size={16} />}
+            {jaEnviado ? 'Enviar novamente' : 'Enviar no Chat'}
+          </button>
+          <div>
+            <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Envios</h4>
+            {disparos === null ? (
+              <Loader2 className="animate-spin text-blue-400" />
+            ) : disparos.length === 0 ? (
+              <p className="text-sm text-slate-400">Ainda não foi enviado no Chat.</p>
+            ) : (
+              <ul className="divide-y divide-slate-800 text-sm">
+                {disparos.map((d) => (
+                  <li key={d.id} className="flex items-center justify-between gap-3 py-2">
+                    <span className="text-slate-300">
+                      {dataHora(d.enviado_em)}
+                      {d.enviado_por_nome && <span className="block text-[11px] text-slate-500">por {d.enviado_por_nome}</span>}
+                    </span>
+                    <span className="text-right text-xs">
+                      <span className={`block font-semibold ${STATUS_DISPARO[d.status].classe}`}>{STATUS_DISPARO[d.status].rotulo}</span>
+                      <span className="text-slate-400">{d.enviados}/{d.total}</span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
 /** CRUD dos avisos (pop-ups) exibidos ao abrir a plataforma. */
 export const AvisosAdminPage: React.FC = () => {
   const [itens, setItens] = useState<Aviso[]>([]);
@@ -116,6 +213,7 @@ export const AvisosAdminPage: React.FC = () => {
   const [editando, setEditando] = useState<Aviso | null | undefined>(undefined);
   const [estatisticas, setEstatisticas] = useState<Aviso | null>(null);
   const [previa, setPrevia] = useState<Aviso | null>(null);
+  const [chat, setChat] = useState<Aviso | null>(null);
 
   const carregar = useCallback(async () => {
     setCarregando(true);
@@ -255,6 +353,7 @@ export const AvisosAdminPage: React.FC = () => {
                       {[
                         { t: 'Pré-visualizar', i: Eye, f: () => setPrevia(a) },
                         { t: 'Alcance', i: BarChart3, f: () => setEstatisticas(a) },
+                        { t: 'Enviar no Chat', i: MessageSquare, f: () => setChat(a) },
                         { t: 'Editar', i: Pencil, f: () => void abrirEdicao(a) },
                         { t: 'Duplicar', i: Copy, f: () => void acao(() => avisosApi.duplicar(a.id)) },
                         { t: a.ativo ? 'Pausar' : 'Ativar', i: a.ativo ? Pause : Play, f: () => void acao(() => avisosApi.alternar(a.id)) },
@@ -292,6 +391,7 @@ export const AvisosAdminPage: React.FC = () => {
           onSalvo={() => { setEditando(undefined); void carregar(); }} />
       )}
       {estatisticas && <EstatisticasModal aviso={estatisticas} onFechar={() => setEstatisticas(null)} />}
+      {chat && <DisparoChatModal aviso={chat} onFechar={() => setChat(null)} />}
       {previa && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 p-4" onMouseDown={() => setPrevia(null)}>
           <div className={`w-full ${LARGURAS[previa.largura].classe}`} onMouseDown={(e) => e.stopPropagation()}>

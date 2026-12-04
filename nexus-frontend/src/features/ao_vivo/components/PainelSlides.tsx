@@ -6,7 +6,8 @@ import { DocumentoSlides, contarPaginas } from '../studio/slides';
 import { Painel, botao } from './ui';
 
 interface Props {
-  turmaId: string;
+  /** Vazio: aula aberta (slides do próprio Admin). */
+  turmaId?: string | null;
   documento: DocumentoSlides | null;
   slideAbertoId: string | null;
   pagina: number;

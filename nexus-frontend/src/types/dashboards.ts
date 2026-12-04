@@ -247,7 +247,8 @@ export interface ResumoAluno {
   certificados: { id: string; emitido_em: string | null; url_arquivo: string | null; curso_nome: string | null }[];
 }
 
-export type TipoItemCalendario = 'realizada' | 'pendente' | 'prevista' | 'registrada' | 'formatura';
+/** 'ao_vivo': aula ao vivo (extra), sempre com a disciplina; turma "Todos os alunos" quando aberta. */
+export type TipoItemCalendario = 'realizada' | 'pendente' | 'prevista' | 'registrada' | 'ao_vivo' | 'formatura';
 
 export interface ItemCalendario {
   tipo: TipoItemCalendario;

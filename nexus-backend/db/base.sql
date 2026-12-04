@@ -6017,5 +6017,73 @@ CREATE TABLE public.usuario_escolas (
 CREATE INDEX idx_usuario_escolas_escola ON public.usuario_escolas USING btree (escola_id);
 
 --
+-- Name: aulas_ao_vivo; Type: TABLE; Schema: public; Owner: -
+-- Aulas ao vivo (migrações 043_ao_vivo e 045): de turma ou abertas a todos (publico = 'todos', só Admin).
+--
+
+CREATE TABLE public.aulas_ao_vivo (
+    id uuid DEFAULT gen_random_uuid() NOT NULL PRIMARY KEY,
+    professor_disciplina_id uuid REFERENCES public.professor_disciplinas(id) ON DELETE CASCADE,
+    turma_id uuid REFERENCES public.turmas(id) ON DELETE CASCADE,
+    disciplina_id uuid NOT NULL REFERENCES public.disciplinas(id) ON DELETE CASCADE,
+    professor_id uuid REFERENCES public.professores(id) ON DELETE CASCADE,
+    criado_por uuid REFERENCES public.usuarios(id) ON DELETE SET NULL,
+    titulo character varying(200) NOT NULL,
+    status character varying(12) DEFAULT 'preparando'::character varying NOT NULL
+        CONSTRAINT aulas_ao_vivo_status_check CHECK (status IN ('preparando', 'ao_vivo', 'encerrada')),
+    youtube_url text,
+    iniciada_em timestamp with time zone,
+    encerrada_em timestamp with time zone,
+    criado_em timestamp with time zone DEFAULT now() NOT NULL,
+    atualizado_em timestamp with time zone DEFAULT now() NOT NULL,
+    publico character varying(8) DEFAULT 'turma'::character varying NOT NULL,
+    ava_aula_id uuid REFERENCES public.ava_aulas(id) ON DELETE SET NULL,
+    CONSTRAINT ck_aulas_ao_vivo_publico CHECK (
+        (publico = 'turma' AND professor_disciplina_id IS NOT NULL AND turma_id IS NOT NULL
+            AND professor_id IS NOT NULL)
+        OR publico = 'todos')
+);
+
+CREATE INDEX idx_aulas_ao_vivo_turma_status ON public.aulas_ao_vivo USING btree (turma_id, status);
+CREATE INDEX idx_aulas_ao_vivo_professor ON public.aulas_ao_vivo USING btree (professor_id, criado_em DESC);
+CREATE UNIQUE INDEX uq_aulas_ao_vivo_turma_no_ar ON public.aulas_ao_vivo USING btree (turma_id)
+    WHERE status = 'ao_vivo';
+CREATE UNIQUE INDEX uq_aulas_ao_vivo_aberta_no_ar ON public.aulas_ao_vivo USING btree ((true))
+    WHERE publico = 'todos' AND status = 'ao_vivo';
+
+CREATE TABLE public.ao_vivo_slides (
+    id uuid DEFAULT gen_random_uuid() NOT NULL PRIMARY KEY,
+    turma_id uuid REFERENCES public.turmas(id) ON DELETE CASCADE,
+    enviado_por uuid REFERENCES public.usuarios(id) ON DELETE SET NULL,
+    nome character varying(255) NOT NULL,
+    arquivo_url text NOT NULL,
+    arquivo_pathname character varying(200) NOT NULL,
+    tamanho integer NOT NULL,
+    paginas integer,
+    criado_em timestamp with time zone DEFAULT now() NOT NULL
+);
+
+CREATE INDEX idx_ao_vivo_slides_turma ON public.ao_vivo_slides USING btree (turma_id, criado_em DESC);
+
+--
+-- Name: avisos_popup_disparos_chat; Type: TABLE; Schema: public; Owner: -
+-- Histórico de envios de Avisos Pop-up no Chat (migração 045).
+--
+
+CREATE TABLE public.avisos_popup_disparos_chat (
+    id uuid DEFAULT gen_random_uuid() NOT NULL PRIMARY KEY,
+    aviso_id uuid NOT NULL REFERENCES public.avisos_popup(id) ON DELETE CASCADE,
+    enviado_por uuid REFERENCES public.usuarios(id) ON DELETE SET NULL,
+    enviado_em timestamp with time zone DEFAULT now() NOT NULL,
+    total integer DEFAULT 0 NOT NULL,
+    enviados integer DEFAULT 0 NOT NULL,
+    status character varying(12) DEFAULT 'processando'::character varying NOT NULL,
+    erro text,
+    CONSTRAINT ck_avisos_disparos_status CHECK (status IN ('processando', 'concluido', 'erro'))
+);
+
+CREATE INDEX idx_avisos_disparos_chat_aviso ON public.avisos_popup_disparos_chat USING btree (aviso_id, enviado_em DESC);
+
+--
 -- PostgreSQL database dump complete
 --

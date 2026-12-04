@@ -101,6 +101,7 @@ export const AvisoFormDrawer: React.FC<Props> = ({ aviso, onFechar, onSalvo }) =
   const [exigeConfirmacao, setExigeConfirmacao] = useState(aviso?.exige_confirmacao ?? false);
   const [prioridade, setPrioridade] = useState(aviso?.prioridade ?? 0);
   const [ativo, setAtivo] = useState(aviso?.ativo ?? true);
+  const [dispararChat, setDispararChat] = useState(false);
   const corMarca = useInstalacaoStore((s) => s.config.tema.cor_destaque);
   const [cor, setCor] = useState(aviso?.cor_destaque ?? corMarca);
   const [largura, setLargura] = useState<LarguraAviso>(aviso?.largura ?? 'media');
@@ -186,6 +187,7 @@ export const AvisoFormDrawer: React.FC<Props> = ({ aviso, onFechar, onSalvo }) =
       midias: midias
         .filter((m) => m.tipo === 'video_link' || m.arquivo)
         .map((m) => (m.tipo === 'video_link' ? { tipo: 'video_link', url: m.url! } : { tipo: 'arquivo_enviado', arquivo: m.arquivo! })),
+      disparar_chat: dispararChat,
     };
     setSalvando(true);
     try {
@@ -374,6 +376,10 @@ export const AvisoFormDrawer: React.FC<Props> = ({ aviso, onFechar, onSalvo }) =
             <label className="flex items-center gap-2 text-sm text-slate-200">
               <input type="checkbox" checked={ativo} onChange={(e) => setAtivo(e.target.checked)} />
               Ativo (desmarque para pausar sem excluir)
+            </label>
+            <label className="flex items-center gap-2 text-sm text-slate-200">
+              <input type="checkbox" checked={dispararChat} onChange={(e) => setDispararChat(e.target.checked)} />
+              Disparar também no Chat (mensagem do Admin para cada destinatário)
             </label>
           </section>
 

@@ -649,7 +649,7 @@ def aluno_por_usuario(usuario_id: str) -> Optional[str]:
 
 def calendario_aulas(inicio: date, fim: date, polo_id: Optional[str] = None, escola_id: Optional[str] = None,
                      professor_id: Optional[str] = None, aluno_id: Optional[str] = None) -> List[Dict[str, Any]]:
-    """Aulas previstas (com status) + aulas extras ministradas + formaturas no intervalo."""
+    """Aulas previstas (com status) + aulas extras ministradas + aulas ao vivo + formaturas no intervalo."""
     ut, ut_p = _unid("t", polo_id, escola_id)
     ext_prev, ext_prev_p = "", []
     ext_min, ext_min_p = "", []
@@ -663,6 +663,12 @@ def calendario_aulas(inicio: date, fim: date, polo_id: Optional[str] = None, esc
                        AND COALESCE(taq.status, 'ativo') = 'ativo')"""
         ext_prev, ext_prev_p = cond, [aluno_id]
         ext_min, ext_min_p = cond, [aluno_id]
+    # Aula ao vivo: a de turma segue o escopo; a aberta ("Todos os alunos") aparece para todos.
+    ext_av, ext_av_p = "", []
+    if professor_id:
+        ext_av, ext_av_p = " AND av.professor_id = %s", [professor_id]
+    if aluno_id:
+        ext_av, ext_av_p = ext_min, [aluno_id]
     form_extra, form_p = "", []
     if professor_id:
         form_extra, form_p = (" AND EXISTS (SELECT 1 FROM professor_disciplinas pdq WHERE pdq.professor_id = %s"
@@ -683,13 +689,22 @@ def calendario_aulas(inicio: date, fim: date, polo_id: Optional[str] = None, esc
           JOIN disciplinas d ON d.id = pd.disciplina_id JOIN turmas t ON t.id = pd.turma_id
          WHERE am.data_aula BETWEEN %s AND %s AND am.aula_prevista_id IS NULL{ut}{ext_min}
         UNION ALL
+        SELECT COALESCE(av.iniciada_em, av.criado_em)::date, 'ao_vivo', d.nome,
+               COALESCE(t.codigo, t.nome, 'Todos os alunos'), NULL, NULL, t.horario_inicio
+          FROM aulas_ao_vivo av JOIN disciplinas d ON d.id = av.disciplina_id
+          LEFT JOIN turmas t ON t.id = av.turma_id
+         WHERE COALESCE(av.iniciada_em, av.criado_em)::date BETWEEN %s AND %s
+           AND (av.status <> 'preparando' OR av.criado_em::date = CURRENT_DATE)
+           AND (av.publico = 'todos' OR (t.cancelada_em IS NULL{ut}{ext_av}))
+        UNION ALL
         SELECT t.data_fim, 'formatura', NULL, COALESCE(t.codigo, t.nome), NULL, NULL, NULL
           FROM turmas t
          WHERE t.data_fim BETWEEN %s AND %s AND t.cancelada_em IS NULL{ut}{form_extra}
         ORDER BY 1, 7 NULLS LAST, 4
         LIMIT 2000
     """
-    params = [inicio, fim, *ut_p, *ext_prev_p, inicio, fim, *ut_p, *ext_min_p, inicio, fim, *ut_p, *form_p]
+    params = [inicio, fim, *ut_p, *ext_prev_p, inicio, fim, *ut_p, *ext_min_p, inicio, fim, *ut_p, *ext_av_p,
+              inicio, fim, *ut_p, *form_p]
     with get_db_cursor() as cur:
         cur.execute(sql, tuple(params))
         rows = _rows(cur)

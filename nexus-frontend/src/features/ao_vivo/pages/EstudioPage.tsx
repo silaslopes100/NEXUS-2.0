@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, Loader2 } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Layers, Loader2 } from 'lucide-react';
 import { erroApi } from '@/features/chat/api';
-import { AulaAoVivo, SlideArquivo, aoVivoApi, urlDoRelay } from '../api';
+import { useAuthStore } from '@/stores/authStore';
+import { AulaAoVivo, SlideArquivo, aoVivoApi, baseAoVivo, urlDoRelay } from '../api';
 import { ControlesAoVivo } from '../components/ControlesAoVivo';
 import { PainelCenas } from '../components/PainelCenas';
 import { PainelFontes } from '../components/PainelFontes';
@@ -30,6 +31,10 @@ const digitando = (alvo: EventTarget | null) =>
 
 export const EstudioPage: React.FC = () => {
   const { id = '' } = useParams();
+  const ehAdmin = useAuthStore((s) => s.hasRole(['admin']));
+  // Incluir a aula finalizada no AVA: Admin e professor EAD (editores do AVA).
+  const podeIncluirAva = useAuthStore((s) => s.hasRole(['admin']) || s.user?.professor_tipo === 'ead');
+  const base = baseAoVivo(ehAdmin);
   const [aula, setAula] = useState<AulaAoVivo | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
@@ -341,7 +346,7 @@ export const EstudioPage: React.FC = () => {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-slate-950 p-6 text-slate-200">
         <p>{erro}</p>
-        <Link to="/professor/ao-vivo" className="text-sky-400 hover:underline">
+        <Link to={base} className="text-sky-400 hover:underline">
           Voltar para Aulas ao vivo
         </Link>
       </div>
@@ -352,7 +357,7 @@ export const EstudioPage: React.FC = () => {
     <div className="min-h-screen bg-slate-950 text-white">
       <header className="flex flex-wrap items-center gap-3 border-b border-slate-800 px-4 py-3">
         <Link
-          to="/professor/ao-vivo"
+          to={base}
           className="rounded-lg p-2 text-slate-300 hover:bg-slate-800"
           aria-label="Voltar"
           onClick={(e) => {
@@ -366,7 +371,7 @@ export const EstudioPage: React.FC = () => {
           <h1 className="truncate text-lg font-bold">{aula?.titulo ?? 'Estúdio ao vivo'}</h1>
           {aula && (
             <p className="truncate text-xs text-slate-400">
-              {aula.turma_nome} · {aula.disciplina_nome}
+              {aula.publico === 'todos' ? 'Para todos os alunos' : aula.turma_nome} · {aula.disciplina_nome}
               {aula.status === 'encerrada' && ' · aula encerrada'}
             </p>
           )}
@@ -406,6 +411,28 @@ export const EstudioPage: React.FC = () => {
         </div>
 
         <div className="space-y-4">
+          {aula?.status === 'encerrada' && podeIncluirAva && (
+            <section className="rounded-2xl border border-emerald-800/60 bg-emerald-950/30 p-4">
+              <h2 className="flex items-center gap-2 font-semibold text-emerald-200">
+                <CheckCircle2 className="h-5 w-5" /> Aula finalizada
+              </h2>
+              {aula.ava_aula_id ? (
+                <p className="mt-1 text-sm text-slate-300">Esta aula já foi incluída no AVA da disciplina.</p>
+              ) : (
+                <>
+                  <p className="mt-1 text-sm text-slate-300">
+                    Inclua a gravação (vídeo da live no YouTube) como aula no AVA de {aula.disciplina_nome}.
+                  </p>
+                  <Link
+                    to={`${base}/${aula.id}/incluir-ava`}
+                    className="mt-3 inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-4 py-2 text-sm font-bold text-slate-950 hover:bg-emerald-400"
+                  >
+                    <Layers className="h-4 w-4" /> Incluir no AVA
+                  </Link>
+                </>
+              )}
+            </section>
+          )}
           {aula && (
             <ControlesAoVivo
               aula={aula}
