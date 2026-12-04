@@ -70,6 +70,8 @@ class AoVivoRepositoryInterface(Protocol):
         """Atualiza campos; 409 se a mudança puser no ar uma segunda aula da turma."""
         ...
 
+    def excluir_aula(self, aula_id: str) -> None: ...
+
     def aulas_no_ar_do_aluno(self, usuario_id: str) -> List[Linha]: ...
 
     def listar_slides(self, turma_id: str) -> List[Linha]: ...
@@ -141,6 +143,10 @@ class PostgresAoVivoRepository:
                             "WHERE id = %(_id)s", {**campos, "_id": aula_id})
         except UniqueViolation as exc:
             raise HTTPException(status.HTTP_409_CONFLICT, detail=_JA_NO_AR) from exc
+
+    def excluir_aula(self, aula_id: str) -> None:
+        with get_db_cursor() as cur:
+            cur.execute("DELETE FROM aulas_ao_vivo WHERE id = %s", (aula_id,))
 
     def aulas_no_ar_do_aluno(self, usuario_id: str) -> List[Linha]:
         with get_db_cursor() as cur:
@@ -237,6 +243,9 @@ class InMemoryAoVivoRepository:
                 for a in self.aulas.values()):
             raise HTTPException(status.HTTP_409_CONFLICT, detail=_JA_NO_AR)
         aula.update(campos)
+
+    def excluir_aula(self, aula_id: str) -> None:
+        self.aulas.pop(str(aula_id), None)
 
     def aulas_no_ar_do_aluno(self, usuario_id: str) -> List[Linha]:
         return [self._completar(a) for a in self.aulas.values()
