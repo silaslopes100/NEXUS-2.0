@@ -28,6 +28,8 @@ from app.modules.comunicacao.schemas import (
     ComentarioOut,
     ComentariosPage,
     CurtidaOut,
+    DisparoChatOut,
+    DisparosChatOut,
     EstatisticasOut,
     FeedPage,
     LinkPreviewOut,
@@ -316,7 +318,7 @@ class ComunicacaoService:
                                    mensagem=f"{_nome(user)}: “{trecho}”", link="/admin/feed/moderacao")
             if not _autor_eh_admin(post):
                 self._notificar(titulo="Novo comentário para aprovar na sua publicação",
-                                mensagem=f"{_nome(user)}: “{trecho}”", link="/feed/moderacao",
+                                mensagem=f"{_nome(user)}: “{trecho}”", link=f"/feed/{post_id}",
                                 destino_usuario_id=str(post["autor_id"]))
         else:
             self._avisar_aprovado(post, {"autor_id": ctx["me"], "parent_id": parent_id, "texto": dados.texto},
@@ -519,6 +521,49 @@ class ComunicacaoService:
     def excluir_aviso(self, aviso_id: str) -> None:
         if not self.repo.excluir_aviso(aviso_id):
             raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Aviso não encontrado.")
+
+    # ------------------------------------------------------------------ avisos -> Chat
+
+    def iniciar_disparo_chat(self, user: UserResponse, aviso_id: str) -> Tuple[DisparoChatOut, Callable[[], None]]:
+        """Registra o disparo do aviso no Chat e devolve a tarefa que envia as mensagens (em segundo plano).
+
+        Cada destinatário recebe, na conversa individual com o Admin, o título e o texto do aviso.
+        Chamar de novo é o "Enviar novamente" (exceto com um disparo do mesmo aviso ainda em andamento).
+        """
+        aviso = self._aviso_existente(aviso_id)
+        if self.repo.disparo_em_andamento(aviso_id):
+            raise HTTPException(status.HTTP_409_CONFLICT, detail="Já há um envio deste aviso no Chat em andamento.")
+        destinatarios = [d for d in self.repo.destinatarios_aviso(aviso) if d != str(user.id)]
+        if not destinatarios:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, detail="O aviso não tem destinatários ativos.")
+        texto = aviso["titulo"].strip()
+        corpo = texto_do_html(aviso.get("conteudo_html") or "").strip()
+        if corpo:
+            texto = f"{texto}\n\n{corpo}"
+        texto = texto[:4000]
+        disparo_id = self.repo.criar_disparo(aviso_id, str(user.id), len(destinatarios))
+        remetente = str(user.id)
+
+        def enviar() -> None:
+            from app.modules.chat import get_service as chat_service
+
+            chat = chat_service()
+            enviados = 0
+            try:
+                for i in range(0, len(destinatarios), 200):
+                    enviados += chat.disparar_individual(remetente, destinatarios[i:i + 200], texto,
+                                                         ref={"ref_tipo": "aviso", "ref_id": aviso_id})
+                    self.repo.atualizar_disparo(disparo_id, enviados=enviados)
+                self.repo.atualizar_disparo(disparo_id, enviados=enviados, status="concluido")
+            except Exception as exc:  # noqa: BLE001 — registra a falha no histórico do disparo
+                logger.exception("Falha no disparo do aviso %s no Chat", aviso_id)
+                self.repo.atualizar_disparo(disparo_id, enviados=enviados, status="erro", erro=str(exc)[:500])
+
+        return self.disparos_chat(aviso_id).itens[0], enviar
+
+    def disparos_chat(self, aviso_id: str) -> DisparosChatOut:
+        self._aviso_existente(aviso_id)
+        return DisparosChatOut(itens=[DisparoChatOut(**r) for r in self.repo.listar_disparos(aviso_id)])
 
     def estatisticas(self, aviso_id: str, limite: int, offset: int) -> EstatisticasOut:
         a = self._aviso_existente(aviso_id)

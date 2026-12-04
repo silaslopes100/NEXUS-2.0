@@ -1,3 +1,15 @@
+<<<<<<< HEAD
+import React, { useEffect, useMemo, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { CheckCircle2, Layers, Loader2, Plus, Radio, Search, Users } from 'lucide-react';
+import { erroApi } from '@/features/chat/api';
+import { DisciplinaApoio, materialApoioApi } from '@/features/ava/alunoApi';
+import { useAuthStore } from '@/stores/authStore';
+import { AulaAoVivo, StatusAula, Vinculo, aoVivoApi, baseAoVivo } from '../api';
+
+/** Valor do select "Turma e disciplina" para a aula aberta a todos os alunos (só Admin). */
+const TODOS = '__todos__';
+=======
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { CalendarClock, ExternalLink, Loader2, Pencil, Plus, Radio, Search, Trash2, Youtube } from 'lucide-react';
@@ -8,6 +20,7 @@ import { AulaAoVivo, CanalYoutube, StatusAula, Vinculo, aoVivoApi, doInputLocal 
 import { CamposAula, ValoresAula, valoresIniciais } from '../components/CamposAula';
 import { CanalYoutubeCard } from '../components/CanalYoutubeCard';
 import { EditarAulaModal } from '../components/EditarAulaModal';
+>>>>>>> 2da4f1d1b7626be37f38cf151b145d94dae79947
 
 const ETIQUETA: Record<StatusAula, { texto: string; classe: string }> = {
   preparando: { texto: 'Preparando', classe: 'bg-slate-700 text-slate-200' },
@@ -24,6 +37,10 @@ const acao =
 export const AoVivoListaPage: React.FC = () => {
   const navigate = useNavigate();
   const ehAdmin = useAuthStore((s) => s.hasRole(['admin']));
+  const podeIncluirAva = useAuthStore((s) => s.hasRole(['admin']) || s.user?.professor_tipo === 'ead');
+  const base = baseAoVivo(ehAdmin);
+  const [disciplinas, setDisciplinas] = useState<DisciplinaApoio[] | null>(null);
+  const [disciplinaId, setDisciplinaId] = useState('');
   const [vinculos, setVinculos] = useState<Vinculo[] | null>(null);
   const [aulas, setAulas] = useState<AulaAoVivo[] | null>(null);
   const [canal, setCanal] = useState<CanalYoutube | null>(null);
@@ -55,19 +72,45 @@ export const AoVivoListaPage: React.FC = () => {
     return () => window.clearTimeout(t);
   }, [busca]);
 
+  const aberta = vinculoId === TODOS;
+  useEffect(() => {
+    if (!aberta || disciplinas) return;
+    // Para o Admin, o Material de Apoio já lista todas as disciplinas ativas.
+    materialApoioApi
+      .disciplinas()
+      .then((r) => setDisciplinas(r.disciplinas))
+      .catch((e) => setErro(erroApi(e, 'Não foi possível carregar as disciplinas.')));
+  }, [aberta, disciplinas]);
+
   const escolhido = useMemo(() => vinculos?.find((v) => v.vinculo_id === vinculoId), [vinculos, vinculoId]);
+<<<<<<< HEAD
   // As aulas só existem agendadas no canal da escola: sem ele, não dá para criar nem transmitir.
+=======
+<<<<<<< HEAD
+  const disciplinaAberta = disciplinas?.find((d) => d.id === disciplinaId);
+  const prontoParaCriar = Boolean(titulo.trim() && (aberta ? disciplinaId : vinculoId));
+=======
+>>>>>>> 9cb5ac6869a0fd4494dc8ae01a3fa28bf25f2544
   const youtubePronto = !!canal?.configurado && !!canal.conectado && !canal.erro;
 
   const trocar = (nova: AulaAoVivo) => setAulas((atual) => atual?.map((a) => (a.id === nova.id ? nova : a)) ?? null);
+>>>>>>> 2da4f1d1b7626be37f38cf151b145d94dae79947
 
   const criar = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!vinculoId || !titulo.trim()) return;
+    if (!prontoParaCriar) return;
     setCriando(true);
     setErro(null);
     setAviso(null);
     try {
+<<<<<<< HEAD
+      const aula = await aoVivoApi.criar(
+        aberta
+          ? { publico: 'todos', disciplina_id: disciplinaId, titulo: titulo.trim() }
+          : { publico: 'turma', vinculo_id: vinculoId, titulo: titulo.trim() },
+      );
+      navigate(`${base}/${aula.id}`);
+=======
       const aula = await aoVivoApi.criar({
         vinculo_id: vinculoId,
         titulo: titulo.trim(),
@@ -88,6 +131,7 @@ export const AoVivoListaPage: React.FC = () => {
       if (!aula.youtube_aviso) {
         setAviso(`Aula agendada no YouTube para ${dataHora(aula.agendada_para)}.`);
       }
+>>>>>>> 2da4f1d1b7626be37f38cf151b145d94dae79947
     } catch (err) {
       setErro(erroApi(err, 'Não foi possível criar a aula.'));
     } finally {
@@ -175,6 +219,7 @@ export const AoVivoListaPage: React.FC = () => {
               required
             >
               <option value="">{vinculos === null ? 'Carregando…' : vinculos.length ? 'Escolha' : 'Nenhuma turma'}</option>
+              {ehAdmin && <option value={TODOS}>Todos os alunos (aula aberta)</option>}
               {vinculos?.map((v) => (
                 <option key={v.vinculo_id} value={v.vinculo_id}>
                   {v.turma_nome} · {v.disciplina_nome}
@@ -190,20 +235,56 @@ export const AoVivoListaPage: React.FC = () => {
               value={titulo}
               maxLength={200}
               onChange={(e) => setTitulo(e.target.value)}
-              placeholder={escolhido ? `${escolhido.disciplina_nome}: aula de hoje` : 'Assunto da aula'}
+              placeholder={
+                escolhido
+                  ? `${escolhido.disciplina_nome}: aula de hoje`
+                  : disciplinaAberta
+                    ? `${disciplinaAberta.nome}: aula aberta`
+                    : 'Assunto da aula'
+              }
               required
             />
             {titulo.length > 100 && (
               <span className="mt-1 block text-[11px] text-amber-300">O YouTube mostra só os primeiros 100 caracteres.</span>
             )}
           </label>
+          {aberta && (
+            <label className="block text-sm text-slate-300 md:col-span-2">
+              Disciplina (matéria da aula, aparece no calendário)
+              <select
+                className="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
+                value={disciplinaId}
+                onChange={(e) => setDisciplinaId(e.target.value)}
+                required
+              >
+                <option value="">{disciplinas === null ? 'Carregando…' : 'Escolha a disciplina'}</option>
+                {disciplinas?.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.nome}
+                    {d.curso_nome ? ` (${d.curso_nome})` : ''}
+                  </option>
+                ))}
+              </select>
+              <span className="mt-1 block text-xs text-slate-500">
+                Qualquer usuário logado (alunos, polos, escolas e professores) poderá assistir.
+              </span>
+            </label>
+          )}
         </div>
 
         <CamposAula valores={valores} onChange={setValores} onEnviando={setEnviandoCapa} comVisibilidade />
 
         <button
           type="submit"
+<<<<<<< HEAD
           disabled={criando || enviandoCapa || !youtubePronto || !vinculoId || !titulo.trim()}
+=======
+<<<<<<< HEAD
+          disabled={criando || !prontoParaCriar}
+=======
+          disabled={criando || enviandoCapa || !vinculoId || !titulo.trim()}
+>>>>>>> 2da4f1d1b7626be37f38cf151b145d94dae79947
+>>>>>>> 9cb5ac6869a0fd4494dc8ae01a3fa28bf25f2544
           className="inline-flex items-center gap-2 rounded-xl bg-red-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-red-500 disabled:opacity-50"
         >
           {criando ? (
@@ -225,6 +306,58 @@ export const AoVivoListaPage: React.FC = () => {
           <p className="text-sm text-slate-400">Nenhuma aula ao vivo criada ainda.</p>
         ) : (
           <ul className="divide-y divide-slate-800">
+<<<<<<< HEAD
+            {aulas.map((a) => (
+              <li key={a.id} className="flex flex-wrap items-center gap-3 py-3">
+                <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${ETIQUETA[a.status].classe}`}>
+                  {ETIQUETA[a.status].texto}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="flex items-center gap-2 truncate font-medium text-white">
+                    {a.titulo}
+                    {a.publico === 'todos' && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-sky-500/15 px-2 py-0.5 text-[10px] font-bold uppercase text-sky-300">
+                        <Users className="h-3 w-3" /> Para todos
+                      </span>
+                    )}
+                  </p>
+                  <p className="truncate text-xs text-slate-400">
+                    {a.turma_nome} · {a.disciplina_nome}
+                    {ehAdmin && a.professor_nome ? ` · ${a.professor_nome}` : ''} ·{' '}
+                    {dataHora(a.iniciada_em || a.criado_em)}
+                  </p>
+                </div>
+                {a.status !== 'encerrada' && (a.publico === 'turma' || ehAdmin) && (
+                  <Link
+                    to={`${base}/${a.id}`}
+                    className="rounded-xl border border-slate-700 bg-slate-800 px-3 py-1.5 text-sm font-semibold text-white hover:bg-slate-700"
+                  >
+                    Abrir estúdio
+                  </Link>
+                )}
+                {a.status === 'ao_vivo' && a.publico === 'todos' && !ehAdmin && (
+                  <Link
+                    to="/ao-vivo"
+                    className="rounded-xl bg-red-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-red-500"
+                  >
+                    Assistir
+                  </Link>
+                )}
+                {a.status === 'encerrada' && podeIncluirAva && (a.ava_aula_id ? (
+                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-300">
+                    <CheckCircle2 className="h-4 w-4" /> No AVA
+                  </span>
+                ) : (
+                  <Link
+                    to={`${base}/${a.id}/incluir-ava`}
+                    className="inline-flex items-center gap-1 rounded-xl border border-emerald-700 bg-emerald-950/40 px-3 py-1.5 text-sm font-semibold text-emerald-200 hover:bg-emerald-900/40"
+                  >
+                    <Layers className="h-4 w-4" /> Incluir no AVA
+                  </Link>
+                ))}
+              </li>
+            ))}
+=======
             {aulas.map((a) => {
               const encerrada = a.status === 'encerrada';
               return (
@@ -307,6 +440,7 @@ export const AoVivoListaPage: React.FC = () => {
                 </li>
               );
             })}
+>>>>>>> 2da4f1d1b7626be37f38cf151b145d94dae79947
           </ul>
         )}
       </section>

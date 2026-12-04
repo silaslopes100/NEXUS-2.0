@@ -20,9 +20,14 @@ from app.modules.ao_vivo.schemas import (
     AulaListOut,
     AulaOut,
     AulaUpdate,
+<<<<<<< HEAD
+    IncluirAvaIn,
+    IncluirAvaOut,
+=======
     CanalYoutubeOut,
     ConectarYoutubeIn,
     ConectarYoutubeOut,
+>>>>>>> 2da4f1d1b7626be37f38cf151b145d94dae79947
     SlideCreate,
     SlideListOut,
     SlideOut,
@@ -34,6 +39,7 @@ from app.modules.ao_vivo.schemas import (
 from app.modules.ao_vivo.service import CAPAS_UPLOAD, SLIDES_UPLOAD, AoVivoService
 from app.modules.auth.dependencies import get_current_user, require_role
 from app.modules.auth.schemas import UserResponse
+from app.modules.ava.acesso import require_editor_ava
 
 router = APIRouter(prefix="/ao-vivo", tags=["Aulas ao vivo"])
 
@@ -94,9 +100,9 @@ async def ler_capa_local(arquivo: str):
 
 
 @router.get("/slides", response_model=SlideListOut, dependencies=_docente)
-async def listar_slides(turma_id: uuid.UUID, user: UserResponse = Depends(get_current_user),
+async def listar_slides(turma_id: Optional[uuid.UUID] = None, user: UserResponse = Depends(get_current_user),
                         service: AoVivoService = Depends(get_service)):
-    return {"items": service.listar_slides(user, str(turma_id))}
+    return {"items": service.listar_slides(user, str(turma_id) if turma_id else None)}
 
 
 @router.post("/slides", response_model=SlideOut, status_code=status.HTTP_201_CREATED, dependencies=_docente)
@@ -148,9 +154,16 @@ async def desconectar_youtube(service: AoVivoService = Depends(get_service)):
 # ---------------------------------------------------------------------------
 
 @router.get("/aluno/ativas", response_model=AulaListOut, dependencies=_aluno)
+async def aulas_no_ar_aluno(user: UserResponse = Depends(get_current_user),
+                            service: AoVivoService = Depends(get_service)):
+    """Aulas no ar nas turmas do aluno + aulas abertas a todos."""
+    return {"items": service.aulas_no_ar(user)}
+
+
+@router.get("/no-ar", response_model=AulaListOut)
 async def aulas_no_ar(user: UserResponse = Depends(get_current_user), service: AoVivoService = Depends(get_service)):
-    """Aulas ao vivo no ar nas turmas em que o aluno está matriculado."""
-    return {"items": service.aulas_do_aluno(user)}
+    """Qualquer usuário logado: aulas abertas no ar (e, para aluno, as das suas turmas)."""
+    return {"items": service.aulas_no_ar(user)}
 
 
 @router.get("/aluno/agendadas", response_model=AulaListOut, dependencies=_aluno)
@@ -214,6 +227,24 @@ async def agendar_youtube(aula_id: uuid.UUID, user: UserResponse = Depends(get_c
     return await service.agendar_youtube(user, str(aula_id))
 
 
+<<<<<<< HEAD
+=======
+@router.post("/{aula_id}/youtube/chave", response_model=ChaveYoutubeOut, dependencies=_docente)
+async def chave_youtube(aula_id: uuid.UUID, response: Response, user: UserResponse = Depends(get_current_user),
+                        service: AoVivoService = Depends(get_service)):
+    """Servidor RTMP e chave da transmissão agendada, para o estúdio preencher sozinho."""
+    response.headers["Cache-Control"] = "no-store"
+    return await service.chave_youtube(user, str(aula_id))
+
+
+@router.post("/{aula_id}/incluir-ava", response_model=IncluirAvaOut, status_code=status.HTTP_201_CREATED)
+async def incluir_ava(aula_id: uuid.UUID, dados: IncluirAvaIn, user: UserResponse = Depends(require_editor_ava),
+                      service: AoVivoService = Depends(get_service)):
+    """Aula finalizada -> aula do AVA da disciplina (Admin e professor EAD)."""
+    return service.incluir_ava(user, str(aula_id), dados)
+
+
+>>>>>>> 9cb5ac6869a0fd4494dc8ae01a3fa28bf25f2544
 @router.post("/{aula_id}/token-relay", response_model=TokenRelayOut, dependencies=_docente)
 async def token_relay(aula_id: uuid.UUID, user: UserResponse = Depends(get_current_user),
                       service: AoVivoService = Depends(get_service)):

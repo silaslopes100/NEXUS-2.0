@@ -98,6 +98,7 @@ const ChatDaTurma: React.FC<{ turmaId: string }> = ({ turmaId }) => {
   );
 };
 
+/** Quem assiste: aluno (aulas da turma + abertas) e, em /ao-vivo, qualquer usuário logado (aulas abertas). */
 export const AlunoAoVivoPage: React.FC = () => {
   const chatLigado = useModuloAtivo('chat');
   const [aulas, setAulas] = useState<AulaAoVivo[] | null>(null);
@@ -156,7 +157,7 @@ export const AlunoAoVivoPage: React.FC = () => {
             </div>
           )}
           {aula && (
-            <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
+            <div className={`grid gap-4 ${chatLigado && aula.turma_id ? 'xl:grid-cols-[minmax(0,1fr)_380px]' : ''}`}>
               <div className="space-y-3">
                 {aula.embed?.embed_id ? (
                   <VideoEmbed key={aula.id} item={itemDoPlayer(aula)} />
@@ -171,12 +172,13 @@ export const AlunoAoVivoPage: React.FC = () => {
                     {aula.titulo}
                   </p>
                   <p className="text-sm text-slate-400">
-                    {aula.disciplina_nome} · {aula.turma_nome}
+                    {aula.disciplina_nome} · {aula.publico === 'todos' ? 'Aula aberta para todos' : aula.turma_nome}
                     {aula.professor_nome ? ` · Prof. ${aula.professor_nome}` : ''}
                   </p>
                 </div>
               </div>
-              {chatLigado && (
+              {/* Chat da turma só nas aulas de turma (a aula aberta não tem turma). */}
+              {chatLigado && aula.turma_id && (
                 <div className="h-[70vh] min-h-[420px] overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/60">
                   <ChatDaTurma turmaId={aula.turma_id} />
                 </div>
