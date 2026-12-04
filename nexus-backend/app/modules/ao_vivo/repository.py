@@ -1,0 +1,274 @@
+"""Repositório do módulo `ao_vivo` (PostgreSQL + implementação em memória para testes)."""
+from __future__ import annotations
+
+import uuid
+from datetime import datetime, timezone
+from typing import Any, Dict, List, Optional, Protocol
+
+from fastapi import HTTPException, status
+from psycopg2.errors import UniqueViolation
+
+from app.core.database import get_db_cursor
+
+Linha = Dict[str, Any]
+
+_JA_NO_AR = "Já existe uma aula ao vivo no ar nesta turma. Encerre-a antes de iniciar outra."
+
+_SELECT_VINCULO = """
+    SELECT pd.id::text AS vinculo_id, pd.professor_id::text AS professor_id,
+           pr.usuario_id::text AS professor_usuario_id,
+           t.id::text AS turma_id, t.nome AS turma_nome,
+           d.id::text AS disciplina_id, d.nome AS disciplina_nome, c.nome AS curso_nome,
+           TRIM(CONCAT_WS(' ', u.nome, u.sobrenome)) AS professor_nome
+      FROM professor_disciplinas pd
+      JOIN professores pr ON pr.id = pd.professor_id
+      LEFT JOIN usuarios u ON u.id = pr.usuario_id
+      JOIN turmas t ON t.id = pd.turma_id
+      JOIN disciplinas d ON d.id = pd.disciplina_id
+      LEFT JOIN cursos c ON c.id = d.curso_id
+"""
+
+_VINCULO_ATIVO = "pd.ativo AND t.cancelada_em IS NULL"
+
+_SELECT_AULA = """
+    SELECT a.id::text AS id, a.professor_disciplina_id::text AS vinculo_id,
+           a.turma_id::text AS turma_id, t.nome AS turma_nome,
+           a.disciplina_id::text AS disciplina_id, d.nome AS disciplina_nome,
+           a.professor_id::text AS professor_id, pr.usuario_id::text AS professor_usuario_id,
+           TRIM(CONCAT_WS(' ', u.nome, u.sobrenome)) AS professor_nome,
+           a.titulo, a.status, a.youtube_url, a.iniciada_em, a.encerrada_em, a.criado_em
+      FROM aulas_ao_vivo a
+      JOIN turmas t ON t.id = a.turma_id
+      JOIN disciplinas d ON d.id = a.disciplina_id
+      JOIN professores pr ON pr.id = a.professor_id
+      LEFT JOIN usuarios u ON u.id = pr.usuario_id
+"""
+
+_SELECT_SLIDE = """
+    SELECT id::text AS id, turma_id::text AS turma_id, enviado_por::text AS enviado_por, nome,
+           arquivo_url, arquivo_pathname, tamanho, paginas, criado_em
+      FROM ao_vivo_slides
+"""
+
+
+class AoVivoRepositoryInterface(Protocol):
+    def vinculos(self, usuario_id: Optional[str], busca: Optional[str], limite: int) -> List[Linha]:
+        """Vínculos ativos do professor (usuario_id) ou de todos (None, para o admin)."""
+        ...
+
+    def obter_vinculo(self, vinculo_id: str) -> Optional[Linha]: ...
+
+    def leciona_na_turma(self, usuario_id: str, turma_id: str) -> bool: ...
+
+    def criar_aula(self, dados: Linha) -> str: ...
+
+    def obter_aula(self, aula_id: str) -> Optional[Linha]: ...
+
+    def listar_aulas(self, usuario_id: Optional[str], limite: int) -> List[Linha]: ...
+
+    def atualizar_aula(self, aula_id: str, campos: Linha) -> None:
+        """Atualiza campos; 409 se a mudança puser no ar uma segunda aula da turma."""
+        ...
+
+    def aulas_no_ar_do_aluno(self, usuario_id: str) -> List[Linha]: ...
+
+    def listar_slides(self, turma_id: str) -> List[Linha]: ...
+
+    def criar_slide(self, dados: Linha) -> str: ...
+
+    def obter_slide(self, slide_id: str) -> Optional[Linha]: ...
+
+    def excluir_slide(self, slide_id: str) -> None: ...
+
+
+class PostgresAoVivoRepository:
+    def vinculos(self, usuario_id: Optional[str], busca: Optional[str], limite: int) -> List[Linha]:
+        filtros, params = [_VINCULO_ATIVO], []
+        if usuario_id is not None:
+            filtros.append("pr.usuario_id = %s")
+            params.append(usuario_id)
+        if busca and busca.strip():
+            termo = f"%{busca.strip()}%"
+            filtros.append("(t.nome ILIKE %s OR d.nome ILIKE %s OR c.nome ILIKE %s OR u.nome ILIKE %s)")
+            params += [termo, termo, termo, termo]
+        with get_db_cursor() as cur:
+            cur.execute(f"{_SELECT_VINCULO} WHERE {' AND '.join(filtros)} "  # noqa: S608 — filtros fixos
+                        "ORDER BY t.nome, d.nome LIMIT %s", (*params, limite))
+            return [dict(r) for r in cur.fetchall()]
+
+    def obter_vinculo(self, vinculo_id: str) -> Optional[Linha]:
+        with get_db_cursor() as cur:
+            cur.execute(f"{_SELECT_VINCULO} WHERE pd.id = %s AND {_VINCULO_ATIVO}", (vinculo_id,))
+            r = cur.fetchone()
+            return dict(r) if r else None
+
+    def leciona_na_turma(self, usuario_id: str, turma_id: str) -> bool:
+        with get_db_cursor() as cur:
+            cur.execute("""SELECT 1 FROM professor_disciplinas pd JOIN professores pr ON pr.id = pd.professor_id
+                            WHERE pd.turma_id = %s AND pd.ativo AND pr.usuario_id = %s LIMIT 1""",
+                        (turma_id, usuario_id))
+            return cur.fetchone() is not None
+
+    def criar_aula(self, dados: Linha) -> str:
+        with get_db_cursor() as cur:
+            cur.execute("""INSERT INTO aulas_ao_vivo (professor_disciplina_id, turma_id, disciplina_id, professor_id,
+                                                      criado_por, titulo)
+                           VALUES (%(vinculo_id)s, %(turma_id)s, %(disciplina_id)s, %(professor_id)s,
+                                   %(criado_por)s, %(titulo)s)
+                           RETURNING id::text AS id""", dados)
+            return cur.fetchone()["id"]
+
+    def obter_aula(self, aula_id: str) -> Optional[Linha]:
+        with get_db_cursor() as cur:
+            cur.execute(f"{_SELECT_AULA} WHERE a.id = %s", (aula_id,))
+            r = cur.fetchone()
+            return dict(r) if r else None
+
+    def listar_aulas(self, usuario_id: Optional[str], limite: int) -> List[Linha]:
+        filtro, params = ("pr.usuario_id = %s", [usuario_id]) if usuario_id is not None else ("true", [])
+        with get_db_cursor() as cur:
+            cur.execute(f"{_SELECT_AULA} WHERE {filtro} "  # noqa: S608 — filtro fixo
+                        "ORDER BY (a.status = 'encerrada'), a.criado_em DESC LIMIT %s", (*params, limite))
+            return [dict(r) for r in cur.fetchall()]
+
+    def atualizar_aula(self, aula_id: str, campos: Linha) -> None:
+        if not campos:
+            return
+        colunas = ", ".join(f"{c} = %({c})s" for c in campos)
+        try:
+            with get_db_cursor() as cur:
+                cur.execute(f"UPDATE aulas_ao_vivo SET {colunas}, atualizado_em = now() "  # noqa: S608 — colunas do service
+                            "WHERE id = %(_id)s", {**campos, "_id": aula_id})
+        except UniqueViolation as exc:
+            raise HTTPException(status.HTTP_409_CONFLICT, detail=_JA_NO_AR) from exc
+
+    def aulas_no_ar_do_aluno(self, usuario_id: str) -> List[Linha]:
+        with get_db_cursor() as cur:
+            cur.execute(f"""{_SELECT_AULA}
+                            WHERE a.status = 'ao_vivo' AND t.cancelada_em IS NULL
+                              AND EXISTS (SELECT 1 FROM turma_alunos ta JOIN alunos al ON al.id = ta.aluno_id
+                                           WHERE ta.turma_id = a.turma_id AND COALESCE(ta.status, 'ativo') = 'ativo'
+                                             AND al.usuario_id = %s)
+                            ORDER BY a.iniciada_em DESC""", (usuario_id,))
+            return [dict(r) for r in cur.fetchall()]
+
+    def listar_slides(self, turma_id: str) -> List[Linha]:
+        with get_db_cursor() as cur:
+            cur.execute(f"{_SELECT_SLIDE} WHERE turma_id = %s ORDER BY criado_em DESC", (turma_id,))
+            return [dict(r) for r in cur.fetchall()]
+
+    def criar_slide(self, dados: Linha) -> str:
+        with get_db_cursor() as cur:
+            cur.execute("""INSERT INTO ao_vivo_slides (turma_id, enviado_por, nome, arquivo_url, arquivo_pathname,
+                                                       tamanho, paginas)
+                           VALUES (%(turma_id)s, %(enviado_por)s, %(nome)s, %(arquivo_url)s, %(arquivo_pathname)s,
+                                   %(tamanho)s, %(paginas)s)
+                           RETURNING id::text AS id""", dados)
+            return cur.fetchone()["id"]
+
+    def obter_slide(self, slide_id: str) -> Optional[Linha]:
+        with get_db_cursor() as cur:
+            cur.execute(f"{_SELECT_SLIDE} WHERE id = %s", (slide_id,))
+            r = cur.fetchone()
+            return dict(r) if r else None
+
+    def excluir_slide(self, slide_id: str) -> None:
+        with get_db_cursor() as cur:
+            cur.execute("DELETE FROM ao_vivo_slides WHERE id = %s", (slide_id,))
+
+
+class InMemoryAoVivoRepository:
+    """Implementação em memória para testes.
+
+    ``vinculos_``: vinculo_id -> linha no formato de ``_SELECT_VINCULO`` (+ ``ativo``).
+    ``alunos_turma``: turma_id -> usuario_ids dos alunos ativos.
+    """
+
+    def __init__(self) -> None:
+        self.vinculos_: Dict[str, Linha] = {}
+        self.alunos_turma: Dict[str, List[str]] = {}
+        self.aulas: Dict[str, Linha] = {}
+        self.slides: Dict[str, Linha] = {}
+
+    def vinculos(self, usuario_id: Optional[str], busca: Optional[str], limite: int) -> List[Linha]:
+        termo = (busca or "").strip().lower()
+        achados = [dict(v) for v in self.vinculos_.values()
+                   if v.get("ativo", True) and (usuario_id is None or v["professor_usuario_id"] == usuario_id)
+                   and (not termo or termo in f"{v['turma_nome']} {v['disciplina_nome']}".lower())]
+        return sorted(achados, key=lambda v: (v["turma_nome"], v["disciplina_nome"]))[:limite]
+
+    def obter_vinculo(self, vinculo_id: str) -> Optional[Linha]:
+        v = self.vinculos_.get(str(vinculo_id))
+        return dict(v) if v and v.get("ativo", True) else None
+
+    def leciona_na_turma(self, usuario_id: str, turma_id: str) -> bool:
+        return any(v["turma_id"] == turma_id and v["professor_usuario_id"] == usuario_id and v.get("ativo", True)
+                   for v in self.vinculos_.values())
+
+    def _completar(self, aula: Linha) -> Linha:
+        v = self.vinculos_[aula["vinculo_id"]]
+        return {**aula, "turma_nome": v["turma_nome"], "disciplina_nome": v["disciplina_nome"],
+                "professor_usuario_id": v["professor_usuario_id"], "professor_nome": v.get("professor_nome")}
+
+    def criar_aula(self, dados: Linha) -> str:
+        aula_id = str(uuid.uuid4())
+        self.aulas[aula_id] = {
+            "id": aula_id, "vinculo_id": dados["vinculo_id"], "turma_id": dados["turma_id"],
+            "disciplina_id": dados["disciplina_id"], "professor_id": dados["professor_id"],
+            "titulo": dados["titulo"], "status": "preparando", "youtube_url": None,
+            "iniciada_em": None, "encerrada_em": None, "criado_em": datetime.now(timezone.utc),
+        }
+        return aula_id
+
+    def obter_aula(self, aula_id: str) -> Optional[Linha]:
+        aula = self.aulas.get(str(aula_id))
+        return self._completar(aula) if aula else None
+
+    def listar_aulas(self, usuario_id: Optional[str], limite: int) -> List[Linha]:
+        todas = [self._completar(a) for a in self.aulas.values()]
+        if usuario_id is not None:
+            todas = [a for a in todas if a["professor_usuario_id"] == usuario_id]
+        return sorted(todas, key=lambda a: (a["status"] == "encerrada", -a["criado_em"].timestamp()))[:limite]
+
+    def atualizar_aula(self, aula_id: str, campos: Linha) -> None:
+        aula = self.aulas[str(aula_id)]
+        if campos.get("status") == "ao_vivo" and any(
+                a["turma_id"] == aula["turma_id"] and a["status"] == "ao_vivo" and a["id"] != aula["id"]
+                for a in self.aulas.values()):
+            raise HTTPException(status.HTTP_409_CONFLICT, detail=_JA_NO_AR)
+        aula.update(campos)
+
+    def aulas_no_ar_do_aluno(self, usuario_id: str) -> List[Linha]:
+        return [self._completar(a) for a in self.aulas.values()
+                if a["status"] == "ao_vivo" and usuario_id in self.alunos_turma.get(a["turma_id"], [])]
+
+    def listar_slides(self, turma_id: str) -> List[Linha]:
+        return sorted((dict(s) for s in self.slides.values() if s["turma_id"] == turma_id),
+                      key=lambda s: s["criado_em"], reverse=True)
+
+    def criar_slide(self, dados: Linha) -> str:
+        slide_id = str(uuid.uuid4())
+        self.slides[slide_id] = {**dados, "id": slide_id, "criado_em": datetime.now(timezone.utc)}
+        return slide_id
+
+    def obter_slide(self, slide_id: str) -> Optional[Linha]:
+        s = self.slides.get(str(slide_id))
+        return dict(s) if s else None
+
+    def excluir_slide(self, slide_id: str) -> None:
+        self.slides.pop(str(slide_id), None)
+
+
+_repo_instance: Optional[AoVivoRepositoryInterface] = None
+
+
+def get_ao_vivo_repository() -> AoVivoRepositoryInterface:
+    global _repo_instance
+    if _repo_instance is None:
+        _repo_instance = PostgresAoVivoRepository()
+    return _repo_instance
+
+
+def set_ao_vivo_repository(repo: Optional[AoVivoRepositoryInterface]) -> None:
+    global _repo_instance
+    _repo_instance = repo

@@ -11,6 +11,7 @@ from app.modules.admin.router import router as admin_router
 from app.modules.admin.ficha_router import router as admin_ficha_router
 from app.modules.auth.router import router as auth_router
 from app.modules.aulas.router import router as aulas_router
+from app.modules.ao_vivo.router import router as ao_vivo_router
 from app.modules.ava.admin_router import router as ava_admin_router
 from app.modules.ava.aluno_router import router as ava_aluno_router
 from app.modules.ava.gamificacao.router import router as ava_gamificacao_router
@@ -114,6 +115,7 @@ app.include_router(ava_admin_router)
 app.include_router(ava_aluno_router)
 app.include_router(ava_gamificacao_router)
 app.include_router(treinamentos_router)
+app.include_router(ao_vivo_router)
 
 
 @app.get("/health", tags=["Health"])

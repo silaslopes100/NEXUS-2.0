@@ -156,6 +156,13 @@ MODULOS: Tuple[Modulo, ...] = (
         "Provas e questionários respondidos na plataforma.",
         rotas_api=(_prefixo("/avaliacoes"),),
     ),
+    Modulo(
+        "ao_vivo",
+        "Aulas ao vivo",
+        "Estúdio no navegador para o professor transmitir aulas no YouTube; os alunos assistem com o chat da turma.",
+        rotas_api=(_prefixo("/ao-vivo"),),
+        depende_de=("professores",),
+    ),
 )
 
 MODULOS_POR_CHAVE: Dict[str, Modulo] = {m.chave: m for m in MODULOS}
