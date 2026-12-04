@@ -1,16 +1,18 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   AlertCircle,
   BookOpen,
   CalendarDays,
   Eye,
   FileText,
+  Filter,
   GraduationCap,
   Loader2,
   Pencil,
   Plus,
   RefreshCw,
+  X,
 } from 'lucide-react';
 import { ContentViewer } from '@/components/content/ContentViewer';
 import { apiErrorMessage, professoresApi } from '@/features/professores/api';
@@ -48,6 +50,62 @@ export const MinhasConteudosPage: React.FC = () => {
     void carregarConteudos();
   }, [carregarConteudos]);
 
+  const [searchParams, setSearchParams] = useSearchParams();
+  const filtroDisciplina = searchParams.get('disciplina') ?? '';
+  const filtroTurma = searchParams.get('turma') ?? '';
+
+  const alterarFiltro = (chave: 'disciplina' | 'turma', valor: string) => {
+    setSearchParams(
+      (atual) => {
+        const proximo = new URLSearchParams(atual);
+        if (valor) proximo.set(chave, valor);
+        else proximo.delete(chave);
+        // Trocar a disciplina invalida a turma escolhida, se ela não pertencer à nova disciplina.
+        if (chave === 'disciplina' && valor) {
+          const turmaAtual = proximo.get('turma');
+          const disciplina = disciplinas.find((d) => d.id === valor);
+          if (turmaAtual && !disciplina?.turmas.some((t) => t.id === turmaAtual)) {
+            proximo.delete('turma');
+          }
+        }
+        return proximo;
+      },
+      { replace: true },
+    );
+  };
+
+  const limparFiltros = () => setSearchParams({}, { replace: true });
+
+  const turmasDisponiveis = useMemo(() => {
+    const origem = filtroDisciplina
+      ? disciplinas.filter((d) => d.id === filtroDisciplina)
+      : disciplinas;
+    const mapa = new Map<string, string>();
+    origem.forEach((d) => d.turmas.forEach((t) => mapa.set(t.id, t.nome)));
+    return Array.from(mapa, ([id, nome]) => ({ id, nome })).sort((a, b) =>
+      a.nome.localeCompare(b.nome, 'pt-BR'),
+    );
+  }, [disciplinas, filtroDisciplina]);
+
+  const disciplinasFiltradas = useMemo(
+    () =>
+      disciplinas
+        .filter((d) => !filtroDisciplina || d.id === filtroDisciplina)
+        .filter((d) => !filtroTurma || d.turmas.some((t) => t.id === filtroTurma))
+        .map((d) =>
+          filtroTurma
+            ? {
+                ...d,
+                turmas: d.turmas.filter((t) => t.id === filtroTurma),
+                materiais: d.materiais.filter((m) => m.turma_id === filtroTurma),
+              }
+            : d,
+        ),
+    [disciplinas, filtroDisciplina, filtroTurma],
+  );
+
+  const temFiltro = Boolean(filtroDisciplina || filtroTurma);
+
   const carregarArquivoVisualizado = useCallback(() => {
     if (!conteudoAberto) return Promise.reject(new Error('Nenhum conteúdo selecionado.'));
     return professoresApi.baixarConteudo(conteudoAberto.id);
@@ -58,10 +116,10 @@ export const MinhasConteudosPage: React.FC = () => {
       <header className="glass flex flex-col gap-4 rounded-2xl border border-slate-800 bg-gradient-to-r from-slate-900 via-slate-900/90 to-emerald-950/40 p-6 shadow-xl sm:flex-row sm:items-center sm:justify-between sm:p-8">
         <div>
           <h1 className="text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
-            Conteúdos AVA
+            Materiais para a turma
           </h1>
           <p className="mt-1 max-w-xl text-sm text-slate-400">
-            Conteúdo fixo de cada disciplina, que o aluno acompanha e marca como concluído.
+            Conteúdos e materiais que você disponibiliza para cada disciplina e turma.
           </p>
         </div>
         <button
@@ -95,6 +153,59 @@ export const MinhasConteudosPage: React.FC = () => {
         </div>
       )}
 
+      {!isLoading && !erro && disciplinas.length > 0 && (
+        <section
+          aria-label="Filtros"
+          className="glass flex flex-col gap-3 rounded-2xl border border-slate-800 bg-slate-900/80 p-4 sm:flex-row sm:items-end"
+        >
+          <div className="flex items-center gap-2 text-sm font-semibold text-slate-300 sm:pb-2">
+            <Filter className="h-4 w-4 text-nexus-yellow" />
+            Filtros
+          </div>
+          <label className="flex flex-1 flex-col gap-1 text-xs text-slate-400">
+            Disciplina
+            <select
+              value={filtroDisciplina}
+              onChange={(e) => alterarFiltro('disciplina', e.target.value)}
+              className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-200 focus:border-nexus-yellow focus:outline-none"
+            >
+              <option value="">Todas as disciplinas</option>
+              {disciplinas.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.nome}
+                  {d.curso_nome ? ` — ${d.curso_nome}` : ''}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="flex flex-1 flex-col gap-1 text-xs text-slate-400">
+            Turma
+            <select
+              value={filtroTurma}
+              onChange={(e) => alterarFiltro('turma', e.target.value)}
+              className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-200 focus:border-nexus-yellow focus:outline-none"
+            >
+              <option value="">Todas as turmas</option>
+              {turmasDisponiveis.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.nome}
+                </option>
+              ))}
+            </select>
+          </label>
+          {temFiltro && (
+            <button
+              type="button"
+              onClick={limparFiltros}
+              className="inline-flex items-center justify-center gap-1 rounded-xl border border-slate-700 px-3 py-2 text-sm text-slate-300 hover:bg-slate-800"
+            >
+              <X className="h-4 w-4" />
+              Limpar
+            </button>
+          )}
+        </section>
+      )}
+
       <section className="space-y-4" aria-label="Conteúdos e materiais das disciplinas">
         {isLoading ? (
           <div className="glass rounded-2xl border border-slate-800 bg-slate-900/80 py-16 text-center text-sm text-slate-400">
@@ -109,8 +220,20 @@ export const MinhasConteudosPage: React.FC = () => {
               Quando suas disciplinas forem vinculadas, conteúdos e materiais aparecerão aqui.
             </p>
           </div>
+        ) : disciplinasFiltradas.length === 0 ? (
+          <div className="glass rounded-2xl border border-slate-800 bg-slate-900/80 px-6 py-16 text-center">
+            <Filter className="mx-auto mb-3 h-8 w-8 text-slate-500" />
+            <h2 className="font-semibold text-white">Nenhum material para os filtros</h2>
+            <button
+              type="button"
+              onClick={limparFiltros}
+              className="mt-3 text-sm font-semibold text-nexus-yellow hover:underline"
+            >
+              Limpar filtros
+            </button>
+          </div>
         ) : (
-          disciplinas.map((disciplina) => (
+          disciplinasFiltradas.map((disciplina) => (
             <article
               key={disciplina.id}
               className="glass overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/80 shadow-md"
@@ -225,7 +348,9 @@ export const MinhasConteudosPage: React.FC = () => {
                       Diário de Aulas
                     </Link>
                     {disciplina.materiais.length > 0 &&
-                      ` (${disciplina.materiais.length} material(is) já cadastrado(s) nesta disciplina)`}
+                      ` (${disciplina.materiais.length} material(is) já cadastrado(s) ${
+                        filtroTurma ? 'nesta turma' : 'nesta disciplina'
+                      })`}
                     .
                   </p>
                 </aside>

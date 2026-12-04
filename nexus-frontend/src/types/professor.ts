@@ -43,9 +43,18 @@ export interface Professor {
   pix?: string | null;
   conteudo_programatico?: string | null;
   status?: string;
+  /** 'polo' (presencial) ou 'ead' (edita o conteúdo do AVA). */
+  tipo?: TipoProfessor;
   criado_em?: string | null;
   atualizado_em?: string | null;
 }
+
+export type TipoProfessor = 'polo' | 'ead';
+
+export const ROTULO_TIPO_PROFESSOR: Record<TipoProfessor, string> = {
+  polo: 'Polo (presencial)',
+  ead: 'EAD (edita o AVA)',
+};
 
 export interface ProfessorListResponse {
   total: number;
@@ -180,6 +189,7 @@ export interface ProfessorCreate {
   valor_hora_aula?: number | null;
   pix?: string | null;
   conteudo_programatico?: string | null;
+  tipo?: TipoProfessor;
 }
 
 export interface ProfessorUpdate {
@@ -196,6 +206,7 @@ export interface ProfessorUpdate {
   pix?: string | null;
   conteudo_programatico?: string | null;
   status?: 'ativo' | 'inativo' | string;
+  tipo?: TipoProfessor;
 }
 
 export interface UnidadeOption {

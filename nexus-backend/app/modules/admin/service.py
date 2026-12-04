@@ -8,6 +8,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from fastapi import HTTPException, Response, status
 
 from app.core.security import hash_password
+from app.modules.auth.roles import perfil_canonico
 from app.modules.instalacao.acesso import exigir_perfil_disponivel, perfil_disponivel
 from app.modules.admin.dashboard_repository import ORDENACOES_RANKING
 from app.modules.admin.repository import AdminRepositoryInterface, get_admin_repository
@@ -370,7 +371,39 @@ class AdminService(FichaServiceMixin):
                 detail="Usuário não encontrado",
             )
         perms = self.repo.get_user_permissions(user_id)
-        return self._build_user_response(user, perms)
+        resposta = self._build_user_response(user, perms)
+        resposta.escolas_extras = self.repo.get_escolas_extras(user_id)
+        return resposta
+
+    def _salvar_escolas_extras(
+        self, user_id: str, perfil_id: Optional[str], escola_ids: List[str], actor_user_id: Optional[str],
+        client_ip: Optional[str],
+    ) -> None:
+        """Usuário Polo também atua como Escola: grava as escolas extras (outros perfis ficam sem nenhuma)."""
+        perfil = self.repo.get_perfil_by_id(str(perfil_id)) if perfil_id else None
+        if perfil_canonico((perfil or {}).get("nome")) != "polo":
+            escola_ids = []
+        escola_ids = [str(e).strip() for e in escola_ids if str(e).strip()]
+        if escola_ids:
+            from app.modules.polos_escolas.repository import get_polos_escolas_repository
+
+            repo_unidades = get_polos_escolas_repository()
+            for escola_id in escola_ids:
+                if not repo_unidades.get_escola(escola_id):
+                    raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Escola não encontrada")
+        antes = sorted(e["id"] for e in self.repo.get_escolas_extras(user_id))
+        if antes == sorted(set(escola_ids)):
+            return
+        self.repo.set_escolas_extras(user_id, escola_ids, actor_user_id)
+        self.repo.record_audit_log(
+            usuario_id=actor_user_id,
+            acao="usuario_escolas_extras_atualizadas",
+            entidade="usuarios",
+            entidade_id=str(user_id),
+            dados_antes={"escolas_extras": antes},
+            dados_depois={"escolas_extras": sorted(set(escola_ids))},
+            ip=client_ip,
+        )
 
     # ---------- Ficha cadastral & métricas ----------
 
@@ -402,6 +435,7 @@ class AdminService(FichaServiceMixin):
         user = self._require_user(user_id)
         perms = self.repo.get_user_permissions(user_id)
         base = self._build_user_response(user, perms)
+        base.escolas_extras = self.repo.get_escolas_extras(str(user["id"]))
         dados = DadosCadastraisFicha(**{
             k: v for k, v in {**user, **self.repo.get_dados_cadastrais(user_id)}.items()
             if k in DadosCadastraisFicha.model_fields
@@ -454,6 +488,7 @@ class AdminService(FichaServiceMixin):
                 ),
                 chave_pix=professor_raw.get("chave_pix") or professor_raw.get("pix"),
                 status=professor_raw.get("status"),
+                tipo=professor_raw.get("tipo") or "polo",
                 polo_id=_id(professor_raw.get("polo_id")),
                 escola_id=_id(professor_raw.get("escola_id")),
                 polo_nome=nomes.get("polo_nome"),
@@ -632,6 +667,8 @@ class AdminService(FichaServiceMixin):
         self._sincronizar_corpo_docente(
             new_id, perfil_id, dados.polo_id, dados.escola_id, actor_user_id, client_ip
         )
+        if dados.escolas_extras:
+            self._salvar_escolas_extras(new_id, perfil_id, dados.escolas_extras, actor_user_id, client_ip)
         return self.get_usuario(new_id)
 
     def update_usuario(
@@ -739,6 +776,14 @@ class AdminService(FichaServiceMixin):
                 update_dict.get("escola_id", old_user.get("escola_id")),
                 actor_user_id,
                 client_ip,
+            )
+        # Escolas extras: regravadas quando enviadas ou quando o perfil muda (deixar de ser Polo as remove).
+        if dados.escolas_extras is not None or "perfil_id" in update_dict:
+            escolas = dados.escolas_extras
+            if escolas is None:
+                escolas = [e["id"] for e in self.repo.get_escolas_extras(user_id)]
+            self._salvar_escolas_extras(
+                user_id, update_dict.get("perfil_id", old_user.get("perfil_id")), escolas, actor_user_id, client_ip
             )
         return self.get_usuario(user_id)
 

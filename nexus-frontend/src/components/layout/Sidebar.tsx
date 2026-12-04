@@ -12,6 +12,7 @@ import {
   ChevronLeft,
   ChevronRight,
   BookOpen,
+  School,
 } from 'lucide-react';
 import { authApi } from '@/features/auth/api';
 import { UsuarioAvatarProprio } from '@/components/layout/UsuarioAvatarProprio';
@@ -98,6 +99,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const [areaAlunoAberta, setAreaAlunoAberta] = useState(() =>
     location.pathname.startsWith('/aluno/')
   );
+  const [areaEscolaAberta, setAreaEscolaAberta] = useState(() =>
+    location.pathname.startsWith('/escola/')
+  );
 
   const activeRole: UserRole =
     normalizeUserRole(perfil?.nome || user?.perfil?.nome) || 'aluno';
@@ -106,6 +110,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const ROTAS_LICENCA = ['/aluno/disciplinas', '/aluno/historico'];
   // Itens do AVA (somenteEad) só aparecem para o aluno EAD.
   const alunoEad = !!user?.aluno_ead && !user?.tambem_aluno;
+  // Editor do AVA (somenteProfessorEad) só para o professor EAD.
+  const professorEad = user?.professor_tipo === 'ead';
   // Itens de módulos não contratados nesta instalação somem do menu.
   const moduloAtivo = useModuloAtivoFn();
   const marca = useMarca();
@@ -115,7 +121,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
       ...group,
       items: group.items.filter(
         (item) =>
-          (!item.somenteEad || alunoEad) && !(item.ocultarEad && alunoEad) && rotaDisponivel(item.path, moduloAtivo),
+          (!item.somenteEad || alunoEad) &&
+          !(item.ocultarEad && alunoEad) &&
+          (!item.somenteProfessorEad || professorEad) &&
+          rotaDisponivel(item.path, moduloAtivo),
       ),
     }))
     .filter((group) => group.items.length > 0);
@@ -129,6 +138,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const itensAreaAluno: MenuItem[] = user?.tambem_aluno
     ? menuByRole.aluno.flatMap((group) => group.items).filter((item) => item.path.startsWith('/aluno/') && !item.somenteEad && rotaDisponivel(item.path, moduloAtivo))
     : [];
+
+  // Usuário Polo que também atua como Escola: um atalho para o painel de cada escola extra.
+  const escolasExtras = user?.tambem_escola && !viaLicenca ? user.escolas_extras ?? [] : [];
 
   const contadores = useContadoresMenu(activeRole, !!user?.tambem_aluno, !!user && !viaLicenca);
 
@@ -269,6 +281,53 @@ export const Sidebar: React.FC<SidebarProps> = ({
               {group.items.map(renderMenuItem)}
             </div>
           ))}
+
+          {escolasExtras.length > 0 && (
+            <div className="space-y-1 border-t border-slate-800/80 pt-4">
+              <button
+                type="button"
+                aria-expanded={areaEscolaAberta}
+                title={collapsed ? 'Área da Escola' : undefined}
+                onClick={() => setAreaEscolaAberta((aberta) => !aberta)}
+                className={`flex w-full items-center gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2.5 text-sm font-semibold text-emerald-300 transition-colors hover:bg-emerald-500/20 ${
+                  collapsed ? 'justify-center px-0' : ''
+                }`}
+              >
+                <School className="w-4 h-4 shrink-0" />
+                {!collapsed && (
+                  <>
+                    <span className="flex-1 truncate text-left">Área da Escola</span>
+                    <ChevronDown
+                      className={`w-4 h-4 shrink-0 transition-transform ${areaEscolaAberta ? 'rotate-180' : ''}`}
+                    />
+                  </>
+                )}
+              </button>
+              {areaEscolaAberta &&
+                escolasExtras.map((escola, i) => {
+                  const ativa =
+                    location.pathname === '/escola/dashboard' &&
+                    (new URLSearchParams(location.search).get('escola') === escola.id ||
+                      (!new URLSearchParams(location.search).get('escola') && i === 0));
+                  return (
+                    <NavLink
+                      key={escola.id}
+                      to={`/escola/dashboard?escola=${escola.id}`}
+                      onClick={onCloseMobile}
+                      title={collapsed ? escola.nome || 'Escola' : undefined}
+                      className={`group flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all duration-150 ${
+                        ativa
+                          ? 'bg-nexus-blue/15 text-white border border-nexus-blue/40 shadow-sm'
+                          : 'text-slate-400 hover:text-slate-100 hover:bg-slate-900/80 border border-transparent'
+                      } ${collapsed ? 'justify-center px-0' : ''}`}
+                    >
+                      <School className="w-4 h-4 shrink-0" />
+                      {!collapsed && <span className="truncate">{escola.nome || 'Escola'}</span>}
+                    </NavLink>
+                  );
+                })}
+            </div>
+          )}
 
           {itensAreaAluno.length > 0 && (
             <div className="space-y-1 border-t border-slate-800/80 pt-4">

@@ -859,6 +859,7 @@ class ProfessoresService:
             pix=row.get("pix"),
             conteudo_programatico=row.get("conteudo_programatico"),
             status=row.get("status") or "ativo",
+            tipo=row.get("tipo") or "polo",
             criado_em=row.get("criado_em"),
             atualizado_em=row.get("atualizado_em"),
         )

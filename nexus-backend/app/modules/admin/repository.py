@@ -53,6 +53,8 @@ class AdminRepositoryInterface(Protocol):
     def get_user_permissions(self, user_id: str) -> List[str]: ...
     def get_users_permissions(self, user_ids: List[str]) -> Dict[str, List[str]]: ...
     def set_user_permissions(self, user_id: str, permission_keys: List[str]) -> None: ...
+    def get_escolas_extras(self, user_id: str) -> List[Dict[str, Any]]: ...
+    def set_escolas_extras(self, user_id: str, escola_ids: List[str], actor_id: Optional[str]) -> None: ...
 
     # Ficha cadastral & métricas
     def get_aluno_by_usuario_id(self, user_id: str) -> Optional[Dict[str, Any]]: ...
@@ -359,6 +361,28 @@ class PostgresAdminRepository(PostgresDashboardMixin, PostgresFichaMixin):
         with get_db_cursor() as cur:
             for k in keys:
                 cur.execute(sql, (k.strip().lower(), f"Permissão {k.strip()}"))
+
+    def get_escolas_extras(self, user_id: str) -> List[Dict[str, Any]]:
+        with get_db_cursor() as cur:
+            cur.execute(
+                """SELECT e.id::text AS id, e.nome, e.polo_id::text AS polo_id, p.nome AS polo_nome
+                   FROM usuario_escolas ue
+                   JOIN escolas e ON e.id = ue.escola_id
+                   LEFT JOIN polos p ON p.id = e.polo_id
+                   WHERE ue.usuario_id = %s ORDER BY e.nome""",
+                (str(user_id),),
+            )
+            return [dict(r) for r in cur.fetchall()]
+
+    def set_escolas_extras(self, user_id: str, escola_ids: List[str], actor_id: Optional[str]) -> None:
+        with get_db_cursor() as cur:
+            cur.execute("DELETE FROM usuario_escolas WHERE usuario_id = %s", (str(user_id),))
+            for escola_id in dict.fromkeys(str(e) for e in escola_ids):
+                cur.execute(
+                    "INSERT INTO usuario_escolas (usuario_id, escola_id, criado_por) VALUES (%s, %s, %s) "
+                    "ON CONFLICT (usuario_id, escola_id) DO NOTHING",
+                    (str(user_id), escola_id, str(actor_id) if actor_id else None),
+                )
 
     def set_user_permissions(self, user_id: str, permission_keys: List[str]) -> None:
         uid = str(user_id)
@@ -938,6 +962,14 @@ class InMemoryAdminRepository(InMemoryDashboardMixin, InMemoryFichaMixin):
                     "chave": clean_k,
                     "descricao": f"Permissão {clean_k}",
                 }
+
+    def get_escolas_extras(self, user_id: str) -> List[Dict[str, Any]]:
+        return [dict(e) for e in getattr(self, "usuario_escolas", {}).get(str(user_id), [])]
+
+    def set_escolas_extras(self, user_id: str, escola_ids: List[str], actor_id: Optional[str]) -> None:
+        if not hasattr(self, "usuario_escolas"):
+            self.usuario_escolas = {}
+        self.usuario_escolas[str(user_id)] = [{"id": str(e), "nome": None} for e in dict.fromkeys(escola_ids)]
 
     def set_user_permissions(self, user_id: str, permission_keys: List[str]) -> None:
         uid = str(user_id)

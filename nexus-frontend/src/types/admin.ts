@@ -31,6 +31,15 @@ export interface UsuarioAdmin {
   criado_em?: string | null;
   atualizado_em?: string | null;
   transferencia_pendente?: boolean;
+  /** Perfil Polo: escolas que o usuário também acessa como Escola. */
+  escolas_extras?: EscolaExtra[];
+}
+
+export interface EscolaExtra {
+  id: string;
+  nome?: string | null;
+  polo_id?: string | null;
+  polo_nome?: string | null;
 }
 
 export interface TransferenciaPendenteFicha {
@@ -79,6 +88,7 @@ export interface ProfessorVinculoFicha {
   valor_hora_aula?: number | null;
   chave_pix?: string | null;
   status?: string | null;
+  tipo?: 'polo' | 'ead';
   polo_id?: string | null;
   escola_id?: string | null;
   polo_nome?: string | null;
@@ -166,6 +176,7 @@ export interface AcessoPayload {
   polo_id?: string | null;
   escola_id?: string | null;
   permissoes: string[];
+  escolas_extras?: string[];
 }
 
 export interface VinculoAlunoPayload {
@@ -179,6 +190,7 @@ export interface VinculoProfessorPayload {
   valor_hora_aula?: number | null;
   chave_pix?: string | null;
   status: 'ativo' | 'inativo';
+  tipo?: 'polo' | 'ead';
 }
 
 export interface PodeExcluir {
@@ -259,6 +271,7 @@ export interface UsuarioCreatePayload {
   celular?: string;
   status?: string;
   permissoes?: string[];
+  escolas_extras?: string[];
 }
 
 export interface UsuarioUpdatePayload {
@@ -274,6 +287,7 @@ export interface UsuarioUpdatePayload {
   celular?: string;
   status?: string;
   permissoes?: string[];
+  escolas_extras?: string[];
 }
 
 export interface LogAuditoria {

@@ -277,3 +277,28 @@ export const tempoVideo = (seg: number) => {
   const r = String(s % 60).padStart(2, '0');
   return h ? `${h}:${String(m).padStart(2, '0')}:${r}` : `${m}:${r}`;
 };
+
+// ------------------------------------------------------------------ Material de Apoio (professor)
+
+export interface DisciplinaApoio {
+  id: string;
+  nome: string;
+  curso_id?: string | null;
+  curso_nome?: string | null;
+  semestre?: number | null;
+  capa_url?: string | null;
+  vinculada: boolean;
+  total_capitulos: number;
+  total_aulas: number;
+  tem_ava: boolean;
+}
+
+export interface MaterialApoioResposta {
+  tipo_professor: 'polo' | 'ead' | 'admin';
+  disciplinas: DisciplinaApoio[];
+}
+
+export const materialApoioApi = {
+  disciplinas: () =>
+    apiClient.get<MaterialApoioResposta>('/ava/professor/disciplinas').then((r) => r.data),
+};

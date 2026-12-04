@@ -204,7 +204,8 @@ def _calendario_inexistente() -> HTTPException:
 @router.get(
     "/cursos",
     response_model=List[CursoSchema],
-    dependencies=[Depends(require_role(["admin", "polo", "escola", "logistica"]))],
+    # professor: o professor EAD escolhe o curso no editor do AVA.
+    dependencies=[Depends(require_role(["admin", "polo", "escola", "logistica", "professor"]))],
 )
 async def list_cursos():
     try:

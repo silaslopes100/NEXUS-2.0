@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from datetime import date, datetime
-from typing import List, Optional
+from typing import List, Literal, Optional
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -41,6 +41,7 @@ class ProfessorCreateRequest(BaseModel):
     valor_hora_aula: Optional[float] = None
     pix: Optional[str] = None
     conteudo_programatico: Optional[str] = None
+    tipo: Literal["polo", "ead"] = "polo"
 
 
 class ProfessorUpdateRequest(BaseModel):
@@ -59,6 +60,7 @@ class ProfessorUpdateRequest(BaseModel):
     pix: Optional[str] = None
     conteudo_programatico: Optional[str] = None
     status: Optional[str] = Field(default=None, pattern="^(ativo|inativo)$")
+    tipo: Optional[Literal["polo", "ead"]] = None
 
 
 class ProfessorResponse(BaseModel):
@@ -85,6 +87,7 @@ class ProfessorResponse(BaseModel):
     pix: Optional[str] = None
     conteudo_programatico: Optional[str] = None
     status: str = "ativo"
+    tipo: str = "polo"
     criado_em: Optional[datetime] = None
     atualizado_em: Optional[datetime] = None
 
