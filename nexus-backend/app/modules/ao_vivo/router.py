@@ -21,7 +21,6 @@ from app.modules.ao_vivo.schemas import (
     AulaOut,
     AulaUpdate,
     CanalYoutubeOut,
-    ChaveYoutubeOut,
     ConectarYoutubeIn,
     ConectarYoutubeOut,
     SlideCreate,
@@ -211,20 +210,16 @@ async def encerrar(aula_id: uuid.UUID, user: UserResponse = Depends(get_current_
 @router.post("/{aula_id}/youtube", response_model=AulaOut, dependencies=_docente)
 async def agendar_youtube(aula_id: uuid.UUID, user: UserResponse = Depends(get_current_user),
                           service: AoVivoService = Depends(get_service)):
-    """Cria a transmissão no canal do YouTube da escola (título, descrição, horário, visibilidade e capa)."""
+    """Agenda no canal da escola uma aula criada antes da exigência do canal (ou cujo agendamento foi apagado)."""
     return await service.agendar_youtube(user, str(aula_id))
-
-
-@router.post("/{aula_id}/youtube/chave", response_model=ChaveYoutubeOut, dependencies=_docente)
-async def chave_youtube(aula_id: uuid.UUID, response: Response, user: UserResponse = Depends(get_current_user),
-                        service: AoVivoService = Depends(get_service)):
-    """Servidor RTMP e chave da transmissão agendada, para o estúdio preencher sozinho."""
-    response.headers["Cache-Control"] = "no-store"
-    return await service.chave_youtube(user, str(aula_id))
 
 
 @router.post("/{aula_id}/token-relay", response_model=TokenRelayOut, dependencies=_docente)
 async def token_relay(aula_id: uuid.UUID, user: UserResponse = Depends(get_current_user),
                       service: AoVivoService = Depends(get_service)):
-    """Token curto (2 min) para o estúdio abrir a transmissão no nexus-relay."""
-    return service.token_relay(user, str(aula_id))
+    """Token curto (2 min) para o estúdio abrir a transmissão no nexus-relay.
+
+    O destino (servidor e chave da live no canal da escola) vai cifrado no token: o navegador não
+    escolhe para onde transmitir nem vê a chave.
+    """
+    return await service.token_relay(user, str(aula_id))

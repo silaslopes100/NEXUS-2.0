@@ -59,6 +59,7 @@ import { TransferenciasPage } from '@/features/transferencias/pages/Transferenci
 import { MinhasDisciplinasPage } from '@/features/alunos/pages/MinhasDisciplinasPage';
 import { AoVivoListaPage } from '@/features/ao_vivo/pages/AoVivoListaPage';
 import { AlunoAoVivoPage } from '@/features/ao_vivo/pages/AlunoAoVivoPage';
+import { CanalYoutubeAdminPage } from '@/features/ao_vivo/pages/CanalYoutubeAdminPage';
 import { RealizarAvaliacaoPage } from '@/features/avaliacoes/pages/RealizarAvaliacaoPage';
 import { SolicitacoesEscolaPage } from '@/features/solicitacoes/pages/SolicitacoesEscolaPage';
 import { SolicitacoesPoloPage } from '@/features/solicitacoes/pages/SolicitacoesPoloPage';
@@ -200,6 +201,7 @@ export const AppRoutes: React.FC = () => {
           <Route path="/admin/treinamentos/:disciplinaId/previa" element={<TreinamentoPlayer previa />} />
           <Route path="/admin/treinamentos/:disciplinaId/previa/aulas/:aulaId" element={<TreinamentoPlayer previa />} />
           <Route path="/admin/avisos" element={<AvisosAdminPage />} />
+          <Route path="/admin/ao-vivo/youtube" element={<CanalYoutubeAdminPage />} />
         </Route>
 
         {/* Módulo 2.4 — Financeiro (admin + perfil financeiro; o backend restringe por área) */}

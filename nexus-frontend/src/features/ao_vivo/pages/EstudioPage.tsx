@@ -285,15 +285,13 @@ export const EstudioPage: React.FC = () => {
     return new MediaStream([...saidaVideoRef.current.getVideoTracks(), ...audio]);
   };
 
-  const iniciar = async (rtmpUrl: string, chave: string) => {
+  const iniciar = async () => {
     await mixerRef.current?.retomar();
     setMensagem(null);
     setMetricas(null);
     transmissorRef.current?.parar();
     const t = new Transmissor({
       stream: saida(),
-      rtmpUrl,
-      streamKey: chave,
       obterAcesso: async () => {
         const r = await aoVivoApi.tokenRelay(id);
         return { token: r.token, url: urlDoRelay(r.relay_url) };
@@ -411,12 +409,11 @@ export const EstudioPage: React.FC = () => {
           {aula && (
             <ControlesAoVivo
               aula={aula}
-              onAula={setAula}
               estado={estado}
               mensagem={mensagem}
               metricas={metricas}
               gravando={gravando}
-              onIniciar={(r, k) => void iniciar(r, k)}
+              onIniciar={() => void iniciar()}
               onEncerrar={() => void encerrar()}
               onGravar={() => void alternarGravacao()}
             />

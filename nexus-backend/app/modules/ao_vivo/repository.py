@@ -52,7 +52,8 @@ _SELECT_CANAL = """
       FROM ao_vivo_youtube_canal WHERE id = 1
 """
 
-_CAMPOS_NOVA_AULA = ("descricao", "agendada_para", "visibilidade", "capa_url", "capa_pathname")
+_CAMPOS_NOVA_AULA = ("descricao", "agendada_para", "visibilidade", "capa_url", "capa_pathname",
+                     "youtube_url", "youtube_broadcast_id", "youtube_stream_id", "youtube_aviso")
 
 _SELECT_SLIDE = """
     SELECT id::text AS id, turma_id::text AS turma_id, enviado_por::text AS enviado_por, nome,
@@ -137,10 +138,12 @@ class PostgresAoVivoRepository:
         with get_db_cursor() as cur:
             cur.execute("""INSERT INTO aulas_ao_vivo (professor_disciplina_id, turma_id, disciplina_id, professor_id,
                                                       criado_por, titulo, descricao, agendada_para, visibilidade,
-                                                      capa_url, capa_pathname)
+                                                      capa_url, capa_pathname, youtube_url, youtube_broadcast_id,
+                                                      youtube_stream_id, youtube_aviso)
                            VALUES (%(vinculo_id)s, %(turma_id)s, %(disciplina_id)s, %(professor_id)s,
                                    %(criado_por)s, %(titulo)s, %(descricao)s, %(agendada_para)s,
-                                   COALESCE(%(visibilidade)s, 'unlisted'), %(capa_url)s, %(capa_pathname)s)
+                                   COALESCE(%(visibilidade)s, 'unlisted'), %(capa_url)s, %(capa_pathname)s,
+                                   %(youtube_url)s, %(youtube_broadcast_id)s, %(youtube_stream_id)s, %(youtube_aviso)s)
                            RETURNING id::text AS id""", {c: None for c in _CAMPOS_NOVA_AULA} | dados)
             return cur.fetchone()["id"]
 
@@ -283,10 +286,9 @@ class InMemoryAoVivoRepository:
         self.aulas[aula_id] = {
             "id": aula_id, "vinculo_id": dados["vinculo_id"], "turma_id": dados["turma_id"],
             "disciplina_id": dados["disciplina_id"], "professor_id": dados["professor_id"],
-            "titulo": dados["titulo"], "status": "preparando", "youtube_url": None,
+            "titulo": dados["titulo"], "status": "preparando",
             "iniciada_em": None, "encerrada_em": None, "criado_em": datetime.now(timezone.utc),
             **{c: dados.get(c) for c in _CAMPOS_NOVA_AULA},
-            "youtube_broadcast_id": None, "youtube_stream_id": None, "youtube_aviso": None,
         }
         self.aulas[aula_id]["visibilidade"] = dados.get("visibilidade") or "unlisted"
         return aula_id

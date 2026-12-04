@@ -1,7 +1,8 @@
 /**
  * Servidor do relay: GET /health e WebSocket em /ingest.
  *
- * 1º frame (texto, até 5 s): {token, rtmpUrl, streamKey}. Depois de validar, inicia o ffmpeg e
+ * 1º frame (texto, até 5 s): {token}. O destino (RTMP + chave do canal da escola) vem cifrado no
+ * token, emitido pelo backend; o navegador não o escolhe. Depois de validar, inicia o ffmpeg e
  * responde {tipo: 'pronto'}; os frames binários seguintes (webm) vão para o stdin do ffmpeg.
  * Métricas do ffmpeg seguem ao cliente a cada ~2 s. Uma sessão por `sid` (aula): uma conexão
  * nova da mesma aula derruba a anterior.
@@ -86,11 +87,11 @@ export function criarRelay(cfg: Config, deps: Dependencias = {}): Relay {
         if (binario) throw new Recusa(FECHAMENTO.pedidoInvalido, 'A primeira mensagem deve ser o pedido de início.');
         const inicio = lerInicio(dados.toString());
         const cred = validarToken(inicio.token, cfg.segredo);
-        validarDestino(inicio.rtmpUrl, inicio.streamKey);
+        validarDestino(cred.destino.rtmpUrl, cred.destino.streamKey);
         if (!sessoes.has(cred.sid) && sessoes.size >= cfg.maxSessoes) {
           throw new Recusa(FECHAMENTO.ocupado, 'Servidor de transmissão lotado. Tente em instantes.');
         }
-        abrirSessao(ws, cred.sid, cred.usuario, inicio.rtmpUrl, inicio.streamKey);
+        abrirSessao(ws, cred.sid, cred.usuario, cred.destino.rtmpUrl, cred.destino.streamKey);
       } catch (e) {
         const r = e instanceof Recusa ? e : new Recusa(FECHAMENTO.pedidoInvalido, 'Pedido inválido.');
         log(`conexão recusada (${r.codigo}): ${r.message}`);

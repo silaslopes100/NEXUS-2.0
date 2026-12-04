@@ -1,16 +1,21 @@
 import React, { useState } from 'react';
-import { AlertTriangle, CheckCircle2, Loader2, Youtube } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Loader2, Settings, Youtube } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { erroApi } from '@/features/chat/api';
 import { CanalYoutube, aoVivoApi } from '../api';
+
+export const ROTA_ADMIN_CANAL = '/admin/ao-vivo/youtube';
 
 interface Props {
   canal: CanalYoutube | null;
   ehAdmin: boolean;
-  onMudou: () => void;
+  onMudou?: () => void;
+  /** Painel admin: mostra conectar/desconectar. Fora dele, só o status (o admin ganha um atalho). */
+  gerenciar?: boolean;
 }
 
-/** Canal do YouTube da escola: o admin conecta/desconecta; o professor vê se dá para agendar. */
-export const CanalYoutubeCard: React.FC<Props> = ({ canal, ehAdmin, onMudou }) => {
+/** Canal do YouTube da escola, onde todas as aulas ao vivo são transmitidas. */
+export const CanalYoutubeCard: React.FC<Props> = ({ canal, ehAdmin, onMudou, gerenciar = false }) => {
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
 
@@ -30,12 +35,17 @@ export const CanalYoutubeCard: React.FC<Props> = ({ canal, ehAdmin, onMudou }) =
   };
 
   const desconectar = async () => {
-    if (!window.confirm('Desconectar o canal do YouTube? As aulas já agendadas continuam no YouTube, mas o NEXUS deixa de editá-las.')) return;
+    if (
+      !window.confirm(
+        'Desconectar o canal do YouTube? Ninguém poderá transmitir aulas até um canal ser conectado de novo. As lives já agendadas continuam no YouTube.',
+      )
+    )
+      return;
     setOcupado(true);
     setErro(null);
     try {
       await aoVivoApi.desconectarYoutube();
-      onMudou();
+      onMudou?.();
     } catch (e) {
       setErro(erroApi(e));
     } finally {
@@ -56,10 +66,10 @@ export const CanalYoutubeCard: React.FC<Props> = ({ canal, ehAdmin, onMudou }) =
       <div className="min-w-0 flex-1">
         {!canal.configurado ? (
           <>
-            <p className="font-semibold text-white">Agendamento no YouTube desativado</p>
+            <p className="font-semibold text-white">Aulas ao vivo indisponíveis</p>
             <p className="text-xs text-slate-400">
-              Configure YOUTUBE_CLIENT_ID, YOUTUBE_CLIENT_SECRET e YOUTUBE_TOKEN_KEY no servidor da API para conectar o canal
-              da escola.
+              O servidor da API não tem as credenciais do Google (YOUTUBE_CLIENT_ID, YOUTUBE_CLIENT_SECRET e
+              YOUTUBE_TOKEN_KEY). Sem elas não é possível conectar o canal da escola.
             </p>
           </>
         ) : canal.conectado ? (
@@ -73,7 +83,7 @@ export const CanalYoutubeCard: React.FC<Props> = ({ canal, ehAdmin, onMudou }) =
               Canal do YouTube: {canal.canal_titulo || canal.canal_id}
             </p>
             <p className={`text-xs ${canal.erro ? 'text-amber-300' : 'text-slate-400'}`}>
-              {canal.erro || 'As aulas podem ser agendadas neste canal, com capa e descrição.'}
+              {canal.erro || 'Todas as aulas ao vivo são agendadas e transmitidas neste canal.'}
             </p>
           </>
         ) : (
@@ -81,14 +91,19 @@ export const CanalYoutubeCard: React.FC<Props> = ({ canal, ehAdmin, onMudou }) =
             <p className="font-semibold text-white">Nenhum canal do YouTube conectado</p>
             <p className="text-xs text-slate-400">
               {ehAdmin
-                ? 'Conecte o canal da escola para agendar as lives com capa e descrição direto daqui.'
-                : 'Peça ao administrador para conectar o canal da escola. Até lá, use a chave de transmissão manualmente no estúdio.'}
+                ? 'Conecte o canal da escola: as aulas ao vivo só podem ser transmitidas nele.'
+                : 'As aulas ao vivo só podem ser transmitidas no canal da escola. Peça ao administrador para conectá-lo.'}
             </p>
           </>
         )}
         {erro && <p className="mt-1 text-xs text-red-400">{erro}</p>}
       </div>
-      {ehAdmin && canal.configurado && (
+      {ehAdmin && !gerenciar && (
+        <Link to={ROTA_ADMIN_CANAL} className={botao}>
+          <Settings className="h-4 w-4" /> Configurar canal
+        </Link>
+      )}
+      {ehAdmin && gerenciar && canal.configurado && (
         <div className="flex gap-2">
           {(!canal.conectado || canal.erro) && (
             <button type="button" className={botao} disabled={ocupado} onClick={() => void conectar()}>

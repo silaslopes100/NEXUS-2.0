@@ -1,3 +1,4 @@
+import { createCipheriv, createHash, randomBytes } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import type { AddressInfo } from 'node:net';
 import { PassThrough } from 'node:stream';
@@ -8,7 +9,7 @@ import type { Config } from '../src/config.js';
 import { lerConfig } from '../src/config.js';
 import { argumentos, destinoRtmp, lerProgresso, type ProcessoFfmpeg } from '../src/ffmpeg.js';
 import { criarRelay, type Relay } from '../src/servidor.js';
-import { mascarar, validarDestino } from '../src/validacao.js';
+import { abrirDestino, mascarar, validarDestino } from '../src/validacao.js';
 
 const SEGREDO = 'segredo-de-teste-do-relay-com-mais-de-32-caracteres';
 const ORIGEM = 'https://escola.exemplo.com';
@@ -49,8 +50,17 @@ const cfg = (extra: Partial<Config> = {}): Config => ({
   ...extra,
 });
 
+/** Como o backend: AES-256-GCM com chave derivada do RELAY_SECRET; base64url(nonce || cifrado || tag). */
+function selar(destino: object, segredo = SEGREDO): string {
+  const chave = createHash('sha256').update(`nexus-relay-destino:${segredo}`, 'utf8').digest();
+  const nonce = randomBytes(12);
+  const cifra = createCipheriv('aes-256-gcm', chave, nonce);
+  const corpo = Buffer.concat([cifra.update(JSON.stringify(destino), 'utf8'), cifra.final()]);
+  return Buffer.concat([nonce, corpo, cifra.getAuthTag()]).toString('base64url');
+}
+
 const token = (claims: object = {}, segredo = SEGREDO, opcoes: jwt.SignOptions = {}) =>
-  jwt.sign({ sid: 'aula-1', sub: 'prof-1', turma_id: 't-1', ...claims }, segredo, {
+  jwt.sign({ sid: 'aula-1', sub: 'prof-1', turma_id: 't-1', dst: selar({ rtmpUrl: RTMP, streamKey: CHAVE }, segredo), ...claims }, segredo, {
     algorithm: 'HS256',
     audience: 'nexus-relay',
     expiresIn: 120,
@@ -119,7 +129,7 @@ function abrir(url: string, origem = ORIGEM): Promise<Conexao> {
   });
 }
 
-const inicio = (extra: object = {}) => JSON.stringify({ token: token(), rtmpUrl: RTMP, streamKey: CHAVE, ...extra });
+const inicio = (extra: object = {}) => JSON.stringify({ token: token(), ...extra });
 
 describe('relay', () => {
   it('valida, inicia o ffmpeg e repassa o vídeo; fecha o stdin ao sair', async () => {
@@ -147,13 +157,16 @@ describe('relay', () => {
     expect(logs.join('\n')).not.toContain(CHAVE);
   });
 
-  it('recusa token inválido, vencido ou de outro segredo (4001)', async () => {
+  it('recusa token inválido, vencido, de outro segredo ou sem destino válido (4001)', async () => {
     const url = await subir();
     for (const t of [
       'lixo',
       token({}, 'outro-segredo-qualquer-com-mais-de-32-caracteres'),
       token({}, SEGREDO, { expiresIn: -10 }),
       token({}, SEGREDO, { audience: 'outra-coisa' }),
+      token({ dst: undefined }),
+      token({ dst: selar({ rtmpUrl: RTMP, streamKey: CHAVE }, 'outro-segredo-qualquer-com-mais-de-32-caracteres') }),
+      token({ dst: 'adulterado' }),
     ]) {
       const c = await abrir(url);
       c.ws.send(inicio({ token: t }));
@@ -168,14 +181,26 @@ describe('relay', () => {
     expect((await c.fechou).codigo).toBe(4003);
   });
 
-  it('recusa RTMP fora do YouTube e chave inválida (4400)', async () => {
+  it('recusa destino fora do YouTube, chave inválida e pedido sem token (4400)', async () => {
     const url = await subir();
-    for (const extra of [{ rtmpUrl: 'rtmp://evil.example.com/live' }, { streamKey: 'chave com espaço' }, { token: 1 }]) {
+    for (const frame of [
+      { token: token({ dst: selar({ rtmpUrl: 'rtmp://evil.example.com/live', streamKey: CHAVE }) }) },
+      { token: token({ dst: selar({ rtmpUrl: RTMP, streamKey: 'chave com espaço' }) }) },
+      { token: 1 },
+    ]) {
       const c = await abrir(url);
-      c.ws.send(JSON.stringify({ token: token(), rtmpUrl: RTMP, streamKey: CHAVE, ...extra }));
+      c.ws.send(JSON.stringify(frame));
       expect((await c.fechou).codigo).toBe(4400);
     }
     expect(processos).toHaveLength(0);
+  });
+
+  it('ignora servidor e chave enviados pelo navegador: usa só o destino do token', async () => {
+    const url = await subir();
+    const c = await abrir(url);
+    c.ws.send(inicio({ rtmpUrl: 'rtmp://a.rtmp.youtube.com/live2', streamKey: 'chave-do-canal-pessoal' }));
+    await c.proxima('pronto');
+    expect(processos[0].args.at(-1)).toBe(`${RTMP}/${CHAVE}`);
   });
 
   it('nova conexão da mesma aula substitui a anterior (4409)', async () => {
@@ -231,6 +256,13 @@ describe('funções puras', () => {
       velocidade: undefined,
     });
     expect(lerProgresso('[flv @ 0x1] aviso qualquer')).toBeNull();
+  });
+
+  it('abre o destino selado e recusa o adulterado', () => {
+    expect(abrirDestino(selar({ rtmpUrl: RTMP, streamKey: CHAVE }), SEGREDO)).toEqual({ rtmpUrl: RTMP, streamKey: CHAVE });
+    const selado = Buffer.from(selar({ rtmpUrl: RTMP, streamKey: CHAVE }), 'base64url');
+    selado[20] ^= 1;
+    expect(() => abrirDestino(selado.toString('base64url'), SEGREDO)).toThrow();
   });
 
   it('mascara a chave e monta o destino', () => {

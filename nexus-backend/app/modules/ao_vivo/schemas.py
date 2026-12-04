@@ -31,14 +31,10 @@ class AulaCreate(BaseModel):
     agendada_para: Optional[datetime] = None
     visibilidade: Visibilidade = "unlisted"
     capa: Optional[ArquivoIn] = None
-    # Cria a transmissão no canal do YouTube da escola (precisa do canal conectado).
-    publicar_youtube: bool = False
 
 
 class AulaUpdate(BaseModel):
     titulo: Optional[str] = Field(default=None, min_length=1, max_length=200)
-    # "" limpa o link. Não vale para aulas agendadas pelo NEXUS (o link é o da transmissão criada).
-    youtube_url: Optional[str] = Field(default=None, max_length=500)
     # "" limpa a descrição.
     descricao: Optional[str] = Field(default=None, max_length=5000)
     agendada_para: Optional[datetime] = None
@@ -76,7 +72,7 @@ class AulaOut(BaseModel):
     visibilidade: Visibilidade = "unlisted"
     capa_url: Optional[str] = None
     youtube_broadcast_id: Optional[str] = None
-    # Aviso do YouTube que não impediu o agendamento (ex.: capa recusada) ou falha ao agendar na criação.
+    # Aviso do YouTube que não impediu o agendamento (ex.: capa recusada pelo canal não verificado).
     youtube_aviso: Optional[str] = None
 
 
@@ -114,6 +110,8 @@ class CanalYoutubeOut(BaseModel):
     # O servidor tem as credenciais do Google configuradas.
     configurado: bool
     conectado: bool
+    # URI que precisa estar cadastrada no cliente OAuth do Google (ajuda na configuração).
+    redirect_uri: Optional[str] = None
     canal_id: Optional[str] = None
     canal_titulo: Optional[str] = None
     canal_imagem: Optional[str] = None
@@ -128,8 +126,3 @@ class ConectarYoutubeIn(BaseModel):
 
 class ConectarYoutubeOut(BaseModel):
     url: str
-
-
-class ChaveYoutubeOut(BaseModel):
-    rtmp_url: str
-    stream_key: str

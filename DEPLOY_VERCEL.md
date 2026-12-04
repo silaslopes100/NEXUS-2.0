@@ -76,13 +76,14 @@ criptografadas na tabela `gateways_config`.
 | --- | --- | --- |
 | `RELAY_SECRET` | Sim (transmitir) | Segredo compartilhado com o `nexus-relay` (mín. 32 caracteres), igual nos dois. |
 | `RELAY_PUBLIC_URL` | Sim (transmitir) | `wss://<host-do-relay>/ingest`. O relay roda num host de contêiner, não na Vercel. |
-| `YOUTUBE_CLIENT_ID` / `YOUTUBE_CLIENT_SECRET` | Não (agendar no YouTube) | Cliente OAuth do Google, do tipo "Aplicativo da Web", num projeto com a **YouTube Data API v3** ativada. |
+| `YOUTUBE_CLIENT_ID` / `YOUTUBE_CLIENT_SECRET` | Sim (aulas ao vivo) | Cliente OAuth do Google, do tipo "Aplicativo da Web", num projeto com a **YouTube Data API v3** ativada. |
 | `YOUTUBE_REDIRECT_URI` | Não | Padrão: `{PUBLIC_API_URL}/ao-vivo/youtube/callback`. Cadastre exatamente essa URI no cliente OAuth. |
-| `YOUTUBE_TOKEN_KEY` | Não (agendar no YouTube) | Chave Fernet que cifra o acesso ao canal no banco (gere como a `PAYMENT_SECRETS_KEY`). Trocar a chave obriga a reconectar o canal. |
+| `YOUTUBE_TOKEN_KEY` | Sim (aulas ao vivo) | Chave Fernet que cifra o acesso ao canal no banco (gere como a `PAYMENT_SECRETS_KEY`). Trocar a chave obriga a reconectar o canal. |
 
-Aplique `scripts/migrations/043_ao_vivo.sql` e `045_ao_vivo_youtube.sql`. Com as
-variáveis do YouTube configuradas, o admin conecta o canal da escola em **Aulas ao
-vivo → Conectar canal**. Enquanto o app OAuth estiver em modo "Teste" no Google,
+Aplique `scripts/migrations/043_ao_vivo.sql` e `045_ao_vivo_youtube.sql`. As aulas
+ao vivo só são transmitidas no canal do YouTube da escola: sem as variáveis do YouTube e
+sem o canal conectado, ninguém cria nem transmite aulas. O admin conecta o canal no
+painel admin, em **Canal do YouTube**. Enquanto o app OAuth estiver em modo "Teste" no Google,
 adicione a conta dona do canal como usuário de teste. Nesse modo o Google expira a
 autorização em 7 dias, então publique o app para uso contínuo. O escopo `youtube` é
 sensível e passa por verificação do Google.
