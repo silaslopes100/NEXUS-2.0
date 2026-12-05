@@ -128,7 +128,7 @@ async def canal_youtube(service: AoVivoService = Depends(get_service)):
 async def conectar_youtube(dados: ConectarYoutubeIn, user: UserResponse = Depends(get_current_user),
                            service: AoVivoService = Depends(get_service)):
     """URL de autorização do Google; o frontend redireciona o admin para ela."""
-    return {"url": service.url_conexao(user, dados.volta)}
+    return {"url": service.url_conexao(user, dados.volta, dados.popup)}
 
 
 @router.get("/youtube/callback", include_in_schema=False)

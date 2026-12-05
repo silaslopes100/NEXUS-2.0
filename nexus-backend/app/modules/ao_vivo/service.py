@@ -220,10 +220,10 @@ class AoVivoService:
                                 detail="Agendamento no YouTube indisponível: o servidor não tem as credenciais do "
                                        "Google configuradas (YOUTUBE_CLIENT_ID, YOUTUBE_CLIENT_SECRET, YOUTUBE_TOKEN_KEY).")
 
-    def url_conexao(self, user: UserResponse, volta: str) -> str:
+    def url_conexao(self, user: UserResponse, volta: str, popup: bool = False) -> str:
         self._exigir_configurado()
         state = jwt.encode({
-            "sub": str(user.id), "aud": OAUTH_AUDIENCIA, "volta": _validar_volta(volta),
+            "sub": str(user.id), "aud": OAUTH_AUDIENCIA, "volta": _validar_volta(volta), "popup": popup,
             "n": secrets.token_urlsafe(8), "exp": _agora() + OAUTH_VALIDADE,
         }, settings.SECRET_KEY, algorithm="HS256")
         return self.youtube.url_autorizacao(state, redirect_uri_youtube())
@@ -235,9 +235,10 @@ class AoVivoService:
         except jwt.PyJWTError as exc:
             raise HTTPException(status.HTTP_400_BAD_REQUEST,
                                 detail="Link de conexão inválido ou expirado. Comece de novo pelo NEXUS.") from exc
-        destino = f"{dados['volta']}{ROTA_ADMIN_CANAL}"
+        # No popup, a página de volta só avisa a aba do NEXUS (que tem a sessão) e fecha.
+        destino = f"{dados['volta']}{ROTA_ADMIN_CANAL}?" + ("popup=1&" if dados.get("popup") else "")
         if erro or not code:
-            return f"{destino}?youtube=erro&mensagem=" + quote("A conexão com o YouTube foi cancelada.")
+            return f"{destino}youtube=erro&mensagem=" + quote("A conexão com o YouTube foi cancelada.")
         self._exigir_configurado()
         try:
             tokens = await self.youtube.trocar_codigo(code, redirect_uri_youtube())
@@ -248,13 +249,13 @@ class AoVivoService:
                                   "myaccount.google.com/permissions e conecte de novo.")
             canal = await self.youtube.meu_canal(tokens["access_token"])
         except YouTubeErro as e:
-            return f"{destino}?youtube=erro&mensagem=" + quote(e.mensagem)
+            return f"{destino}youtube=erro&mensagem=" + quote(e.mensagem)
         self.repo.salvar_canal({
             "canal_id": canal["id"], "canal_titulo": canal["titulo"], "canal_imagem": canal["imagem"],
             "refresh_token_cifrado": encrypt_secret(refresh, key=settings.YOUTUBE_TOKEN_KEY),
             "conectado_por": dados["sub"],
         })
-        return f"{destino}?youtube=conectado"
+        return f"{destino}youtube=conectado"
 
     async def desconectar(self) -> None:
         c = self.repo.obter_canal()
