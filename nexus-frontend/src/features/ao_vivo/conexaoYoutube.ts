@@ -5,24 +5,30 @@
  * descartaria os tokens e obrigaria a entrar de novo. Por isso o consentimento abre num popup e a
  * aba principal continua logada.
  *
- * O Google corta o ``window.opener`` do popup (Cross-Origin-Opener-Policy), então o aviso de volta
- * vai por ``BroadcastChannel``: o popup chega em ``ROTA_ADMIN_CANAL?youtube=...``, anuncia o
- * resultado e espera a confirmação de uma aba do NEXUS. Confirmado, ele se fecha sem carregar o app;
- * sem confirmação (popup bloqueado, navegador sem BroadcastChannel), segue o fluxo antigo na própria aba.
+ * O backend marca a volta do popup com ``popup=1`` (dentro do ``state`` assinado), então o popup sabe
+ * que não deve montar o app (o que cairia no login): ele só avisa a aba do NEXUS e fecha. O Google
+ * corta o ``window.opener`` (Cross-Origin-Opener-Policy), então o aviso vai por ``BroadcastChannel``
+ * e, de reserva, pelo evento ``storage`` do localStorage. Mesmo que nenhum aviso chegue, a conexão já
+ * está salva no servidor: a aba recarrega o status do canal quando volta a ter foco.
  */
 
 export const ROTA_ADMIN_CANAL = '/admin/ao-vivo/youtube';
 
 const CANAL = 'nexus:youtube-oauth';
+const CHAVE_STORAGE = 'nexus:youtube-oauth-resultado';
 const NOME_JANELA = 'nexus-youtube-oauth';
-const ESPERA_CONFIRMACAO_MS = 1500;
 
 export interface ResultadoConexao {
   ok: boolean;
   mensagem?: string;
 }
 
-type Mensagem = { tipo: 'resultado'; youtube: string; mensagem?: string } | { tipo: 'recebido' };
+interface Aviso {
+  youtube: string;
+  mensagem?: string;
+  /** Identifica o aviso (evita tratar o mesmo resultado duas vezes, por canais diferentes). */
+  id: string;
+}
 
 const temBroadcast = () => typeof BroadcastChannel !== 'undefined';
 
@@ -31,7 +37,6 @@ const temBroadcast = () => typeof BroadcastChannel !== 'undefined';
  * quando ela chegar. Sem popup, devolve ``null`` e quem chamou navega na própria aba.
  */
 export const abrirPopupConexao = (): { ir: (url: string) => void; fechar: () => void } | null => {
-  if (!temBroadcast()) return null;
   const largura = 520;
   const altura = 680;
   const esquerda = Math.max(0, window.screenX + (window.outerWidth - largura) / 2);
@@ -53,49 +58,83 @@ export const abrirPopupConexao = (): { ir: (url: string) => void; fechar: () => 
 
 /** Aba principal: recebe o resultado vindo do popup. Devolve a função que para de ouvir. */
 export const ouvirConexao = (aoReceber: (r: ResultadoConexao) => void): (() => void) => {
-  if (!temBroadcast()) return () => undefined;
-  const canal = new BroadcastChannel(CANAL);
-  canal.onmessage = (ev: MessageEvent<Mensagem>) => {
-    const msg = ev.data;
-    if (!msg || msg.tipo !== 'resultado') return;
-    canal.postMessage({ tipo: 'recebido' } satisfies Mensagem);
-    aoReceber({ ok: msg.youtube === 'conectado', mensagem: msg.mensagem });
+  let ultimo = '';
+  const tratar = (aviso: Aviso | null | undefined) => {
+    if (!aviso?.youtube || aviso.id === ultimo) return;
+    ultimo = aviso.id;
+    aoReceber({ ok: aviso.youtube === 'conectado', mensagem: aviso.mensagem });
   };
-  return () => canal.close();
+
+  const canal = temBroadcast() ? new BroadcastChannel(CANAL) : null;
+  if (canal) canal.onmessage = (ev: MessageEvent<Aviso>) => tratar(ev.data);
+
+  const aoMudarStorage = (ev: StorageEvent) => {
+    if (ev.key !== CHAVE_STORAGE || !ev.newValue) return;
+    try {
+      tratar(JSON.parse(ev.newValue) as Aviso);
+    } catch {
+      /* valor inválido */
+    }
+  };
+  window.addEventListener('storage', aoMudarStorage);
+
+  return () => {
+    canal?.close();
+    window.removeEventListener('storage', aoMudarStorage);
+  };
 };
 
 /**
- * Popup: se esta página é a volta do Google e alguma aba do NEXUS confirmou o resultado, fecha a
- * janela e devolve ``true`` (o app não precisa ser montado). Caso contrário devolve ``false``.
+ * Popup: se esta página é a volta do Google marcada com ``popup=1``, avisa a aba do NEXUS, mostra o
+ * resultado e fecha a janela. Devolve ``true`` nesse caso (o app não deve ser montado).
  */
-export const entregarResultadoDoPopup = async (): Promise<boolean> => {
-  if (!temBroadcast() || window.location.pathname.replace(/\/$/, '') !== ROTA_ADMIN_CANAL) return false;
+export const entregarResultadoDoPopup = (): boolean => {
+  if (window.location.pathname.replace(/\/$/, '') !== ROTA_ADMIN_CANAL) return false;
   const params = new URLSearchParams(window.location.search);
   const youtube = params.get('youtube');
-  if (!youtube) return false;
+  if (params.get('popup') !== '1' || !youtube) return false;
 
-  const canal = new BroadcastChannel(CANAL);
-  const confirmado = await new Promise<boolean>((resolve) => {
-    const limite = window.setTimeout(() => resolve(false), ESPERA_CONFIRMACAO_MS);
-    canal.onmessage = (ev: MessageEvent<Mensagem>) => {
-      if (ev.data?.tipo !== 'recebido') return;
-      window.clearTimeout(limite);
-      resolve(true);
-    };
-    canal.postMessage({ tipo: 'resultado', youtube, mensagem: params.get('mensagem') ?? undefined } satisfies Mensagem);
-  });
-  canal.close();
-  if (!confirmado) return false;
+  const aviso: Aviso = {
+    youtube,
+    mensagem: params.get('mensagem') ?? undefined,
+    id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+  };
+  if (temBroadcast()) {
+    const canal = new BroadcastChannel(CANAL);
+    canal.postMessage(aviso);
+    canal.close();
+  }
+  try {
+    localStorage.setItem(CHAVE_STORAGE, JSON.stringify(aviso));
+    localStorage.removeItem(CHAVE_STORAGE);
+  } catch {
+    /* armazenamento indisponível: a aba recarrega o canal ao ganhar foco */
+  }
 
-  document.title = 'YouTube conectado';
+  const ok = youtube === 'conectado';
+  document.title = ok ? 'YouTube conectado' : 'Conexão com o YouTube';
   const raiz = document.getElementById('root');
   if (raiz) {
-    raiz.textContent =
-      youtube === 'conectado'
-        ? 'Canal conectado. Pode fechar esta janela e voltar ao NEXUS.'
-        : 'A conexão não foi concluída. Pode fechar esta janela e ver os detalhes no NEXUS.';
-    raiz.setAttribute('style', 'font-family:system-ui,sans-serif;padding:2rem;color:#cbd5e1;background:#0f172a;min-height:100vh');
+    raiz.setAttribute(
+      'style',
+      'font-family:system-ui,sans-serif;padding:2rem;color:#cbd5e1;background:#0f172a;min-height:100vh;' +
+        'display:flex;flex-direction:column;gap:1rem;align-items:flex-start',
+    );
+    const titulo = document.createElement('p');
+    titulo.style.cssText = `font-size:1.1rem;font-weight:600;color:${ok ? '#6ee7b7' : '#fca5a5'}`;
+    titulo.textContent = ok ? 'Canal do YouTube conectado.' : 'A conexão não foi concluída.';
+    const texto = document.createElement('p');
+    texto.textContent = ok
+      ? 'Pode fechar esta janela e voltar ao NEXUS.'
+      : aviso.mensagem || 'Feche esta janela e tente de novo pelo NEXUS.';
+    const botao = document.createElement('button');
+    botao.textContent = 'Fechar janela';
+    botao.style.cssText =
+      'padding:.5rem 1rem;border-radius:.75rem;border:1px solid #334155;background:#1e293b;color:#fff;cursor:pointer';
+    botao.onclick = () => window.close();
+    raiz.replaceChildren(titulo, texto, botao);
   }
-  window.close();
+  // Fecha sozinha quando der certo; no erro deixa a mensagem visível.
+  if (ok) window.setTimeout(() => window.close(), 300);
   return true;
 };

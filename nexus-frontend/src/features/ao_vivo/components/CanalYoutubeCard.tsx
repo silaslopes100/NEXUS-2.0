@@ -33,6 +33,15 @@ export const CanalYoutubeCard: React.FC<Props> = ({ canal, ehAdmin, onMudou, onC
     });
   }, [gerenciar, onConexao, onMudou]);
 
+  // Reserva: se nenhum aviso do popup chegar, a conexão já está salva no servidor; ao voltar para
+  // esta aba, recarrega o status do canal.
+  useEffect(() => {
+    if (!gerenciar || !onMudou) return undefined;
+    const aoFocar = () => onMudou();
+    window.addEventListener('focus', aoFocar);
+    return () => window.removeEventListener('focus', aoFocar);
+  }, [gerenciar, onMudou]);
+
   if (!canal) return null;
   // Sem credenciais do Google no servidor: só o admin precisa saber.
   if (!canal.configurado && !ehAdmin) return null;
@@ -43,7 +52,7 @@ export const CanalYoutubeCard: React.FC<Props> = ({ canal, ehAdmin, onMudou, onC
     setOcupado(true);
     setErro(null);
     try {
-      const url = await aoVivoApi.conectarYoutube();
+      const url = await aoVivoApi.conectarYoutube(!!popup);
       if (popup) {
         popup.ir(url);
         setOcupado(false);

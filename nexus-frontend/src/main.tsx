@@ -19,9 +19,7 @@ const montar = () => {
 };
 
 // Popup da conexão do YouTube: entrega o resultado à aba do NEXUS e fecha, sem montar o app.
-void entregarResultadoDoPopup().then((entregue) => {
-  if (!entregue) montar();
-});
+if (!entregarResultadoDoPopup()) montar();
 
 // App instalável (PWA): service worker só em produção (em dev atrapalharia o recarregamento do Vite).
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
