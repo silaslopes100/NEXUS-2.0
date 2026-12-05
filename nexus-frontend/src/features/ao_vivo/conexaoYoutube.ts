@@ -5,8 +5,9 @@
  * descartaria os tokens e obrigaria a entrar de novo. Por isso o consentimento abre num popup e a
  * aba principal continua logada.
  *
- * O backend marca a volta do popup com ``popup=1`` (dentro do ``state`` assinado), então o popup sabe
- * que não deve montar o app (o que cairia no login): ele só avisa a aba do NEXUS e fecha. O Google
+ * A página de volta (``ROTA_ADMIN_CANAL?youtube=...``) é sempre um carregamento novo, portanto sem
+ * sessão: montar o app ali só levaria ao login. Ela nunca monta o app: avisa a aba do NEXUS, mostra o
+ * resultado e tenta fechar (no popup fecha; na própria aba oferece o link de volta). O Google
  * corta o ``window.opener`` (Cross-Origin-Opener-Policy), então o aviso vai por ``BroadcastChannel``
  * e, de reserva, pelo evento ``storage`` do localStorage. Mesmo que nenhum aviso chegue, a conexão já
  * está salva no servidor: a aba recarrega o status do canal quando volta a ter foco.
@@ -85,14 +86,14 @@ export const ouvirConexao = (aoReceber: (r: ResultadoConexao) => void): (() => v
 };
 
 /**
- * Popup: se esta página é a volta do Google marcada com ``popup=1``, avisa a aba do NEXUS, mostra o
- * resultado e fecha a janela. Devolve ``true`` nesse caso (o app não deve ser montado).
+ * Volta do Google (``ROTA_ADMIN_CANAL?youtube=...``): avisa a aba do NEXUS, mostra o resultado e tenta
+ * fechar a janela. Devolve ``true`` nesse caso (o app não deve ser montado).
  */
 export const entregarResultadoDoPopup = (): boolean => {
   if (window.location.pathname.replace(/\/$/, '') !== ROTA_ADMIN_CANAL) return false;
   const params = new URLSearchParams(window.location.search);
   const youtube = params.get('youtube');
-  if (params.get('popup') !== '1' || !youtube) return false;
+  if (!youtube) return false;
 
   const aviso: Aviso = {
     youtube,
@@ -132,7 +133,12 @@ export const entregarResultadoDoPopup = (): boolean => {
     botao.style.cssText =
       'padding:.5rem 1rem;border-radius:.75rem;border:1px solid #334155;background:#1e293b;color:#fff;cursor:pointer';
     botao.onclick = () => window.close();
-    raiz.replaceChildren(titulo, texto, botao);
+    // Fora de um popup o navegador ignora window.close(): o link leva de volta ao NEXUS.
+    const link = document.createElement('a');
+    link.href = ROTA_ADMIN_CANAL;
+    link.textContent = 'Ir para o NEXUS';
+    link.style.cssText = 'color:#7dd3fc;text-decoration:underline';
+    raiz.replaceChildren(titulo, texto, botao, link);
   }
   // Fecha sozinha quando der certo; no erro deixa a mensagem visível.
   if (ok) window.setTimeout(() => window.close(), 300);
