@@ -1,34 +1,57 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Loader2, Settings, Youtube } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { erroApi } from '@/features/chat/api';
 import { CanalYoutube, aoVivoApi } from '../api';
+import { ROTA_ADMIN_CANAL, ResultadoConexao, abrirPopupConexao, ouvirConexao } from '../conexaoYoutube';
 
-export const ROTA_ADMIN_CANAL = '/admin/ao-vivo/youtube';
+export { ROTA_ADMIN_CANAL };
 
 interface Props {
   canal: CanalYoutube | null;
   ehAdmin: boolean;
   onMudou?: () => void;
+  /** Resultado da conexão feita no popup do Google. */
+  onConexao?: (r: ResultadoConexao) => void;
   /** Painel admin: mostra conectar/desconectar. Fora dele, só o status (o admin ganha um atalho). */
   gerenciar?: boolean;
 }
 
 /** Canal do YouTube da escola, onde todas as aulas ao vivo são transmitidas. */
-export const CanalYoutubeCard: React.FC<Props> = ({ canal, ehAdmin, onMudou, gerenciar = false }) => {
+export const CanalYoutubeCard: React.FC<Props> = ({ canal, ehAdmin, onMudou, onConexao, gerenciar = false }) => {
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+
+  // A volta do Google chega pelo popup; esta aba continua com a sessão do NEXUS.
+  useEffect(() => {
+    if (!gerenciar) return undefined;
+    return ouvirConexao((r) => {
+      setOcupado(false);
+      if (onConexao) onConexao(r);
+      else if (!r.ok) setErro(r.mensagem || 'Não foi possível conectar o canal do YouTube.');
+      onMudou?.();
+    });
+  }, [gerenciar, onConexao, onMudou]);
 
   if (!canal) return null;
   // Sem credenciais do Google no servidor: só o admin precisa saber.
   if (!canal.configurado && !ehAdmin) return null;
 
   const conectar = async () => {
+    // O popup precisa abrir ainda dentro do clique; sem ele, navega na própria aba (perde a sessão).
+    const popup = abrirPopupConexao();
     setOcupado(true);
     setErro(null);
     try {
-      window.location.assign(await aoVivoApi.conectarYoutube());
+      const url = await aoVivoApi.conectarYoutube();
+      if (popup) {
+        popup.ir(url);
+        setOcupado(false);
+      } else {
+        window.location.assign(url);
+      }
     } catch (e) {
+      popup?.fechar();
       setErro(erroApi(e, 'Não foi possível iniciar a conexão com o YouTube.'));
       setOcupado(false);
     }
