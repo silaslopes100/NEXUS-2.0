@@ -4,6 +4,7 @@ import { Loader2, ShieldCheck, Youtube } from 'lucide-react';
 import { erroApi } from '@/features/chat/api';
 import { CanalYoutube, aoVivoApi } from '../api';
 import { CanalYoutubeCard } from '../components/CanalYoutubeCard';
+import { ResultadoConexao } from '../conexaoYoutube';
 
 /** Painel admin: o canal do YouTube da escola, único destino das aulas ao vivo. */
 export const CanalYoutubeAdminPage: React.FC = () => {
@@ -24,14 +25,23 @@ export const CanalYoutubeAdminPage: React.FC = () => {
 
   useEffect(carregar, [carregar]);
 
-  // Volta do Google depois de conectar o canal.
+  const mostrarResultado = useCallback((r: ResultadoConexao) => {
+    if (r.ok) {
+      setErro(null);
+      setAviso('Canal conectado. Os professores já podem agendar e transmitir aulas nele.');
+    } else {
+      setAviso(null);
+      setErro(r.mensagem || 'Não foi possível conectar o canal do YouTube.');
+    }
+  }, []);
+
+  // Volta do Google na própria aba (quando o popup não pôde ser usado).
   useEffect(() => {
     const resultado = params.get('youtube');
     if (!resultado) return;
-    if (resultado === 'conectado') setAviso('Canal conectado. Os professores já podem agendar e transmitir aulas nele.');
-    else setErro(params.get('mensagem') || 'Não foi possível conectar o canal do YouTube.');
+    mostrarResultado({ ok: resultado === 'conectado', mensagem: params.get('mensagem') ?? undefined });
     setParams({}, { replace: true });
-  }, [params, setParams]);
+  }, [params, setParams, mostrarResultado]);
 
   return (
     <div className="mx-auto max-w-4xl space-y-6 p-4 md:p-6">
@@ -53,7 +63,7 @@ export const CanalYoutubeAdminPage: React.FC = () => {
       {carregando && !canal ? (
         <Loader2 className="h-6 w-6 animate-spin text-slate-400" />
       ) : (
-        <CanalYoutubeCard canal={canal} ehAdmin gerenciar onMudou={carregar} />
+        <CanalYoutubeCard canal={canal} ehAdmin gerenciar onMudou={carregar} onConexao={mostrarResultado} />
       )}
 
       <section className="space-y-3 rounded-2xl border border-slate-800 bg-slate-900/80 p-5 text-sm text-slate-300">
