@@ -6,7 +6,13 @@ from typing import Any, Dict, List, Optional
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
 
-from app.core.documentos import documento_valido, normalizar_documento
+from app.core.documentos import (
+    DocumentoInternacional,
+    documento_valido,
+    normalizar_documento,
+    validar_identificacao,
+)
+from app.core.endereco import validar_endereco
 
 
 # =========================================================================
@@ -17,6 +23,15 @@ class MessageResponse(BaseModel):
     message: str
 
 
+def _doc(doc: DocumentoInternacional) -> Dict[str, Optional[str]]:
+    """Argumentos de validar_identificacao a partir dos campos do documento internacional."""
+    return {
+        "doc_tipo": doc.doc_internacional_tipo,
+        "doc_numero": doc.doc_internacional_numero,
+        "doc_pais": doc.doc_internacional_pais,
+    }
+
+
 class EnderecoSchema(BaseModel):
     logradouro: str = ""
     numero: str = ""
@@ -25,6 +40,17 @@ class EnderecoSchema(BaseModel):
     cidade: str = ""
     estado: str = ""
     cep: str = ""
+    pais: str = "BR"
+
+
+class EnderecoInput(EnderecoSchema):
+    """Endereço recebido da API: CEP/UF brasileiros ou código postal/estado livres no exterior."""
+
+    @model_validator(mode="after")
+    def _validar(self):
+        pais, cep, estado = validar_endereco(self.pais, self.cep, self.estado)
+        self.pais, self.cep, self.estado = pais, cep or "", estado or ""
+        return self
 
 
 class DadosFiscaisSchema(BaseModel):
@@ -64,7 +90,7 @@ class PoloCreateRequest(BaseModel):
     ou criado automaticamente a partir dos campos manuais (coordenador_*)."""
 
     nome: str = Field(min_length=2)
-    endereco: Optional[EnderecoSchema] = None
+    endereco: Optional[EnderecoInput] = None
     dados_fiscais: Optional[DadosFiscaisSchema] = None
 
     # Opção 1: vincular usuário existente (promovido a coordenador_polo se necessário)
@@ -73,6 +99,7 @@ class PoloCreateRequest(BaseModel):
     # Opção 2: criar novo usuário coordenador (campos manuais)
     coordenador_nome: Optional[str] = None
     coordenador_cpf: Optional[str] = None
+    coordenador_doc: Optional[DocumentoInternacional] = None  # alternativa ao CPF (estrangeiro)
     coordenador_email: Optional[EmailStr] = None
     coordenador_senha: Optional[str] = Field(default=None, min_length=8)
 
@@ -82,8 +109,10 @@ class PoloCreateRequest(BaseModel):
         if self.coordenador_usuario_id is not None and not self.coordenador_usuario_id.strip():
             self.coordenador_usuario_id = None
         if not self.coordenador_usuario_id:
-            if not (self.coordenador_nome and self.coordenador_cpf and self.coordenador_email and self.coordenador_senha):
-                raise ValueError("Informe 'coordenador_usuario_id' OU os campos 'coordenador_nome', 'coordenador_cpf', 'coordenador_email' e 'coordenador_senha'")
+            if not (self.coordenador_nome and self.coordenador_email and self.coordenador_senha):
+                raise ValueError("Informe 'coordenador_usuario_id' OU os campos 'coordenador_nome', 'coordenador_cpf' (ou documento internacional), 'coordenador_email' e 'coordenador_senha'")
+            doc = self.coordenador_doc or DocumentoInternacional()
+            self.coordenador_cpf = validar_identificacao(self.coordenador_cpf, **_doc(doc))
         return self
 
 
@@ -91,7 +120,7 @@ class PoloUpdateRequest(BaseModel):
     """Atualiza o Polo. Permite trocar o usuário coordenador vinculado."""
 
     nome: Optional[str] = None
-    endereco: Optional[EnderecoSchema] = None
+    endereco: Optional[EnderecoInput] = None
     dados_fiscais: Optional[DadosFiscaisSchema] = None
     status: Optional[str] = Field(default=None, pattern="^(ativo|inativo)$")
 
@@ -101,6 +130,7 @@ class PoloUpdateRequest(BaseModel):
     # Sincronização de dados do coordenador (comportamento existente)
     coordenador_nome: Optional[str] = None
     coordenador_cpf: Optional[str] = None
+    coordenador_doc: Optional[DocumentoInternacional] = None
     coordenador_email: Optional[EmailStr] = None
     coordenador_senha: Optional[str] = Field(default=None, min_length=8)
 
@@ -115,6 +145,7 @@ class PoloResponse(BaseModel):
     coordenador_id: Optional[str] = None
     coordenador_nome: Optional[str] = None
     coordenador_cpf: Optional[str] = None
+    coordenador_doc: Optional[DocumentoInternacional] = None
     coordenador_email: Optional[str] = None
     dados_fiscais: DadosFiscaisSchema = Field(default_factory=DadosFiscaisSchema)
     criado_em: Optional[datetime] = None
@@ -136,10 +167,11 @@ class EscolaCreateRequest(BaseModel):
     """Cria a escola e cria ou vincula seu secretário."""
 
     nome: str = Field(min_length=2)
-    endereco: Optional[EnderecoSchema] = None
+    endereco: Optional[EnderecoInput] = None
     secretario_usuario_id: Optional[str] = None
     secretario_nome: Optional[str] = Field(default=None, min_length=1)
-    secretario_cpf: Optional[str] = Field(default=None, min_length=11, max_length=14)
+    secretario_cpf: Optional[str] = Field(default=None, max_length=14)
+    secretario_doc: Optional[DocumentoInternacional] = None  # alternativa ao CPF (estrangeiro)
     secretario_email: Optional[EmailStr] = None
     secretario_senha: Optional[str] = Field(default=None, min_length=8)
 
@@ -148,10 +180,14 @@ class EscolaCreateRequest(BaseModel):
         if self.secretario_usuario_id is not None:
             self.secretario_usuario_id = self.secretario_usuario_id.strip() or None
         if self.secretario_usuario_id:
-            if any((self.secretario_nome, self.secretario_cpf, self.secretario_email, self.secretario_senha)):
+            if any((self.secretario_nome, self.secretario_cpf, self.secretario_doc, self.secretario_email,
+                    self.secretario_senha)):
                 raise ValueError("Informe um usuário existente ou os dados de um novo secretário, não ambos")
-        elif not all((self.secretario_nome, self.secretario_cpf, self.secretario_email, self.secretario_senha)):
+        elif not all((self.secretario_nome, self.secretario_email, self.secretario_senha)):
             raise ValueError("Informe um usuário existente ou todos os dados do novo secretário")
+        else:
+            doc = self.secretario_doc or DocumentoInternacional()
+            self.secretario_cpf = validar_identificacao(self.secretario_cpf, **_doc(doc))
         return self
 
 
@@ -159,7 +195,7 @@ class EscolaUpdateRequest(BaseModel):
     """Atualiza a Escola. Permite trocar de polo e vincular outro secretário."""
 
     nome: Optional[str] = None
-    endereco: Optional[EnderecoSchema] = None
+    endereco: Optional[EnderecoInput] = None
     status: Optional[str] = Field(default=None, pattern="^(ativo|inativo)$")
 
     # NOVO: permitir mover a escola para outro polo
@@ -171,6 +207,7 @@ class EscolaUpdateRequest(BaseModel):
     # Sincronização de dados do secretário (comportamento existente)
     secretario_nome: Optional[str] = None
     secretario_cpf: Optional[str] = None
+    secretario_doc: Optional[DocumentoInternacional] = None
     secretario_email: Optional[EmailStr] = None
     secretario_senha: Optional[str] = Field(default=None, min_length=8)
 
@@ -187,6 +224,7 @@ class EscolaResponse(BaseModel):
     secretario_id: Optional[str] = None
     secretario_nome: Optional[str] = None
     secretario_cpf: Optional[str] = None
+    secretario_doc: Optional[DocumentoInternacional] = None
     secretario_email: Optional[str] = None
     total_turmas: int = 0
     criado_em: Optional[datetime] = None
@@ -691,14 +729,19 @@ class NotaCreateRequest(BaseModel):
     descricao: Optional[str] = None
 
 
-class AlunoCreateRequest(BaseModel):
+class AlunoCreateRequest(DocumentoInternacional):
     nome: str = Field(min_length=1)
     sobrenome: Optional[str] = ""
-    cpf: str = Field(min_length=11, max_length=14)
+    cpf: Optional[str] = Field(default=None, max_length=14)  # ou documento internacional
     email: EmailStr
     data_nascimento: date
     escola_id: Optional[str] = None
     modalidade: str = Field(default="polo", pattern="^(polo|escola|ead)$")
+
+    @model_validator(mode="after")
+    def _identificacao(self):
+        self.cpf = validar_identificacao(self.cpf, **_doc(self))
+        return self
 
 
 class AlunoVincularUsuarioRequest(BaseModel):
@@ -850,9 +893,9 @@ class ProfessorUpdateRequest(BaseModel):
     status: Optional[str] = Field(default=None, pattern="^(ativo|inativo)$")
 
 
-class ProfessorCreateRequest(BaseModel):
+class ProfessorCreateRequest(DocumentoInternacional):
     nome: str = Field(min_length=1)
-    cpf: str = Field(min_length=11, max_length=14)
+    cpf: Optional[str] = Field(default=None, max_length=14)  # ou documento internacional
     email: EmailStr
     senha: str = Field(min_length=8)
     escola_id: Optional[str] = None
@@ -863,6 +906,11 @@ class ProfessorCreateRequest(BaseModel):
     valor_hora_aula: Optional[float] = None
     pix: Optional[str] = None
     conteudo_programatico: Optional[str] = None
+
+    @model_validator(mode="after")
+    def _identificacao(self):
+        self.cpf = validar_identificacao(self.cpf, **_doc(self))
+        return self
 
 
 class FeedPostCreateRequest(BaseModel):

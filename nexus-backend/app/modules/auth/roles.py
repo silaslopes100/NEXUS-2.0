@@ -11,6 +11,9 @@ from app.modules.auth.schemas import UserResponse
 
 _ALIASES = {"coordenador_polo": "polo", "secretario_escola": "escola"}
 
+# Perfis que mantêm o próprio perfil ao entrar no Corpo Docente e alternam para "professor".
+PERFIS_TAMBEM_PROFESSOR = frozenset({"polo", "escola"})
+
 
 def _limpar(nome: Optional[str]) -> str:
     return (nome or "").lower().strip()

@@ -52,6 +52,7 @@ def _str_ids(d: Dict[str, Any], *campos: str) -> Dict[str, Any]:
 _ALUNO_COLS = """
     a.id AS aluno_id, a.usuario_id AS aluno_usuario_id, a.numero_matricula, a.polo_id, a.escola_id,
     concat_ws(' ', u.nome, u.sobrenome) AS aluno_nome, u.cpf, u.email,
+    u.doc_internacional_tipo, u.doc_internacional_numero, u.doc_internacional_pais,
     COALESCE(u.celular, u.telefone) AS telefone, u.foto_url,
     po.nome AS polo_nome, es.nome AS escola_nome
 """
@@ -67,6 +68,9 @@ def _aluno_de(linha: Dict[str, Any]) -> Dict[str, Any]:
     return {
         "id": str(linha["aluno_id"]), "nome": linha.get("aluno_nome") or "Aluno",
         "numero_matricula": linha.get("numero_matricula"), "cpf": linha.get("cpf"),
+        "doc_internacional_tipo": linha.get("doc_internacional_tipo"),
+        "doc_internacional_numero": linha.get("doc_internacional_numero"),
+        "doc_internacional_pais": linha.get("doc_internacional_pais"),
         "email": linha.get("email"), "telefone": linha.get("telefone"), "foto_url": linha.get("foto_url"),
         "polo_id": str(linha["polo_id"]) if linha.get("polo_id") else None, "polo_nome": linha.get("polo_nome"),
         "escola_id": str(linha["escola_id"]) if linha.get("escola_id") else None,

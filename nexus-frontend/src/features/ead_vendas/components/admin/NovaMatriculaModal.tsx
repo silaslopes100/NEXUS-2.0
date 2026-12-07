@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { GraduationCap, Loader2, Search, UserPlus, X } from 'lucide-react';
 import { mensagemErro } from '@/features/comunicacao/api';
 import { AlunoEadBusca, TipoMatricula, TurmaEadOpcao, gestaoEadApi } from '../../adminApi';
+import { DocumentoFields } from '@/components/forms/DocumentoFields';
+import { DocInternacional, cpfValido, docParaApi } from '@/lib/documentos';
 
 const campo =
   'w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-white placeholder-slate-500 focus:border-nexus-yellow focus:outline-none';
@@ -21,6 +23,7 @@ export const NovaMatriculaModal: React.FC<Props> = ({ turmas, onFechar, onCriada
   const [buscando, setBuscando] = useState(false);
   const [aluno, setAluno] = useState<AlunoEadBusca | null>(null);
   const [novo, setNovo] = useState({ nome: '', sobrenome: '', email: '', cpf: '', celular: '', data_nascimento: '' });
+  const [doc, setDoc] = useState<DocInternacional>({});
   const abertas = turmas.filter((t) => t.aberta);
   const [turmaId, setTurmaId] = useState(abertas[0]?.id ?? '');
   const [tipo, setTipo] = useState<TipoMatricula>('regular');
@@ -38,8 +41,11 @@ export const NovaMatriculaModal: React.FC<Props> = ({ turmas, onFechar, onCriada
     return () => window.clearTimeout(t);
   }, [busca, modo]);
 
+  const docOk = doc.doc_internacional_numero?.trim()
+    ? !!(doc.doc_internacional_tipo && doc.doc_internacional_pais)
+    : cpfValido(novo.cpf);
   const novoOk = novo.nome.trim() && novo.sobrenome.trim() && /\S+@\S+\.\S+/.test(novo.email)
-    && novo.cpf.replace(/\D/g, '').length === 11 && novo.data_nascimento;
+    && docOk && novo.data_nascimento;
   const pronto = !!turmaId && (modo === 'existente' ? !!aluno : !!novoOk);
 
   const salvar = async () => {
@@ -49,7 +55,10 @@ export const NovaMatriculaModal: React.FC<Props> = ({ turmas, onFechar, onCriada
       const r = await gestaoEadApi.matricular({
         turma_id: turmaId, tipo, observacao: observacao.trim() || undefined, ignorar_vagas: ignorarVagas,
         ...(modo === 'existente' ? { aluno_id: aluno!.aluno_id } : {
-          novo_aluno: { ...novo, cpf: novo.cpf.replace(/\D/g, ''), celular: novo.celular.replace(/\D/g, '') || undefined },
+          novo_aluno: {
+            ...novo, cpf: novo.cpf.replace(/\D/g, '') || null, ...docParaApi(doc),
+            celular: novo.celular.replace(/\D/g, '') || undefined,
+          },
         }),
       });
       onCriada(r.aluno_id, r.convite_enviado);
@@ -118,7 +127,8 @@ export const NovaMatriculaModal: React.FC<Props> = ({ turmas, onFechar, onCriada
               <label><span className={rotulo}>Nome</span><input value={novo.nome} onChange={setN('nome')} className={campo} /></label>
               <label><span className={rotulo}>Sobrenome</span><input value={novo.sobrenome} onChange={setN('sobrenome')} className={campo} /></label>
               <label><span className={rotulo}>E-mail</span><input type="email" value={novo.email} onChange={setN('email')} className={campo} /></label>
-              <label><span className={rotulo}>CPF</span><input value={novo.cpf} onChange={setN('cpf')} className={campo} inputMode="numeric" /></label>
+              <DocumentoFields className="sm:col-span-2" inputCls={campo} labelCls={rotulo} cpf={novo.cpf}
+                onCpfChange={(cpf) => setNovo((n) => ({ ...n, cpf }))} doc={doc} onDocChange={setDoc} />
               <label><span className={rotulo}>Nascimento</span><input type="date" value={novo.data_nascimento} onChange={setN('data_nascimento')} className={campo} /></label>
               <label><span className={rotulo}>Celular</span><input value={novo.celular} onChange={setN('celular')} className={campo} inputMode="tel" /></label>
               <p className="text-[11px] text-slate-500 sm:col-span-2">O aluno recebe por e-mail o convite para criar a senha de acesso.</p>

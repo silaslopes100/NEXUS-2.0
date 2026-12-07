@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { adminApi } from '@/features/admin/api';
 import { UsuarioAdmin } from '@/types/admin';
+import { textoDocInternacional } from '@/lib/documentos';
 import { UsuarioFormModal } from '@/features/admin/components/UsuarioFormModal';
 import { UsuarioAvatar } from '@/features/admin/components/UsuarioAvatar';
 import { useAuthStore } from '@/stores/authStore';
@@ -351,7 +352,7 @@ export const UsuariosInternosPage: React.FC = () => {
 
                     <td className="py-3.5 px-4">
                       <p className="break-all text-slate-200 font-medium">{u.email || '—'}</p>
-                      <p className="text-[11px] text-slate-500">{u.cpf || 'Sem CPF cadastrado'}</p>
+                      <p className="text-[11px] text-slate-500">{u.cpf || textoDocInternacional(u) || 'Sem CPF cadastrado'}</p>
                     </td>
 
                     <td className="py-3.5 px-4">

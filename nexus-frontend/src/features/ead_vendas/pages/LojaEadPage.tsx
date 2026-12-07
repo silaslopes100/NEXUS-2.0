@@ -389,6 +389,7 @@ export const LojaEadPage: React.FC = () => {
           turma={checkout.turma}
           disciplina={checkout.disciplina}
           endereco={loja.endereco}
+          temCpf={loja.tem_cpf}
           pedidoInicial={checkout.pedido}
           onFechar={() => setCheckout(null)}
           onMudou={mudou}

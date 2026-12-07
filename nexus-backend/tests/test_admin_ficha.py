@@ -94,7 +94,7 @@ async def test_resumo_aluno_usa_frequencia_rn07(client, repos_setup, monkeypatch
 async def test_secao_identificacao_valida_unicidade_e_audita_so_o_que_mudou(client, repos_setup):
     _, repo = repos_setup
     corpo = {"nome": "Professor", "sobrenome": "Silva", "email": "admin@nexus.com.br",
-             "cpf": "22222222222", "telefone": None, "celular": None}
+             "cpf": "22233344405", "telefone": None, "celular": None}
     dup = await client.put("/admin/usuarios/prof-1/identificacao", json=corpo, headers=_h())
     assert dup.status_code == 400
 

@@ -10,6 +10,7 @@ from typing import Any, Dict, List, Optional, Sequence
 
 from fastapi import HTTPException, status
 
+from app.core.documentos import cpf_valido
 from app.modules.admin.ficha_schemas import (
     AbaHistorico,
     AcessoUpdate,
@@ -131,12 +132,15 @@ class FichaServiceMixin:
         if dados.cpf:
             atual = "".join(filter(str.isdigit, user.get("cpf") or ""))
             if dados.cpf != atual:
+                if not cpf_valido(dados.cpf):
+                    raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, detail="CPF inválido")
                 existente = self.repo.get_user_by_cpf(dados.cpf)
                 if existente and str(existente["id"]) != str(user_id):
                     raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="O CPF informado já está em uso")
         novos = {
             "nome": dados.nome, "sobrenome": dados.sobrenome or "", "email": email,
             "cpf": dados.cpf, "telefone": dados.telefone, "celular": dados.celular,
+            **dados.campos_doc(),
         }
         self._atualizar_usuario_secao("usuario_identificacao_atualizada", user_id, novos, actor_user_id, client_ip)
         return self.get_usuario(user_id)

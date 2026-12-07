@@ -36,6 +36,10 @@ export interface User {
   /** Usuário Polo que também atua como Escola: escolas acessíveis no mesmo login. */
   escolas_extras?: { id: string; nome?: string | null }[];
   tambem_escola?: boolean;
+  /** Polo/Escola com cadastro ativo no Corpo Docente: pode alternar para o perfil professor. */
+  tambem_professor?: boolean;
+  /** Em modo professor: o perfil original ('polo' ou 'escola'). */
+  perfil_principal?: string | null;
 }
 
 export interface LoginResponse {

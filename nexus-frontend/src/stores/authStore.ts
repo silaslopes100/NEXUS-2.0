@@ -13,6 +13,8 @@ interface AuthState {
   isInitialized: boolean;
   /** Sessão aberta pelo número da licença: só prova/disciplinas, sem editar perfil. */
   viaLicenca: boolean;
+  /** Polo/Escola agindo como professor: a API recebe o header X-Perfil-Ativo. */
+  modoProfessor: boolean;
 
   // Ações
   setSession: (
@@ -26,6 +28,7 @@ interface AuthState {
   setUser: (user: User, perfil?: Perfil | null, permissoes?: string[]) => void;
   setLoading: (isLoading: boolean) => void;
   setViaLicenca: (viaLicenca: boolean) => void;
+  setModoProfessor: (modoProfessor: boolean) => void;
   setInitialized: (isInitialized: boolean) => void;
   logout: () => void;
 
@@ -80,6 +83,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   isLoading: false,
   isInitialized: false,
   viaLicenca: false,
+  modoProfessor: false,
 
   setSession: (accessToken, refreshToken, user, perfil, permissoes = []) => {
     const activePerfil = perfil || user.perfil || null;
@@ -96,6 +100,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       isLoading: false,
       isInitialized: true,
       viaLicenca: false,
+      modoProfessor: false,
     });
   },
 
@@ -123,6 +128,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
   setViaLicenca: (viaLicenca) => set({ viaLicenca }),
 
+  setModoProfessor: (modoProfessor) => set({ modoProfessor }),
+
   setInitialized: (isInitialized) => set({ isInitialized }),
 
   logout: () => {
@@ -137,6 +144,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       isLoading: false,
       isInitialized: true,
       viaLicenca: false,
+      modoProfessor: false,
     });
   },
 

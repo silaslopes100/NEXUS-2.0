@@ -18,6 +18,8 @@ from app.modules.auth.roles import nomes_equivalentes
 SECRETARIO_PERFIS = ("secretario_escola", "escola")
 _SECRETARIO_COLS = (
     "sec.id AS secretario_usuario_id, sec.nome AS secretario_nome, sec.email AS secretario_email, sec.cpf AS secretario_cpf, "
+    "sec.doc_internacional_tipo AS secretario_doc_tipo, sec.doc_internacional_numero AS secretario_doc_numero, "
+    "sec.doc_internacional_pais AS secretario_doc_pais, "
     "(SELECT COUNT(*) FROM turmas t WHERE t.escola_id = e.id) AS total_turmas"
 )
 # Nome do polo da escola (LEFT JOIN: escolas migradas podem estar sem polo).
@@ -336,8 +338,10 @@ class PostgresPolosEscolasRepository:
                 """
                 INSERT INTO usuarios (
                     id, nome, sobrenome, email, cpf, senha_hash, senha_algoritmo,
-                    perfil_id, polo_id, escola_id, status, criado_em, atualizado_em
-                ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, now(), now())
+                    perfil_id, polo_id, escola_id, status,
+                    doc_internacional_tipo, doc_internacional_numero, doc_internacional_pais,
+                    criado_em, atualizado_em
+                ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, now(), now())
                 """,
                 (
                     new_id,
@@ -351,6 +355,9 @@ class PostgresPolosEscolasRepository:
                     data.get("polo_id"),
                     data.get("escola_id"),
                     data.get("status", "ativo"),
+                    data.get("doc_internacional_tipo"),
+                    data.get("doc_internacional_numero"),
+                    data.get("doc_internacional_pais"),
                 ),
             )
         return new_id
@@ -426,9 +433,9 @@ class PostgresPolosEscolasRepository:
             cur.execute(
                 """
                 INSERT INTO polos (
-                    id, nome, logradouro, numero, complemento, bairro, cidade, uf, cep,
+                    id, nome, logradouro, numero, complemento, bairro, cidade, uf, cep, pais,
                     coordenador_usuario_id, status, criado_em, atualizado_em
-                ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, now(), now())
+                ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, now(), now())
                 """,
                 (
                     new_id,
@@ -440,6 +447,7 @@ class PostgresPolosEscolasRepository:
                     data.get("cidade", ""),
                     data.get("estado", ""),
                     data.get("cep", ""),
+                    data.get("pais") or "BR",
                     data.get("coordenador_usuario_id"),
                     data.get("status", "ativo"),
                 ),
@@ -494,9 +502,9 @@ class PostgresPolosEscolasRepository:
             cur.execute(
                 """
                 INSERT INTO escolas (
-                    id, polo_id, nome, logradouro, numero, complemento, bairro, cidade, uf, cep,
+                    id, polo_id, nome, logradouro, numero, complemento, bairro, cidade, uf, cep, pais,
                     status, criado_em, atualizado_em
-                ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, now(), now())
+                ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, now(), now())
                 """,
                 (
                     new_id,
@@ -509,6 +517,7 @@ class PostgresPolosEscolasRepository:
                     data.get("cidade", ""),
                     data.get("estado", ""),
                     data.get("cep", ""),
+                    data.get("pais") or "BR",
                     data.get("status", "ativo"),
                 ),
             )
@@ -1309,8 +1318,10 @@ class PostgresPolosEscolasRepository:
                 """
                 INSERT INTO usuarios (
                     id, nome, sobrenome, email, cpf, senha_hash, senha_algoritmo,
-                    perfil_id, polo_id, escola_id, status, criado_em, atualizado_em
-                ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'ativo', now(), now())
+                    perfil_id, polo_id, escola_id, status,
+                    doc_internacional_tipo, doc_internacional_numero, doc_internacional_pais,
+                    criado_em, atualizado_em
+                ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'ativo', %s, %s, %s, now(), now())
                 """,
                 (
                     usuario_id,
@@ -1323,6 +1334,9 @@ class PostgresPolosEscolasRepository:
                     data.get("perfil_id"),
                     data.get("polo_id"),
                     data.get("escola_id"),
+                    data.get("doc_internacional_tipo"),
+                    data.get("doc_internacional_numero"),
+                    data.get("doc_internacional_pais"),
                 ),
             )
             cur.execute(

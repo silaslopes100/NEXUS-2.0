@@ -167,9 +167,10 @@ class PostgresAdminRepository(PostgresDashboardMixin, PostgresFichaMixin):
             q = f"%{query.strip().lower()}%"
             # Nome completo: "Silas Lopes" casa com nome="Silas" + sobrenome="Lopes".
             conditions.append(
-                "(lower(concat_ws(' ', u.nome, u.sobrenome)) LIKE %s OR lower(u.email) LIKE %s OR u.cpf LIKE %s)"
+                "(lower(concat_ws(' ', u.nome, u.sobrenome)) LIKE %s OR lower(u.email) LIKE %s OR u.cpf LIKE %s"
+                " OR lower(u.doc_internacional_numero) LIKE %s)"
             )
-            params.extend([q, q, q])
+            params.extend([q, q, q, q])
 
         if perfil_id:
             conditions.append("u.perfil_id = %s")
@@ -193,7 +194,7 @@ class PostgresAdminRepository(PostgresDashboardMixin, PostgresFichaMixin):
         """
 
         data_sql = f"""
-            SELECT u.id, u.nome, u.sobrenome, u.email, u.cpf, u.telefone, u.celular,
+            SELECT u.id, u.nome, u.sobrenome, u.email, u.cpf, u.doc_internacional_tipo, u.doc_internacional_numero, u.doc_internacional_pais, u.telefone, u.celular,
                    u.foto_url, u.status, u.ultimo_login_em, u.polo_id, u.escola_id,
                    u.perfil_id, p.nome as perfil_nome, u.criado_em, u.atualizado_em,
                    po.nome as polo_nome, es.nome as escola_nome,
@@ -223,7 +224,7 @@ class PostgresAdminRepository(PostgresDashboardMixin, PostgresFichaMixin):
 
     def get_user_by_id(self, user_id: str) -> Optional[Dict[str, Any]]:
         sql = """
-            SELECT u.id, u.nome, u.sobrenome, u.email, u.cpf, u.senha_hash, u.senha_algoritmo,
+            SELECT u.id, u.nome, u.sobrenome, u.email, u.cpf, u.doc_internacional_tipo, u.doc_internacional_numero, u.doc_internacional_pais, u.senha_hash, u.senha_algoritmo,
                    u.telefone, u.celular, u.foto_url, u.status, u.ultimo_login_em,
                    u.polo_id, u.escola_id, u.perfil_id,
                    p.nome as perfil_nome, p.descricao as perfil_descricao,
@@ -243,7 +244,7 @@ class PostgresAdminRepository(PostgresDashboardMixin, PostgresFichaMixin):
 
     def get_user_by_email(self, email: str) -> Optional[Dict[str, Any]]:
         sql = """
-            SELECT u.id, u.nome, u.sobrenome, u.email, u.cpf, u.senha_hash, u.senha_algoritmo,
+            SELECT u.id, u.nome, u.sobrenome, u.email, u.cpf, u.doc_internacional_tipo, u.doc_internacional_numero, u.doc_internacional_pais, u.senha_hash, u.senha_algoritmo,
                    u.telefone, u.celular, u.foto_url, u.status, u.ultimo_login_em,
                    u.polo_id, u.escola_id, u.perfil_id,
                    p.nome as perfil_nome, u.criado_em, u.atualizado_em
@@ -273,11 +274,12 @@ class PostgresAdminRepository(PostgresDashboardMixin, PostgresFichaMixin):
             INSERT INTO usuarios (
                 id, nome, sobrenome, email, cpf, senha_hash, senha_algoritmo,
                 telefone, celular, foto_url, perfil_id, polo_id, escola_id,
-                status, criado_em, atualizado_em
+                status, doc_internacional_tipo, doc_internacional_numero, doc_internacional_pais,
+                criado_em, atualizado_em
             ) VALUES (
                 %s, %s, %s, %s, %s, %s, %s,
                 %s, %s, %s, %s, %s, %s,
-                %s, now(), now()
+                %s, %s, %s, %s, now(), now()
             ) RETURNING id
         """
         with get_db_cursor() as cur:
@@ -298,6 +300,9 @@ class PostgresAdminRepository(PostgresDashboardMixin, PostgresFichaMixin):
                     data.get("polo_id"),
                     data.get("escola_id"),
                     data.get("status", "ativo"),
+                    data.get("doc_internacional_tipo"),
+                    data.get("doc_internacional_numero"),
+                    data.get("doc_internacional_pais"),
                 ),
             )
             row = cur.fetchone()
@@ -933,6 +938,9 @@ class InMemoryAdminRepository(InMemoryDashboardMixin, InMemoryFichaMixin):
             "polo_id": data.get("polo_id"),
             "escola_id": data.get("escola_id"),
             "status": data.get("status", "ativo"),
+            "doc_internacional_tipo": data.get("doc_internacional_tipo"),
+            "doc_internacional_numero": data.get("doc_internacional_numero"),
+            "doc_internacional_pais": data.get("doc_internacional_pais"),
             "ultimo_login_em": data.get("ultimo_login_em"),
             "criado_em": now,
             "atualizado_em": now,

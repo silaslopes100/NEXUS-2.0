@@ -5,7 +5,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from fastapi import HTTPException, status
 
-from app.modules.auth.roles import perfil_do_usuario
+from app.modules.auth.roles import PERFIS_TAMBEM_PROFESSOR, perfil_do_usuario
 from app.modules.auth.schemas import UserResponse
 from app.modules.professores.repository import (
     ProfessoresRepositoryInterface,
@@ -818,8 +818,8 @@ class ProfessoresService:
     def _garantir_perfil_professor(
         self, usuario_id: str, actor_id: Optional[str], ip: Optional[str]
     ) -> None:
-        """Quem está no Corpo Docente tem perfil `professor` em Usuários."""
-        anterior = self.repo.set_usuario_perfil(usuario_id, "professor")
+        """Quem está no Corpo Docente tem perfil `professor` em Usuários (Polo/Escola mantêm o seu)."""
+        anterior = self.repo.set_usuario_perfil(usuario_id, "professor", preservar=PERFIS_TAMBEM_PROFESSOR)
         if anterior is None:
             return
         self.repo.record_audit_log(

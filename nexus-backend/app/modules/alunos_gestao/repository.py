@@ -174,9 +174,10 @@ class PostgresAlunosGestaoRepository:
             conds.append(
                 "(lower(concat_ws(' ', u.nome, u.sobrenome)) LIKE %s OR lower(u.email) LIKE %s "
                 f"OR {sql_matricula('a.numero_matricula')} "
-                "OR regexp_replace(coalesce(u.cpf, ''), '[^0-9]', '', 'g') LIKE %s)"
+                "OR regexp_replace(coalesce(u.cpf, ''), '[^0-9]', '', 'g') LIKE %s "
+                "OR lower(u.doc_internacional_numero) LIKE %s)"
             )
-            params.extend([like, like, like_matricula(termo), f"%{digitos}%" if digitos else "sem-digitos"])
+            params.extend([like, like, like_matricula(termo), f"%{digitos}%" if digitos else "sem-digitos", like])
         where = f"WHERE {' AND '.join(conds)}" if conds else ""
         encerradas = ", ".join(f"'{situacao}'" for situacao in _ENCERRADAS)
 

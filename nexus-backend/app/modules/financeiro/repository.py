@@ -594,7 +594,7 @@ class PostgresFinanceiroRepository:
     def get_endereco_polo(self, polo_id: str) -> Optional[Dict[str, Any]]:
         with get_db_cursor() as cur:
             cur.execute(
-                "SELECT nome, cep, logradouro, numero, complemento, bairro, cidade, uf FROM polos WHERE id = %s",
+                "SELECT nome, cep, logradouro, numero, complemento, bairro, cidade, uf, pais FROM polos WHERE id = %s",
                 (str(polo_id),),
             )
             return _limpar(cur.fetchone())
@@ -603,7 +603,7 @@ class PostgresFinanceiroRepository:
         with get_db_cursor() as cur:
             cur.execute(
                 """
-                SELECT id, nome, cep, logradouro, numero, complemento, bairro, cidade, uf,
+                SELECT id, nome, cep, logradouro, numero, complemento, bairro, cidade, uf, pais,
                        documento_fiscal, razao_social, email_financeiro, telefone_financeiro
                   FROM polos WHERE id = %s
                 """,

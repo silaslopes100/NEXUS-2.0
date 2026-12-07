@@ -167,10 +167,13 @@ class PostgresVendasEadRepository:
         with get_db_cursor() as cur:
             cur.execute(
                 """INSERT INTO usuarios (id, nome, sobrenome, email, cpf, celular, data_nascimento, senha_hash,
-                                         senha_algoritmo, perfil_id, status, criado_em, atualizado_em)
-                   VALUES (%s, %s, %s, %s, %s, %s, %s, %s, 'argon2id', %s, 'ativo', now(), now())""",
+                                         senha_algoritmo, perfil_id, status, doc_internacional_tipo,
+                                         doc_internacional_numero, doc_internacional_pais, criado_em, atualizado_em)
+                   VALUES (%s, %s, %s, %s, %s, %s, %s, %s, 'argon2id', %s, 'ativo', %s, %s, %s, now(), now())""",
                 (usuario_id, dados["nome"], dados["sobrenome"], dados["email"], dados["cpf"], dados["celular"],
-                 dados["data_nascimento"], dados["senha_hash"], dados["perfil_id"]),
+                 dados["data_nascimento"], dados["senha_hash"], dados["perfil_id"],
+                 dados.get("doc_internacional_tipo"), dados.get("doc_internacional_numero"),
+                 dados.get("doc_internacional_pais")),
             )
             cur.execute(
                 f"""INSERT INTO alunos (id, usuario_id, polo_id, escola_id, modalidade, numero_matricula, data_nascimento,
@@ -239,7 +242,7 @@ class PostgresVendasEadRepository:
             cur.execute(
                 """SELECT a.id AS aluno_id, u.id AS usuario_id, u.nome, u.sobrenome, u.email, u.cpf,
                           COALESCE(NULLIF(u.celular, ''), u.telefone) AS telefone,
-                          u.cep, u.logradouro, u.numero, u.complemento, u.bairro, u.cidade, u.uf
+                          u.cep, u.logradouro, u.numero, u.complemento, u.bairro, u.cidade, u.uf, u.pais
                      FROM alunos a JOIN usuarios u ON u.id = a.usuario_id WHERE a.id = %s""",
                 (aluno_id,),
             )
@@ -248,8 +251,8 @@ class PostgresVendasEadRepository:
     def salvar_endereco(self, usuario_id: str, endereco: Dict[str, Any]) -> None:
         campos = ("cep", "logradouro", "numero", "complemento", "bairro", "cidade", "uf")
         with get_db_cursor() as cur:
-            cur.execute(
-                f"UPDATE usuarios SET {', '.join(f'{c} = %s' for c in campos)}, atualizado_em = now() WHERE id = %s",
+            cur.execute(  # endereço de entrega do livro: sempre no Brasil
+                f"UPDATE usuarios SET {', '.join(f'{c} = %s' for c in campos)}, pais = 'BR', atualizado_em = now() WHERE id = %s",
                 (*[endereco.get(c) for c in campos], usuario_id),
             )
 

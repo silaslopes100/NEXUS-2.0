@@ -2,14 +2,17 @@ import { useEffect, useRef, useState } from 'react';
 import { formatCep, onlyDigits } from '@/features/alunos/profileSchema';
 import { lookupAddressByCep } from '@/features/alunos/viacep';
 import { EnderecoCompleto } from '@/types/polos';
+import { noBrasil } from '@/lib/paises';
 
 type AddressUpdate = (update: (address: EnderecoCompleto) => EnderecoCompleto) => void;
 type AddressField = keyof EnderecoCompleto;
 type LookupStatus = 'idle' | 'loading' | 'success' | 'error';
 
-export function useCepAddress(updateAddress: AddressUpdate, formKey: string | null) {
+/** `pais`: país atual do endereço; fora do Brasil não há máscara nem consulta de CEP. */
+export function useCepAddress(updateAddress: AddressUpdate, formKey: string | null, pais?: string | null) {
   const updateRef = useRef(updateAddress);
   updateRef.current = updateAddress;
+  const brasil = noBrasil(pais);
   const controller = useRef<AbortController | null>(null);
   const requestId = useRef(0);
   const revisions = useRef<Partial<Record<AddressField, number>>>({});
@@ -28,10 +31,16 @@ export function useCepAddress(updateAddress: AddressUpdate, formKey: string | nu
   }, [formKey]);
 
   const changeAddress = (field: AddressField, rawValue: string) => {
-    const value = field === 'cep' ? formatCep(rawValue) : rawValue;
+    if (field === 'pais') {
+      // Outro país: CEP e UF brasileiros deixam de valer.
+      updateRef.current((address) => ({ ...address, pais: rawValue, cep: '', estado: '' }));
+      setLookup({ status: 'idle', message: '' });
+      return;
+    }
+    const value = field === 'cep' && brasil ? formatCep(rawValue) : rawValue;
     revisions.current[field] = (revisions.current[field] || 0) + 1;
     updateRef.current((address) => ({ ...address, [field]: value }));
-    if (field !== 'cep') return;
+    if (field !== 'cep' || !brasil) return;
 
     const id = ++requestId.current;
     controller.current?.abort();
