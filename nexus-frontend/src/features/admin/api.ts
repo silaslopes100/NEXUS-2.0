@@ -67,6 +67,16 @@ export interface ListAuditLogsParams {
   offset?: number;
 }
 
+export interface EmailConfig {
+  host: string;
+  porta: number;
+  usuario: string;
+  remetente_email: string;
+  remetente_nome: string;
+  senha_configurada: boolean;
+  origem: 'banco' | 'ambiente' | 'nenhum';
+}
+
 export const adminApi = {
   // Dashboard
   async getDashboardMetrics(): Promise<AdminDashboardMetrics> {
@@ -251,6 +261,19 @@ export const adminApi = {
       { valor }
     );
     return response.data;
+  },
+
+  // Servidor de e-mail (SMTP); a senha nunca volta do servidor.
+  async getEmail(): Promise<EmailConfig> {
+    return (await apiClient.get<EmailConfig>('/admin/email')).data;
+  },
+
+  async setEmail(dados: Omit<EmailConfig, 'senha_configurada' | 'origem' | 'remetente_email'> & { remetente_email: string | null; senha: string | null }): Promise<EmailConfig> {
+    return (await apiClient.put<EmailConfig>('/admin/email', dados)).data;
+  },
+
+  async testarEmail(para: string): Promise<{ mensagem: string }> {
+    return (await apiClient.post<{ mensagem: string }>('/admin/email/teste', { para })).data;
   },
 
   // Execuções Batch ETL

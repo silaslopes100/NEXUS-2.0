@@ -4,7 +4,7 @@ from __future__ import annotations
 import logging
 import smtplib
 from email.message import EmailMessage
-from typing import List, NamedTuple
+from typing import Any, Dict, List, NamedTuple
 
 from app.core.config import settings
 from app.core.marca import nome_plataforma
@@ -22,27 +22,63 @@ class SentEmail(NamedTuple):
 sent_emails_history: List[SentEmail] = []
 
 
+# Configuração de SMTP salva em Parâmetros & Configurações (tabela configuracoes); senha cifrada.
+CHAVE_EMAIL = "email.smtp"
+
+
+def config_smtp() -> Dict[str, Any]:
+    """SMTP em uso: o salvo pelo Admin tem prioridade; sem ele, as variáveis de ambiente (SMTP_*)."""
+    from app.core.crypto import SecretCryptoError, decrypt_secret
+    from app.modules.admin.repository import get_admin_repository
+
+    try:
+        salvo = (get_admin_repository().get_configuracao(CHAVE_EMAIL) or {}).get("valor") or {}
+    except Exception:  # noqa: BLE001 — sem banco, o e-mail ainda sai pelas variáveis de ambiente
+        logger.exception("Não foi possível ler a configuração de e-mail do banco")
+        salvo = {}
+    if salvo.get("host"):
+        try:
+            senha = decrypt_secret(salvo["senha_cifrada"]) if salvo.get("senha_cifrada") else ""
+        except SecretCryptoError:  # chave trocada: tenta sem senha em vez de derrubar quem chamou
+            logger.error("Senha do SMTP não pôde ser decifrada (PAYMENT_SECRETS_KEY mudou?)")
+            senha = ""
+        return {"host": salvo["host"], "porta": int(salvo.get("porta") or 587), "usuario": salvo.get("usuario") or "",
+                "senha": senha, "remetente_email": salvo.get("remetente_email") or settings.SMTP_FROM_EMAIL,
+                "remetente_nome": salvo.get("remetente_nome") or "", "origem": "banco"}
+    return {"host": settings.SMTP_HOST, "porta": settings.SMTP_PORT, "usuario": settings.SMTP_USER,
+            "senha": settings.SMTP_PASSWORD, "remetente_email": settings.SMTP_FROM_EMAIL,
+            "remetente_nome": settings.SMTP_FROM_NAME, "origem": "ambiente"}
+
+
+def enviar_smtp(cfg: Dict[str, Any], to_email: str, subject: str, body: str) -> None:
+    """Envia de fato; levanta a exceção do servidor (o e-mail de teste mostra o motivo ao Admin)."""
+    msg = EmailMessage()
+    msg["Subject"] = subject
+    msg["From"] = f"{cfg['remetente_nome'] or nome_plataforma()} <{cfg['remetente_email']}>"
+    msg["To"] = to_email
+    msg.set_content(body)
+
+    # 465 = SSL direto; 587 = STARTTLS.
+    cls = smtplib.SMTP_SSL if cfg["porta"] == 465 else smtplib.SMTP
+    with cls(cfg["host"], cfg["porta"], timeout=20) as server:
+        if cfg["porta"] == 587:
+            server.starttls()
+        if cfg["usuario"] and cfg["senha"]:
+            server.login(cfg["usuario"], cfg["senha"])
+        server.send_message(msg)
+
+
 def send_email(to_email: str, subject: str, body: str) -> bool:
     """Envia um e-mail em texto puro via SMTP se configurado, ou registra em log/memória."""
     sent_emails_history.append(SentEmail(to=to_email, subject=subject, body=body))
 
-    if not settings.SMTP_HOST or settings.ENVIRONMENT == "test":
+    cfg = config_smtp() if settings.ENVIRONMENT != "test" else {}
+    if not cfg.get("host"):
         logger.info("[E-MAIL MOCK] Para: %s | Assunto: %s\nCorpo:\n%s", to_email, subject, body)
         return True
 
     try:
-        msg = EmailMessage()
-        msg["Subject"] = subject
-        msg["From"] = f"{settings.SMTP_FROM_NAME or nome_plataforma()} <{settings.SMTP_FROM_EMAIL}>"
-        msg["To"] = to_email
-        msg.set_content(body)
-
-        with smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT) as server:
-            if settings.SMTP_PORT == 587:
-                server.starttls()
-            if settings.SMTP_USER and settings.SMTP_PASSWORD:
-                server.login(settings.SMTP_USER, settings.SMTP_PASSWORD)
-            server.send_message(msg)
+        enviar_smtp(cfg, to_email, subject, body)
         return True
     except Exception as exc:
         logger.error("Erro ao enviar e-mail para %s: %s", to_email, exc)

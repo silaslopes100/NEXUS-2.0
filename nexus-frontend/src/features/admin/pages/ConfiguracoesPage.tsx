@@ -11,6 +11,7 @@ import {
 import { adminApi } from '@/features/admin/api';
 import { CHAVE_REMETENTE, RemetenteEtiquetaCard } from '@/features/admin/components/RemetenteEtiquetaCard';
 import { SegurancaSistemaCard } from '@/features/admin/components/SegurancaSistemaCard';
+import { EmailConfigCard } from '@/features/admin/components/EmailConfigCard';
 import { PlanoContratadoCard } from '@/features/admin/components/PlanoContratadoCard';
 import { Configuracao } from '@/types/admin';
 import { NomePlataforma } from '@/components/brand/NomeMarca';
@@ -20,7 +21,7 @@ import { GatewaysPage } from '@/features/financeiro/pages/GatewaysPage';
 import { Abas } from '@/components/dashboard/DashboardUI';
 import { useSearchParams } from 'react-router-dom';
 
-type Aba = 'plano' | 'remetente' | 'seguranca' | 'youtube' | 'gateways' | 'parametros';
+type Aba = 'plano' | 'remetente' | 'email' | 'seguranca' | 'youtube' | 'gateways' | 'parametros';
 
 export const ConfiguracoesPage: React.FC = () => {
   const [configuracoes, setConfiguracoes] = useState<Configuracao[]>([]);
@@ -33,12 +34,17 @@ export const ConfiguracoesPage: React.FC = () => {
   const abas: { id: Aba; rotulo: string }[] = [
     { id: 'plano', rotulo: 'Plano contratado' },
     { id: 'remetente', rotulo: 'Remetente de etiquetas' },
+    { id: 'email', rotulo: 'E-mail' },
     { id: 'seguranca', rotulo: 'Segurança' },
     ...(aoVivo ? [{ id: 'youtube' as const, rotulo: 'Canal do YouTube' }] : []),
     ...(financeiro ? [{ id: 'gateways' as const, rotulo: 'Gateways de Pagamento' }] : []),
     { id: 'parametros', rotulo: 'Parâmetros (chave / valor)' },
   ];
   const aba = abas.find((a) => a.id === params.get('aba'))?.id ?? 'plano';
+  const mostrarFeedback = useCallback(
+    (message: string, erro?: boolean) => setFeedback({ type: erro ? 'error' : 'success', message }),
+    [],
+  );
   const trocarAba = (nova: Aba) => setParams(nova === 'plano' ? {} : { aba: nova }, { replace: true });
 
   // Modal / Edição
@@ -186,6 +192,8 @@ export const ConfiguracoesPage: React.FC = () => {
           }}
         />
       )}
+
+      {aba === 'email' && <EmailConfigCard onSalvo={mostrarFeedback} />}
 
       {aba === 'seguranca' && <SegurancaSistemaCard />}
 

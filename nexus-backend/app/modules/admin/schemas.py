@@ -415,6 +415,32 @@ class ConfiguracaoBulkUpdateRequest(BaseModel):
     configuracoes: Dict[str, Any]
 
 
+class EmailConfigIn(BaseModel):
+    """SMTP da instalação. ``host`` vazio volta a usar as variáveis de ambiente (SMTP_*)."""
+    host: str = Field(default="", max_length=255)
+    porta: int = Field(default=587, ge=1, le=65535)
+    usuario: str = Field(default="", max_length=255)
+    # None ou "" mantém a senha já salva.
+    senha: Optional[str] = Field(default=None, max_length=500)
+    remetente_email: Optional[EmailStr] = None
+    remetente_nome: str = Field(default="", max_length=120)
+
+
+class EmailConfigOut(BaseModel):
+    host: str
+    porta: int
+    usuario: str
+    remetente_email: str
+    remetente_nome: str
+    senha_configurada: bool
+    # banco = salvo nesta tela; ambiente = variáveis SMTP_* do servidor; nenhum = e-mails só no log.
+    origem: str
+
+
+class EmailTesteIn(BaseModel):
+    para: EmailStr
+
+
 # ---------- ETL / Execuções ----------
 
 class EtlErroResponse(BaseModel):
