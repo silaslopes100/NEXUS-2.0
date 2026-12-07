@@ -16,6 +16,8 @@ MAX_MIDIAS = 10
 MAX_LINKS = 3
 
 StatusComentario = Literal["pendente", "aprovado", "rejeitado"]
+# Onde o post aparece: feed interno, página inicial pública ou os dois.
+Destino = Literal["feed", "ambos", "pagina_inicial"]
 TipoMidia = Literal["imagem", "video", "arquivo"]
 StatusAviso = Literal["agendado", "ativo", "expirado", "inativo"]
 
@@ -96,6 +98,8 @@ class PostIn(BaseModel):
     polo_id: Optional[str] = None
     escola_id: Optional[str] = None
     permite_comentarios: bool = True
+    # Só o Admin escolhe; para os demais vale 'feed' (novo) ou o destino que o post já tem (edição).
+    destino: Destino = "feed"
 
     @field_validator("publico_perfis")
     @classmethod
@@ -135,6 +139,7 @@ class PostOut(BaseModel):
     escola_nome: Optional[str] = None
     fixado: bool = False
     permite_comentarios: bool = True
+    destino: Destino = "feed"
     total_curtidas: int = 0
     total_comentarios: int = 0
     curtido_por_mim: bool = False
@@ -145,6 +150,22 @@ class PostOut(BaseModel):
     pode_moderar: bool = False
     pendentes: int = 0
     comentarios_recentes: List[ComentarioOut] = Field(default_factory=list)
+
+
+class PostPublicoOut(BaseModel):
+    """Post na página inicial pública: só leitura."""
+    id: str
+    autor_nome: str
+    conteudo_html: str
+    midias: List[MidiaOut] = Field(default_factory=list)
+    links: List[LinkPreviewOut] = Field(default_factory=list)
+    fixado: bool = False
+    criado_em: datetime
+
+
+class FeedPublicoPage(BaseModel):
+    itens: List[PostPublicoOut]
+    proximo_cursor: Optional[str] = None
 
 
 class FeedPage(BaseModel):

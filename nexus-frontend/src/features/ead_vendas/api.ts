@@ -124,6 +124,14 @@ export interface CheckoutPayload {
   meio: 'PIX' | 'BOLETO';
   endereco?: Endereco | null;
   responsavel_pagamento?: ResponsavelPagamento | null;
+  cupom?: string | null;
+}
+
+export interface CupomAplicado {
+  codigo: string;
+  valor_bruto: number;
+  desconto: number;
+  valor_total: number;
 }
 
 export interface PedidoAluno {
@@ -162,6 +170,8 @@ export const vitrineApi = {
 export const lojaApi = {
   loja: () => apiClient.get<Loja>('/ead/loja').then((r) => r.data),
   entrarNaTurma: (turmaId: string) => apiClient.post<Loja>(`/ead/loja/turmas/${turmaId}/inscrever`).then((r) => r.data),
+  simularCupom: (payload: { codigo: string; disciplina_id: string; turma_id?: string | null; com_livro: boolean }) =>
+    apiClient.post<CupomAplicado>('/ead/loja/cupom', payload).then((r) => r.data),
   checkout: (payload: CheckoutPayload) => apiClient.post<PedidoAluno>('/ead/loja/checkout', payload).then((r) => r.data),
   pedidos: () => apiClient.get<PedidoAluno[]>('/ead/loja/pedidos').then((r) => r.data),
   pedido: (id: string) => apiClient.get<PedidoAluno>(`/ead/loja/pedidos/${id}`).then((r) => r.data),

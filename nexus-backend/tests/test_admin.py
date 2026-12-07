@@ -1004,3 +1004,56 @@ async def test_criar_usuario_aluno_gera_matricula_uma_vez(client, repos_setup):
         "nome": "Prof", "email": "prof.novo@nexus.com.br", "senha": "senha123", "perfil_nome": "professor",
     })
     assert not any(a["usuario_id"] == res.json()["id"] for a in admin_repo.alunos.values())
+
+
+@pytest.mark.asyncio
+async def test_landing_padrao_edicao_pelo_admin_e_leitura_publica(client: AsyncClient):
+    padrao = (await client.get("/landing")).json()
+    assert padrao["destaque"]["selo"] == "Inscrições abertas" and len(padrao["passos"]) == 4
+
+    novo = {**padrao, "destaque": {**padrao["destaque"], "titulo": "Bem-vindo"}, "passos": padrao["passos"][:2],
+            "sobre": {"mostrar": True, "titulo": "Quem somos", "texto": "Escola desde 1990."}}
+    prof = {"Authorization": f"Bearer {_get_prof_token()}"}
+    admin = {"Authorization": f"Bearer {_get_admin_token()}"}
+    assert (await client.put("/admin/landing", json=novo)).status_code == 401
+    assert (await client.put("/admin/landing", json=novo, headers=prof)).status_code == 403
+    assert (await client.put("/admin/landing", json=novo, headers=admin)).status_code == 200
+
+    salvo = (await client.get("/landing")).json()
+    assert salvo["destaque"]["titulo"] == "Bem-vindo" and len(salvo["passos"]) == 2
+    assert salvo["sobre"]["texto"] == "Escola desde 1990."
+
+    ruim = {**novo, "passos": [{"icone": "foguete", "titulo": "x", "texto": "y"}]}
+    assert (await client.put("/admin/landing", json=ruim, headers=admin)).status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_landing_imagem_de_fundo_upload_validacao_e_troca(client: AsyncClient, monkeypatch, tmp_path):
+    from app.core import blob_upload
+
+    monkeypatch.setattr(blob_upload, "UPLOADS_DIR", tmp_path)
+    monkeypatch.setattr(blob_upload, "usa_blob", lambda: False)
+    admin = {"Authorization": f"Bearer {_get_admin_token()}"}
+    png = b"\x89PNG\r\n\x1a\n" + b"0" * 100
+
+    prep = (await client.post("/admin/landing/imagens/upload", headers=admin,
+                              json={"nome": "fundo.png", "mime": "image/png", "tamanho": len(png)})).json()
+    assert prep["modo"] == "local"
+    enviado = (await client.post(prep["upload_url"], headers=admin,
+                                 files={"arquivo": ("fundo.png", png, "image/png")})).json()
+
+    conteudo = (await client.get("/landing")).json()
+    imagem = {"url": enviado["url"], "pathname": enviado["pathname"], "nome": "fundo.png", "mime": "image/png",
+              "tamanho": len(png)}
+    com_imagem = {**conteudo, "destaque": {**conteudo["destaque"], "imagem": imagem}}
+    assert (await client.put("/admin/landing", json=com_imagem, headers=admin)).status_code == 200
+    assert (await client.get("/landing")).json()["destaque"]["imagem"]["url"] == enviado["url"]
+    assert (await client.get(enviado["url"])).status_code == 200  # pública: a página abre sem login
+
+    de_fora = {**com_imagem, "destaque": {**com_imagem["destaque"], "imagem": {**imagem, "url": "https://x.com/a.png",
+                                                                                "pathname": "landing/a.png"}}}
+    assert (await client.put("/admin/landing", json=de_fora, headers=admin)).status_code == 400
+
+    sem_imagem = {**conteudo, "destaque": {**conteudo["destaque"], "imagem": None}}
+    assert (await client.put("/admin/landing", json=sem_imagem, headers=admin)).status_code == 200
+    assert (await client.get(enviado["url"])).status_code == 404  # a imagem trocada sai do armazenamento

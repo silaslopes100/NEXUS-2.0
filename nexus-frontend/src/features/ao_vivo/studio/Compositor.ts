@@ -20,8 +20,9 @@ import {
   progressoTransicao,
   retanguloPip,
 } from './cenas';
+import { FundoVirtual } from './fundoVirtual';
 
-type Desenhavel = HTMLVideoElement | ImageBitmap;
+type Desenhavel = HTMLVideoElement | HTMLCanvasElement | ImageBitmap;
 
 export interface FontesCompositor {
   tela: HTMLVideoElement | null;
@@ -64,11 +65,14 @@ export class Compositor {
   private ctx: CanvasRenderingContext2D;
   private pararRelogio: (() => void) | null = null;
   fontes: FontesCompositor = { tela: null, camera: null, slide: null };
+  readonly fundoCamera = new FundoVirtual();
   pip: ConfigPip = { ...PIP_PADRAO };
   transicao: Transicao = 'fade';
   private cena: Cena = CENAS[0];
   private anterior: Cena | null = null;
   private inicioTransicao = 0;
+  /** Quadro da câmera já com o fundo virtual, calculado uma vez por quadro e só se a cena usar a câmera. */
+  private cameraDoQuadro: Desenhavel | null | undefined;
 
   constructor(canvas?: HTMLCanvasElement) {
     this.canvas = canvas ?? document.createElement('canvas');
@@ -106,6 +110,7 @@ export class Compositor {
 
   desenhar() {
     const { ctx } = this;
+    this.cameraDoQuadro = undefined;
     ctx.globalAlpha = 1;
     ctx.fillStyle = FUNDO;
     ctx.fillRect(0, 0, LARGURA, ALTURA);
@@ -124,7 +129,8 @@ export class Compositor {
 
   private desenharCena(cena: Cena) {
     const quadro: Retangulo = { x: 0, y: 0, w: LARGURA, h: ALTURA };
-    const { tela, camera, slide } = this.fontes;
+    const { tela, slide } = this.fontes;
+    const camera = cena.fundo === 'camera' || cena.pip ? this.camera() : null;
     const fundo = cena.fundo === 'tela' ? tela : cena.fundo === 'slides' ? slide : camera;
     if (pronta(fundo)) {
       this.desenharFonte(fundo, quadro, cena.fundo === 'camera' ? 'cobrir' : 'conter');
@@ -134,6 +140,14 @@ export class Compositor {
       );
     }
     if (cena.pip && pronta(camera)) this.desenharPip(camera);
+  }
+
+  private camera(): Desenhavel | null {
+    if (this.cameraDoQuadro === undefined) {
+      const video = this.fontes.camera;
+      this.cameraDoQuadro = video && this.fundoCamera.aplicar(video);
+    }
+    return this.cameraDoQuadro;
   }
 
   private desenharFonte(fonte: Desenhavel, alvo: Retangulo, modo: 'conter' | 'cobrir') {
@@ -147,7 +161,7 @@ export class Compositor {
     this.ctx.restore();
   }
 
-  private desenharPip(camera: HTMLVideoElement) {
+  private desenharPip(camera: Desenhavel) {
     const r = retanguloPip(this.pip);
     const { ctx } = this;
     ctx.save();
