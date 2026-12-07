@@ -136,7 +136,8 @@ async def gravar(nome: str, conteudo: bytes) -> None:
     if _usa_blob():
         from app.core.file_storage import gravar_blob_privado
 
-        await gravar_blob_privado(f"{_PREFIXO_BLOB}/{nome}", conteudo, media_type(nome))
+        # Nome = hash do conteúdo: republicar o mesmo logo regrava o mesmo arquivo (o Blob recusaria sem isso).
+        await gravar_blob_privado(f"{_PREFIXO_BLOB}/{nome}", conteudo, media_type(nome), sobrescrever=True)
         return
     DIRETORIO.mkdir(parents=True, exist_ok=True)
     temporario = DIRETORIO / f".{nome}.tmp"

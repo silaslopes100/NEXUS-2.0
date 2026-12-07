@@ -24,10 +24,15 @@ _BLOB_NAO_CONFIGURADO = (
 )
 
 
-async def gravar_blob_privado(chave: str, conteudo: bytes, content_type: str) -> None:
-    """Grava no Blob privado; sem Blob configurado, responde 503 dizendo o que configurar (não um 500 mudo)."""
+async def gravar_blob_privado(chave: str, conteudo: bytes, content_type: str, sobrescrever: bool = False) -> None:
+    """Grava no Blob privado; sem Blob configurado, responde 503 dizendo o que configurar (não um 500 mudo).
+
+    ``sobrescrever``: para nomes derivados do conteúdo (hash), em que regravar o mesmo caminho é idempotente;
+    sem ele o Blob recusa um caminho que já existe.
+    """
     try:
-        await blob.put_blob(chave, conteudo, access="private", content_type=content_type)
+        await blob.put_blob(chave, conteudo, access="private", content_type=content_type,
+                            allow_overwrite=sobrescrever)
     except _BLOB_NAO_CONFIGURADO as exc:
         logger.error("Vercel Blob indisponível ao gravar %s: %r", chave, exc)
         raise HTTPException(
