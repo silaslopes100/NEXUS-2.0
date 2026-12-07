@@ -133,6 +133,14 @@ class EscopoUpload:
         if usa_blob():
             return {"modo": "blob", "pathname": pathname, "token": _gerar_client_token(pathname, mime, limite),
                     "content_type": mime}
+        if settings.ENVIRONMENT.lower() == "production":
+            # O disco da Vercel é somente leitura: sem o store público o envio quebraria com um 500 mudo.
+            raise HTTPException(
+                status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Envio de arquivos indisponível: o armazenamento público (Vercel Blob) não está configurado "
+                       "nesta instalação. Crie um Blob público, ponha o token dele em CHAT_BLOB_READ_WRITE_TOKEN no "
+                       "projeto da API e faça um novo deploy.",
+            )
         return {"modo": "local", "pathname": pathname, "upload_url": f"{self.rota_local}?pathname={pathname}",
                 "content_type": mime}
 

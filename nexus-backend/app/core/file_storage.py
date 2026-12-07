@@ -18,6 +18,26 @@ from app.core.config import settings
 
 logger = logging.getLogger(__name__)
 
+# Falhas de configuração do Blob (sem store ligado ao projeto, token errado, store suspenso).
+_BLOB_NAO_CONFIGURADO = (
+    blob.BlobCredentialsError, blob.BlobStoreNotFoundError, blob.BlobStoreSuspendedError, blob.BlobAccessError,
+)
+
+
+async def gravar_blob_privado(chave: str, conteudo: bytes, content_type: str) -> None:
+    """Grava no Blob privado; sem Blob configurado, responde 503 dizendo o que configurar (não um 500 mudo)."""
+    try:
+        await blob.put_blob(chave, conteudo, access="private", content_type=content_type)
+    except _BLOB_NAO_CONFIGURADO as exc:
+        logger.error("Vercel Blob indisponível ao gravar %s: %r", chave, exc)
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Armazenamento de arquivos (Vercel Blob) não configurado nesta instalação: conecte um Blob "
+                   "privado ao projeto da API na Vercel (variável BLOB_READ_WRITE_TOKEN) e faça um novo deploy. "
+                   f"({exc.__class__.__name__})",
+        ) from None
+
+
 MAX_ACADEMIC_FILE_BYTES = 4 * 1024 * 1024
 ACADEMIC_FILES_DIRECTORY = Path(__file__).resolve().parents[2] / "uploads" / "academic_materials"
 _STORAGE_KEY_PATTERN = re.compile(r"^academic_materials/[a-f0-9]{32}\.[a-z0-9]{2,5}$")
@@ -127,12 +147,7 @@ async def store_academic_file(upload: UploadFile) -> StoredAcademicFile:
 
     storage_key = f"academic_materials/{uuid.uuid4().hex}{extension}"
     if _uses_blob_storage():
-        await blob.put_blob(
-            storage_key,
-            content,
-            access="private",
-            content_type=content_type,
-        )
+        await gravar_blob_privado(storage_key, content, content_type)
     else:
         destination = _storage_path(storage_key)
         temporary = destination.with_suffix(destination.suffix + ".tmp")

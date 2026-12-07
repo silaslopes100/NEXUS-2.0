@@ -134,11 +134,9 @@ async def gravar(nome: str, conteudo: bytes) -> None:
     if not _RE_NOME.fullmatch(nome):
         raise ValueError("Nome de asset inválido")
     if _usa_blob():
-        from vercel import blob
+        from app.core.file_storage import gravar_blob_privado
 
-        await blob.put_blob(
-            f"{_PREFIXO_BLOB}/{nome}", conteudo, access="private", content_type=media_type(nome)
-        )
+        await gravar_blob_privado(f"{_PREFIXO_BLOB}/{nome}", conteudo, media_type(nome))
         return
     DIRETORIO.mkdir(parents=True, exist_ok=True)
     temporario = DIRETORIO / f".{nome}.tmp"
