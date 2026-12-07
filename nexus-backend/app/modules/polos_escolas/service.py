@@ -76,7 +76,6 @@ from app.modules.polos_escolas.schemas import (
     MovimentacaoLicencaResponse,
     MovimentacaoListResponse,
     NotaCreateRequest,
-    PerfilFotoResponse,
     PerfilSenhaUpdateRequest,
     PerfilUpdateRequest,
     PerfilUsuarioResponse,
@@ -1766,13 +1765,6 @@ class PolosEscolasService:
             usuario_id=usuario_id, acao="perfil_atualizado", entidade="usuarios", entidade_id=usuario_id, ip=ip
         )
         return self.get_perfil(usuario_id)
-
-    def update_foto(self, usuario_id: str, foto_url: str, ip: Optional[str]) -> PerfilFotoResponse:
-        self.repo.update_usuario(usuario_id, {"foto_url": foto_url})
-        self.repo.record_audit_log(
-            usuario_id=usuario_id, acao="perfil_foto_atualizada", entidade="usuarios", entidade_id=usuario_id, ip=ip
-        )
-        return PerfilFotoResponse(foto_url=foto_url)
 
     def update_senha(self, usuario_id: str, dados: PerfilSenhaUpdateRequest, ip: Optional[str]) -> MessageResponse:
         u = self.repo.get_usuario_by_id(usuario_id)
