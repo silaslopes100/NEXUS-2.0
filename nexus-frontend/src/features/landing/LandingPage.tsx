@@ -80,7 +80,8 @@ export const LandingPage: React.FC = () => {
   const vendasEad = useModuloAtivo('ead_vendas');
   const usuario = useAuthStore((s) => (s.isAuthenticated ? s.user : null));
   const painel = useAuthStore((s) => s.getDashboardPath());
-  const [conteudo, setConteudo] = useState<LandingConteudo | null>(null);
+  // undefined = carregando; null = falhou (a página segue com login e turmas, sem os textos).
+  const [conteudo, setConteudo] = useState<LandingConteudo | null | undefined>(undefined);
   const [turmas, setTurmas] = useState<TurmaVitrine[] | null>(null);
   const [erro, setErro] = useState<string | null>(null);
 
@@ -143,9 +144,9 @@ export const LandingPage: React.FC = () => {
                   </a>
                 )}
               </>
-            ) : (
+            ) : c === undefined ? (
               <div className="flex justify-center py-16 text-blue-400 lg:justify-start"><Loader2 className="animate-spin" /></div>
-            )}
+            ) : null}
           </div>
 
           <div id="entrar" className="auth-glass scroll-mt-24 rounded-2xl p-6 sm:p-8">

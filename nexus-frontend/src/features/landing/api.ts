@@ -28,7 +28,12 @@ export interface LandingConteudo {
 }
 
 export const landingApi = {
-  obter: () => apiClient.get<LandingConteudo>('/landing').then((r) => r.data),
+  // Resposta sem `destaque` (ex.: HTML de um proxy mal configurado) vira erro, não tela quebrada.
+  obter: () =>
+    apiClient.get<LandingConteudo>('/landing').then((r) => {
+      if (!r.data?.destaque) throw new Error('Resposta inválida de /landing');
+      return r.data;
+    }),
   /** Rota que prepara o envio direto da imagem de fundo (ver enviarArquivoDireto). */
   rotaUploadImagem: '/admin/landing/imagens/upload',
   salvar: (conteudo: LandingConteudo) => apiClient.put<LandingConteudo>('/admin/landing', conteudo).then((r) => r.data),
