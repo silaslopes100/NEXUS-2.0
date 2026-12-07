@@ -38,6 +38,7 @@ import { LicencasEscolaPage } from '@/features/licencas/pages/LicencasEscolaPage
 import { AlunosPage } from '@/features/alunos/pages/AlunosPage';
 import { AlunoFichaPage } from '@/features/alunos/pages/AlunoFichaPage';
 import { PerfilAlunoPage } from '@/features/alunos/pages/PerfilAlunoPage';
+import { MinhaFichaPage } from '@/features/perfil/MinhaFichaPage';
 import { TurmasPage } from '@/features/turmas/pages/TurmasPage';
 import { TurmaDetalhePage } from '@/features/turmas/pages/TurmaDetalhePage';
 import { NovaTurmaPage } from '@/features/turmas/pages/NovaTurmaPage';
@@ -340,6 +341,8 @@ export const AppRoutes: React.FC = () => {
           <Route path="/feed/:postId" element={<FeedPostPage />} />
           {/* Aulas ao vivo abertas a todos (e, para aluno, as da turma) */}
           <Route path="/ao-vivo" element={<AlunoAoVivoPage />} />
+          {/* Ficha cadastral do próprio usuário (aberta pelo avatar no topo) */}
+          <Route path="/minha-ficha" element={<MinhaFichaPage />} />
         </Route>
         {/* Moderação do Feed: só o Admin (tela em /admin/feed/moderacao) */}
         <Route path="/feed/moderacao" element={<Navigate to="/admin/feed/moderacao" replace />} />

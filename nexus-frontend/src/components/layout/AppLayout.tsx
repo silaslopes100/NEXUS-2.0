@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from 'react';
-import { Outlet, useLocation } from 'react-router-dom';
+import { Link, Outlet, useLocation } from 'react-router-dom';
 import { Sidebar } from '@/components/layout/Sidebar';
 import { AvisoLicenca } from '@/components/licenca/Licenca';
 import { Menu, Search } from 'lucide-react';
@@ -35,7 +35,13 @@ export const AppLayout: React.FC = () => {
   const moduloAtivo = useModuloAtivoFn();
 
   const roleName = perfil?.nome || user?.perfil?.nome || 'aluno';
-  const ehAluno = normalizeUserRole(perfil?.nome || user?.perfil?.nome) === 'aluno';
+  const papel = normalizeUserRole(perfil?.nome || user?.perfil?.nome);
+  const ehAluno = papel === 'aluno';
+  // Avatar -> ficha cadastral do próprio usuário (a sessão pela licença não edita perfil).
+  const linkFicha = viaLicenca || !user?.id ? null
+    : papel === 'admin' ? `/admin/usuarios/${user.id}`
+    : ehAluno ? '/aluno/perfil'
+    : '/minha-ficha';
   // No player da disciplina a barra fixa da aula ocupa o rodapé.
   const noPlayer = /^\/aluno\/ava\/disciplinas\//.test(location.pathname);
   const barraAluno = ehAluno && !viaLicenca && !noPlayer;
@@ -122,12 +128,21 @@ export const AppLayout: React.FC = () => {
                     {roleName}
                   </p>
                 </div>
-                <UsuarioAvatarProprio
-                  usuarioId={user?.id}
-                  fotoUrl={user?.foto_url}
-                  nome={user?.nome}
-                  className="w-8 h-8 rounded-lg bg-slate-800 border border-slate-700 flex items-center justify-center text-xs font-bold text-nexus-yellow"
-                />
+                {(() => {
+                  const avatar = (
+                    <UsuarioAvatarProprio
+                      usuarioId={user?.id}
+                      fotoUrl={user?.foto_url}
+                      nome={user?.nome}
+                      className="w-8 h-8 rounded-lg bg-slate-800 border border-slate-700 flex items-center justify-center text-xs font-bold text-nexus-yellow"
+                    />
+                  );
+                  return linkFicha ? (
+                    <Link to={linkFicha} title="Minha ficha cadastral" className="rounded-lg hover:ring-2 hover:ring-nexus-yellow/60 focus-visible:ring-2 focus-visible:ring-nexus-yellow">
+                      {avatar}
+                    </Link>
+                  ) : avatar;
+                })()}
               </div>
             </div>
           </div>

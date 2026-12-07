@@ -4,7 +4,7 @@ from __future__ import annotations
 from datetime import date
 from typing import List, Optional
 
-from fastapi import APIRouter, Body, Depends, HTTPException, Query, Response, status
+from fastapi import APIRouter, Body, Depends, File, HTTPException, Query, Response, UploadFile, status
 
 from app.modules.auth.dependencies import exigir_login_completo, get_client_ip, get_current_user, require_role
 from app.modules.auth.roles import perfil_do_usuario
@@ -1064,12 +1064,15 @@ async def update_perfil(
 
 @router.post("/perfil/foto", response_model=PerfilFotoResponse, dependencies=[Depends(exigir_login_completo)])
 async def update_foto_perfil(
-    foto_url: str = Query(...),
+    foto: UploadFile = File(...),
     current_user: UserResponse = Depends(get_current_user),
-    service: PolosEscolasService = Depends(get_polos_escolas_service),
     client_ip: Optional[str] = Depends(get_client_ip),
 ):
-    return service.update_foto(current_user.id, foto_url, client_ip)
+    """Foto do próprio usuário (qualquer perfil); mesma validação e armazenamento da foto do aluno."""
+    from app.modules.alunos.perfil import salvar_foto_usuario
+
+    arquivo = await salvar_foto_usuario(current_user.id, foto, client_ip)
+    return PerfilFotoResponse(foto_url=f"/auth/me/foto?v={arquivo}")
 
 
 @router.put("/perfil/senha", response_model=MessageResponse, dependencies=[Depends(exigir_login_completo)])

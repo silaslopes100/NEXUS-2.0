@@ -317,12 +317,8 @@ async def get_meu_perfil_foto(
     )
 
 
-@router.post("/meu-perfil/foto", response_model=FotoAlunoResponse, dependencies=[Depends(exigir_login_completo)])
-async def upload_meu_perfil_foto(
-    request: Request,
-    foto: UploadFile = File(...),
-    current_user: UserResponse = Depends(get_current_user),
-) -> FotoAlunoResponse:
+async def salvar_foto_usuario(usuario_id: str, foto: UploadFile, ip: Optional[str]) -> str:
+    """Valida, grava e liga a foto ao usuário (qualquer perfil); devolve o nome do arquivo novo."""
     content = await foto.read(MAX_PHOTO_BYTES + 1)
     if not content:
         raise HTTPException(
@@ -342,13 +338,13 @@ async def upload_meu_perfil_foto(
         with get_db_cursor() as cur:
             cur.execute(
                 "SELECT foto_url FROM usuarios WHERE id = %s FOR UPDATE",
-                (current_user.id,),
+                (usuario_id,),
             )
             previous = cur.fetchone()
             if not previous:
                 raise HTTPException(
                     status_code=status.HTTP_404_NOT_FOUND,
-                    detail="Perfil do aluno não encontrado",
+                    detail="Usuário não encontrado",
                 )
             previous_filename = previous.get("foto_url")
 
@@ -357,7 +353,7 @@ async def upload_meu_perfil_foto(
                 UPDATE usuarios SET foto_url = %s, atualizado_em = now()
                 WHERE id = %s
                 """,
-                (new_filename, current_user.id),
+                (new_filename, usuario_id),
             )
             cur.execute(
                 """
@@ -367,12 +363,12 @@ async def upload_meu_perfil_foto(
                 ) VALUES (%s, %s, %s, %s, %s, %s, now(), now())
                 """,
                 (
-                    current_user.id,
+                    usuario_id,
                     "perfil_foto_atualizada",
                     "usuarios",
-                    current_user.id,
+                    usuario_id,
                     json.dumps({"foto_url": PHOTO_URL}),
-                    get_client_ip(request),
+                    ip,
                 ),
             )
     except Exception:
@@ -381,6 +377,16 @@ async def upload_meu_perfil_foto(
 
     if previous_filename != new_filename:
         await _remove_photo(previous_filename)
+    return new_filename
+
+
+@router.post("/meu-perfil/foto", response_model=FotoAlunoResponse, dependencies=[Depends(exigir_login_completo)])
+async def upload_meu_perfil_foto(
+    request: Request,
+    foto: UploadFile = File(...),
+    current_user: UserResponse = Depends(get_current_user),
+) -> FotoAlunoResponse:
+    new_filename = await salvar_foto_usuario(current_user.id, foto, get_client_ip(request))
     return FotoAlunoResponse(foto_url=f"{PHOTO_URL}?v={new_filename}")
 
 

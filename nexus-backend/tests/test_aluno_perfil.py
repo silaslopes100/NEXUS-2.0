@@ -518,3 +518,25 @@ async def test_profile_photo_upload_requires_authenticated_student(client):
     )
 
     assert response.status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_non_student_uploads_own_photo_via_generic_profile(client, profile_database, monkeypatch, tmp_path):
+    # Minha ficha (polo, escola, professor...): mesmo envio validado da foto do aluno, em /perfil/foto.
+    monkeypatch.setattr(perfil_module, "PHOTO_DIRECTORY", tmp_path)
+    profile_database.users["admin-1"] = {"id": "admin-1", "nome": "Admin", "email": "admin@example.com", "foto_url": None}
+    headers = _headers("admin-1", "admin")
+
+    upload = await client.post(
+        "/perfil/foto", headers=headers, files={"foto": ("eu.png", _image_bytes(), "image/png")}
+    )
+    assert upload.status_code == 200
+    assert upload.json()["foto_url"].startswith("/auth/me/foto?v=")
+    assert (tmp_path / profile_database.users["admin-1"]["foto_url"]).is_file()
+
+    leitura = await client.get("/auth/me/foto", headers=headers)
+    assert leitura.status_code == 200
+    assert Image.open(io.BytesIO(leitura.content)).format == "PNG"
+
+    texto = await client.post("/perfil/foto", headers=headers, files={"foto": ("x.txt", b"nao e imagem", "text/plain")})
+    assert texto.status_code in (400, 415, 422)
