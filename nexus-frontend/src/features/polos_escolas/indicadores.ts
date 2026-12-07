@@ -1,3 +1,4 @@
+import { noBrasil, nomePais } from '@/lib/paises';
 /**
  * Rotas de destino dos indicadores de Polo e Escola.
  *
@@ -105,10 +106,12 @@ export const formatarEndereco = (endereco?: {
   cidade?: string;
   estado?: string;
   cep?: string;
+  pais?: string;
 } | null): string => {
   if (!endereco) return '';
   const rua = [endereco.logradouro, endereco.numero, endereco.complemento].filter(Boolean).join(', ');
   const cidade = [endereco.cidade, endereco.estado].filter(Boolean).join('/');
   const cep = endereco.cep ? `CEP ${endereco.cep}` : '';
-  return [rua, endereco.bairro, cidade, cep].filter(Boolean).join(' · ');
+  const pais = noBrasil(endereco.pais) ? '' : nomePais(endereco.pais);
+  return [rua, endereco.bairro, cidade, cep, pais].filter(Boolean).join(' · ');
 };

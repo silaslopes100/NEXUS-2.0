@@ -216,7 +216,7 @@ async def test_student_updates_email_contacts_and_address(client, profile_databa
     [
         ("telefone", "(11) 3333-4444", "O telefone deve conter 11 dígitos"),
         ("celular", "(11) 99999-123", "O celular deve conter 11 dígitos"),
-        ("cep", "01000-00", "O CEP deve conter 8 dígitos"),
+        ("cep", "01000-00", "CEP deve ter 8 dígitos"),
     ],
 )
 async def test_profile_update_rejects_contact_fields_with_wrong_digit_count(

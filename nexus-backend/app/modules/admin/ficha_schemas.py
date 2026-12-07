@@ -5,12 +5,10 @@ import re
 from datetime import date, datetime
 from typing import Any, Dict, List, Literal, Optional
 
-from pydantic import BaseModel, EmailStr, Field, field_validator
+from pydantic import BaseModel, EmailStr, Field, field_validator, model_validator
 
-UFS = (
-    "AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO", "MA", "MT", "MS", "MG", "PA",
-    "PB", "PR", "PE", "PI", "RJ", "RN", "RS", "RO", "RR", "SC", "SP", "SE", "TO",
-)
+from app.core.documentos import DocumentoInternacional, validar_identificacao
+from app.core.endereco import UFS, validar_endereco
 Sexo = Literal["feminino", "masculino", "outro", "nao_informado"]
 EstadoCivil = Literal["solteiro", "casado", "divorciado", "viuvo", "uniao_estavel", "separado"]
 
@@ -47,7 +45,7 @@ def _telefone(valor: Optional[str]) -> Optional[str]:
 
 # ---------- Seções editáveis ----------
 
-class IdentificacaoUpdate(BaseModel):
+class IdentificacaoUpdate(DocumentoInternacional):
     nome: str = Field(min_length=1, max_length=255)
     sobrenome: Optional[str] = Field(default=None, max_length=255)
     email: EmailStr
@@ -63,10 +61,17 @@ class IdentificacaoUpdate(BaseModel):
     @field_validator("cpf")
     @classmethod
     def _cpf(cls, v: Optional[str]) -> Optional[str]:
+        # Dígito verificador só no serviço, quando o CPF muda (CPFs legados continuam editáveis).
         digitos = _digitos(v)
         if digitos is not None and len(digitos) != 11:
             raise ValueError("CPF deve ter 11 dígitos")
         return digitos
+
+    @model_validator(mode="after")
+    def _documento_completo(self):
+        validar_identificacao(None, self.doc_internacional_tipo, self.doc_internacional_numero,
+                              self.doc_internacional_pais, obrigatorio=False)
+        return self
 
     @field_validator("telefone", "celular")
     @classmethod
@@ -104,31 +109,24 @@ class DadosPessoaisUpdate(BaseModel):
 
 
 class EnderecoUpdate(BaseModel):
+    pais: str = "BR"
     cep: Optional[str] = None
     logradouro: Optional[str] = Field(default=None, max_length=255)
     numero: Optional[str] = Field(default=None, max_length=20)
     complemento: Optional[str] = Field(default=None, max_length=120)
     bairro: Optional[str] = Field(default=None, max_length=120)
     cidade: Optional[str] = Field(default=None, max_length=120)
-    uf: Optional[str] = None
-
-    @field_validator("cep")
-    @classmethod
-    def _cep(cls, v: Optional[str]) -> Optional[str]:
-        digitos = _digitos(v)
-        if digitos is not None and len(digitos) != 8:
-            raise ValueError("CEP deve ter 8 dígitos")
-        return digitos
+    uf: Optional[str] = None  # UF no Brasil; estado/província no exterior
 
     @field_validator("logradouro", "numero", "complemento", "bairro", "cidade")
     @classmethod
     def _limpar(cls, v: Optional[str]) -> Optional[str]:
         return _texto(v)
 
-    @field_validator("uf")
-    @classmethod
-    def _validar_uf(cls, v: Optional[str]) -> Optional[str]:
-        return _uf(v)
+    @model_validator(mode="after")
+    def _validar(self):
+        self.pais, self.cep, self.uf = validar_endereco(self.pais, self.cep, self.uf)
+        return self
 
 
 class ContatoEmergenciaUpdate(BaseModel):
@@ -214,6 +212,10 @@ class DadosCadastraisFicha(BaseModel):
     bairro: Optional[str] = None
     cidade: Optional[str] = None
     uf: Optional[str] = None
+    pais: Optional[str] = None
+    doc_internacional_tipo: Optional[str] = None
+    doc_internacional_numero: Optional[str] = None
+    doc_internacional_pais: Optional[str] = None
     contato_emergencia_nome: Optional[str] = None
     contato_emergencia_parentesco: Optional[str] = None
     contato_emergencia_telefone: Optional[str] = None

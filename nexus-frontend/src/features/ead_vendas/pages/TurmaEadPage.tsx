@@ -9,15 +9,16 @@ import { soltarConfete } from '@/features/ava/utils/confete';
 import { useAuthStore } from '@/stores/authStore';
 import { CabecalhoPublico } from '../components/CabecalhoPublico';
 import { DisciplinaVitrine, TurmaVitrineDetalhe, brl, dataBr, lojaApi, vitrineApi } from '../api';
+import { DocumentoFields } from '@/components/forms/DocumentoFields';
+import { DocInternacional, cpfValido, docParaApi, mascaraCpf } from '@/lib/documentos';
 
 const campo =
   'w-full rounded-xl border border-slate-700 bg-slate-950/70 px-3 py-2.5 text-sm text-white placeholder-slate-500 focus:border-nexus-yellow focus:outline-none focus:ring-1 focus:ring-nexus-yellow/30';
 const rotulo = 'mb-1 block text-xs font-semibold uppercase tracking-wider text-slate-400';
 
 const soDigitos = (v: string) => v.replace(/\D/g, '');
-const mascaraCpf = (v: string) =>
-  soDigitos(v).slice(0, 11).replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d{1,2})$/, '$1-$2');
 const mascaraCelular = (v: string) => {
+  if (v.trim().startsWith('+')) return v.slice(0, 20); // número internacional: como digitado
   const d = soDigitos(v).slice(0, 11);
   return d.length <= 10 ? d.replace(/(\d{2})(\d)/, '($1) $2').replace(/(\d{4})(\d)/, '$1-$2')
     : d.replace(/(\d{2})(\d)/, '($1) $2').replace(/(\d{5})(\d)/, '$1-$2');
@@ -58,6 +59,7 @@ export const TurmaEadPage: React.FC = () => {
   const [erroCarga, setErroCarga] = useState<string | null>(null);
   const [etapa, setEtapa] = useState<1 | 2>(1);
   const [form, setForm] = useState({ nome: '', sobrenome: '', cpf: '', data_nascimento: '', celular: '', email: '', senha: '', confirmar: '', site: '' });
+  const [doc, setDoc] = useState<DocInternacional>({});
   const [aceite, setAceite] = useState(false);
   const [verSenha, setVerSenha] = useState(false);
   const [enviando, setEnviando] = useState(false);
@@ -87,7 +89,10 @@ export const TurmaEadPage: React.FC = () => {
     setForm((f) => ({ ...f, [k]: v }));
   };
 
-  const etapa1Ok = form.nome.trim().length >= 2 && form.sobrenome.trim() && soDigitos(form.cpf).length === 11
+  const docOk = doc.doc_internacional_numero?.trim()
+    ? !!(doc.doc_internacional_tipo && doc.doc_internacional_pais)
+    : cpfValido(form.cpf);
+  const etapa1Ok = form.nome.trim().length >= 2 && form.sobrenome.trim() && docOk
     && form.data_nascimento && soDigitos(form.celular).length >= 10;
   const etapa2Ok = /\S+@\S+\.\S+/.test(form.email) && form.senha.length >= 8 && form.senha === form.confirmar && aceite;
 
@@ -103,7 +108,8 @@ export const TurmaEadPage: React.FC = () => {
     try {
       const r = await vitrineApi.inscrever({
         turma_id: turma.id, nome: form.nome.trim(), sobrenome: form.sobrenome.trim(), email: form.email.trim(),
-        cpf: soDigitos(form.cpf), celular: soDigitos(form.celular), data_nascimento: form.data_nascimento,
+        cpf: soDigitos(form.cpf) || null, ...docParaApi(doc),
+        celular: soDigitos(form.celular), data_nascimento: form.data_nascimento,
         senha: form.senha, aceite_termos: aceite, site: form.site,
       });
       setSession(r.access_token, r.refresh_token, r.usuario, r.perfil || r.usuario.perfil, r.permissoes || []);
@@ -267,10 +273,11 @@ export const TurmaEadPage: React.FC = () => {
                       <label><span className={rotulo}>Nome</span><input value={form.nome} onChange={set('nome')} className={campo} autoComplete="given-name" maxLength={120} /></label>
                       <label><span className={rotulo}>Sobrenome</span><input value={form.sobrenome} onChange={set('sobrenome')} className={campo} autoComplete="family-name" maxLength={160} /></label>
                     </div>
-                    <label className="block"><span className={rotulo}>CPF</span><input value={form.cpf} onChange={set('cpf')} className={campo} inputMode="numeric" placeholder="000.000.000-00" /></label>
+                    <DocumentoFields inputCls={campo} labelCls={rotulo} cpf={form.cpf}
+                      onCpfChange={(cpf) => setForm((f) => ({ ...f, cpf }))} doc={doc} onDocChange={setDoc} />
                     <div className="grid grid-cols-2 gap-3">
                       <label><span className={rotulo}>Nascimento</span><input type="date" value={form.data_nascimento} onChange={set('data_nascimento')} className={campo} /></label>
-                      <label><span className={rotulo}>Celular</span><input value={form.celular} onChange={set('celular')} className={campo} inputMode="tel" placeholder="(11) 90000-0000" autoComplete="tel" /></label>
+                      <label><span className={rotulo}>Celular</span><input value={form.celular} onChange={set('celular')} className={campo} inputMode="tel" placeholder="(11) 90000-0000 ou +351…" autoComplete="tel" /></label>
                     </div>
                     <button type="submit" disabled={!etapa1Ok}
                       className="w-full rounded-2xl bg-nexus-yellow py-3.5 text-sm font-extrabold text-ink hover:bg-nexus-yellow-hover disabled:opacity-50">

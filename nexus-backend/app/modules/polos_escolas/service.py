@@ -6,7 +6,13 @@ from typing import Any, Dict, List, Optional
 
 from fastapi import HTTPException, status
 
+from app.core.documentos import (  # noqa: F401 (cpf_valido/normalizar_cpf reexportados para ead_vendas)
+    DocumentoInternacional,
+    cpf_valido,
+    normalizar_cpf,
+)
 from app.core.email import send_student_invite_email
+from app.core.endereco import MSG_SO_LICENCA, no_brasil
 from app.core.security import generate_secure_token, hash_password, hash_token, verify_password
 from app.modules.auth.roles import nomes_equivalentes, perfil_canonico
 from app.modules.polos_escolas import dashboard as dash
@@ -139,6 +145,17 @@ def _criar_pedido_livros_liberados(polo_id: str, itens: List[Dict[str, Any]], ac
     return (repo.get_pedido(pedido_id) or {}).get("numero") or pedido_id
 
 
+
+def _doc_de(usuario: Optional[Dict[str, Any]]) -> Optional[DocumentoInternacional]:
+    """Documento internacional gravado no usuário (None se não houver)."""
+    if not usuario or not usuario.get("doc_internacional_numero"):
+        return None
+    return DocumentoInternacional.model_construct(
+        doc_internacional_tipo=usuario.get("doc_internacional_tipo"),
+        doc_internacional_numero=usuario.get("doc_internacional_numero"),
+        doc_internacional_pais=usuario.get("doc_internacional_pais"),
+    )
+
 class PolosEscolasService:
     def __init__(self, repo: Optional[PolosEscolasRepositoryInterface] = None) -> None:
         self._repo = repo
@@ -168,6 +185,7 @@ class PolosEscolasService:
             cidade=data.get("cidade", "") or "",
             estado=data.get("estado") or data.get("uf") or "",
             cep=data.get("cep", "") or "",
+            pais=data.get("pais") or "BR",
         )
 
     def _build_polo_response(self, polo: Dict[str, Any], usuarios_por_id: Optional[Dict[str, Dict[str, Any]]] = None) -> PoloResponse:
@@ -188,6 +206,7 @@ class PolosEscolasService:
             coordenador_id=str(coord_id) if coord_id else None,
             coordenador_nome=coordenador.get("nome") if coordenador else None,
             coordenador_cpf=coordenador.get("cpf") if coordenador else None,
+            coordenador_doc=_doc_de(coordenador),
             coordenador_email=coordenador.get("email") if coordenador else None,
             dados_fiscais=DadosFiscaisSchema.model_construct(
                 documento_fiscal=polo.get("documento_fiscal"),
@@ -220,6 +239,11 @@ class PolosEscolasService:
             secretario_id=str(sec_id) if sec_id else None,
             secretario_nome=secretario_nome,
             secretario_cpf=secretario_cpf,
+            secretario_doc=_doc_de({
+                "doc_internacional_tipo": escola.get("secretario_doc_tipo"),
+                "doc_internacional_numero": escola.get("secretario_doc_numero"),
+                "doc_internacional_pais": escola.get("secretario_doc_pais"),
+            } if escola.get("secretario_doc_numero") else secretario),
             secretario_email=secretario_email,
             total_turmas=int(escola.get("total_turmas") or 0),
             criado_em=escola.get("criado_em"),
@@ -232,10 +256,11 @@ class PolosEscolasService:
             return {}
         return self.repo.get_usuarios_by_ids(ids)
 
-    def _validar_email_cpf_unicos(self, email: str, cpf: str) -> None:
+    def _validar_email_cpf_unicos(self, email: str, cpf: Optional[str]) -> None:
         if self.repo.get_usuario_by_email(email):
             raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=f"O e-mail '{email}' já está em uso")
-        if self.repo.get_usuario_by_cpf(cpf):
+        # Documento internacional repetido: barrado pelo índice único do banco (409, ver main.py).
+        if cpf and self.repo.get_usuario_by_cpf(cpf):
             raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="O CPF informado já está cadastrado")
 
     # ------------------------------------------------------------------
@@ -252,18 +277,7 @@ class PolosEscolasService:
             raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="Perfil 'coordenador_polo' não configurado")
 
         endereco = dados.endereco or EnderecoSchema()
-        polo_id = self.repo.create_polo(
-            {
-                "nome": dados.nome,
-                "logradouro": endereco.logradouro,
-                "numero": endereco.numero,
-                "complemento": endereco.complemento,
-                "bairro": endereco.bairro,
-                "cidade": endereco.cidade,
-                "estado": endereco.estado,
-                "cep": endereco.cep,
-            }
-        )
+        polo_id = self.repo.create_polo({"nome": dados.nome, **endereco.model_dump()})
         if dados.dados_fiscais:
             self.repo.update_polo(polo_id, dados.dados_fiscais.model_dump())
 
@@ -305,6 +319,7 @@ class PolosEscolasService:
                     "nome": dados.coordenador_nome,
                     "email": dados.coordenador_email,
                     "cpf": dados.coordenador_cpf,
+                    **(dados.coordenador_doc.campos_doc() if dados.coordenador_doc else {}),
                     "senha_hash": hash_password(dados.coordenador_senha),
                     "senha_algoritmo": "argon2id",
                     "perfil_id": perfil_id,
@@ -364,7 +379,9 @@ class PolosEscolasService:
             if dados.coordenador_nome is not None:
                 coord_update["nome"] = dados.coordenador_nome
             if dados.coordenador_cpf is not None:
-                coord_update["cpf"] = dados.coordenador_cpf
+                coord_update["cpf"] = normalizar_cpf(dados.coordenador_cpf) or None
+            if dados.coordenador_doc is not None:
+                coord_update.update(dados.coordenador_doc.campos_doc())
             if dados.coordenador_email is not None:
                 coord_update["email"] = dados.coordenador_email
             if dados.coordenador_senha:
@@ -459,24 +476,12 @@ class PolosEscolasService:
             if secretario.get("polo_id") and str(secretario["polo_id"]) != str(polo_id):
                 raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="Usuário está vinculado a outro polo")
         else:
-            if not dados.secretario_nome or not dados.secretario_cpf or not dados.secretario_email or not dados.secretario_senha:
+            if not dados.secretario_nome or not dados.secretario_email or not dados.secretario_senha:
                 raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Dados do secretário incompletos")
             self._validar_email_cpf_unicos(dados.secretario_email, dados.secretario_cpf)
 
         endereco = dados.endereco or EnderecoSchema()
-        escola_id = self.repo.create_escola(
-            {
-                "polo_id": polo_id,
-                "nome": dados.nome,
-                "logradouro": endereco.logradouro,
-                "numero": endereco.numero,
-                "complemento": endereco.complemento,
-                "bairro": endereco.bairro,
-                "cidade": endereco.cidade,
-                "estado": endereco.estado,
-                "cep": endereco.cep,
-            }
-        )
+        escola_id = self.repo.create_escola({"polo_id": polo_id, "nome": dados.nome, **endereco.model_dump()})
 
         if dados.secretario_usuario_id:
             secretario_id = dados.secretario_usuario_id
@@ -489,6 +494,7 @@ class PolosEscolasService:
                     "nome": dados.secretario_nome,
                     "email": dados.secretario_email,
                     "cpf": dados.secretario_cpf,
+                    **(dados.secretario_doc.campos_doc() if dados.secretario_doc else {}),
                     "senha_hash": hash_password(dados.secretario_senha),
                     "senha_algoritmo": "argon2id",
                     "perfil_id": perfil_id,
@@ -555,7 +561,9 @@ class PolosEscolasService:
             if dados.secretario_nome is not None:
                 sec_update["nome"] = dados.secretario_nome
             if dados.secretario_cpf is not None:
-                sec_update["cpf"] = dados.secretario_cpf
+                sec_update["cpf"] = normalizar_cpf(dados.secretario_cpf) or None
+            if dados.secretario_doc is not None:
+                sec_update.update(dados.secretario_doc.campos_doc())
             if dados.secretario_email is not None:
                 sec_update["email"] = dados.secretario_email
             if dados.secretario_senha:
@@ -752,7 +760,9 @@ class PolosEscolasService:
     def liberar_licencas_admin(
         self, polo_id: str, dados: LicencaLiberarRequest, actor_id: Optional[str], ip: Optional[str]
     ) -> MessageResponse:
-        self.get_polo(polo_id)
+        polo = self.get_polo(polo_id)
+        if dados.enviar_livros and not no_brasil(polo.endereco.pais):
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, detail=MSG_SO_LICENCA)
         for item in dados.itens:
             self._validar_disciplina(item.disciplina_id)
         admin = self.repo.get_usuario_by_id(actor_id) if actor_id else None
@@ -1153,8 +1163,6 @@ class PolosEscolasService:
         self, polo_id: str, dados: AlunoCreateRequest, actor_id: Optional[str], ip: Optional[str]
     ) -> AlunoPoloResponse:
         self.get_polo(polo_id)
-        if not cpf_valido(dados.cpf):
-            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, detail="CPF inválido")
         if dados.data_nascimento >= date.today():
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Data de nascimento inválida")
         if dados.modalidade == "ead" and dados.escola_id:
@@ -1163,11 +1171,8 @@ class PolosEscolasService:
             raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="Modalidade 'escola' exige escola_id")
         self._validar_escola_do_polo(dados.escola_id, polo_id)
 
-        cpf = normalizar_cpf(dados.cpf)
-        if self.repo.get_usuario_by_email(dados.email):
-            raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=f"O e-mail '{dados.email}' já está em uso")
-        if self.repo.get_usuario_by_cpf(cpf):
-            raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="O CPF informado já está cadastrado")
+        cpf = dados.cpf  # já validado e normalizado pelo schema (ou None com documento internacional)
+        self._validar_email_cpf_unicos(dados.email, cpf)
         perfil_id = self.repo.get_perfil_id_by_nome("aluno")
         if not perfil_id:
             raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="Perfil 'aluno' não configurado")
@@ -1177,6 +1182,7 @@ class PolosEscolasService:
                 "nome": dados.nome,
                 "sobrenome": dados.sobrenome,
                 "cpf": cpf,
+                **dados.campos_doc(),
                 "email": dados.email,
                 "senha_hash": hash_password(str(uuid_token())),
                 "senha_algoritmo": "argon2id",
@@ -1606,6 +1612,7 @@ class PolosEscolasService:
             {
                 "nome": dados.nome,
                 "cpf": dados.cpf,
+                **dados.campos_doc(),
                 "email": dados.email,
                 "senha_hash": hash_password(dados.senha),
                 "senha_algoritmo": "argon2id",
@@ -1790,21 +1797,6 @@ def uuid_token() -> str:
     import secrets
 
     return secrets.token_urlsafe(16)
-
-
-def normalizar_cpf(cpf: str) -> str:
-    return "".join(filter(str.isdigit, cpf or ""))
-
-
-def cpf_valido(cpf: str) -> bool:
-    digitos = normalizar_cpf(cpf)
-    if len(digitos) != 11 or digitos == digitos[0] * 11:
-        return False
-    for i in (9, 10):
-        soma = sum(int(digitos[n]) * (i + 1 - n) for n in range(i))
-        if (soma * 10 % 11) % 10 != int(digitos[i]):
-            return False
-    return True
 
 
 INVITE_TOKEN_EXPIRE_HOURS = 72

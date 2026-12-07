@@ -92,7 +92,7 @@ def _polo_payload(**overrides):
             "cep": "01000-000",
         },
         "coordenador_nome": "Carlos Coordenador",
-        "coordenador_cpf": "12345678900",
+        "coordenador_cpf": "12345678909",
         "coordenador_email": "coordenador@polo.com",
         "coordenador_senha": "senha_segura_123",
     }
@@ -211,14 +211,14 @@ def test_insert_postgres_polo_escola_tem_parametros_corretos(monkeypatch, entida
     valores = cursor.sql.split("VALUES", 1)[1].strip()[1:-1].split(",")
     assert [coluna.strip() for coluna in colunas] == (
         inicio_colunas
-        + ["logradouro", "numero", "complemento", "bairro", "cidade", "uf", "cep"]
+        + ["logradouro", "numero", "complemento", "bairro", "cidade", "uf", "cep", "pais"]
         + fim_colunas
         + ["criado_em", "atualizado_em"]
     )
-    assert [valor.strip() for valor in valores] == ["%s"] * 11 + ["now()", "now()"]
+    assert [valor.strip() for valor in valores] == ["%s"] * 12 + ["now()", "now()"]
     assert cursor.params == (
         inicio_params
-        + ("Rua A", "10", "Sala 1", "Centro", "Recife", "PE", "50000-000")
+        + ("Rua A", "10", "Sala 1", "Centro", "Recife", "PE", "50000-000", "BR")
         + fim_params
     )
 
@@ -327,7 +327,7 @@ async def test_rn01_create_escola_gera_secretario(client: AsyncClient, repos):
             "cep": "02000-000",
         },
         "secretario_nome": "Diretora Ana",
-        "secretario_cpf": "22233344455",
+        "secretario_cpf": "22233344405",
         "secretario_email": "secretaria@escola.com",
         "secretario_senha": "senha_segura_456",
     }
@@ -538,13 +538,13 @@ async def test_list_polos_e_escolas_usam_carregamento_em_lote_de_usuarios(client
 
     polo_a = (
         await client.post(
-            "/polos", json=_polo_payload(nome="Polo A", coordenador_email="coordA@polo.com", coordenador_cpf="10000000001"),
+            "/polos", json=_polo_payload(nome="Polo A", coordenador_email="coordA@polo.com", coordenador_cpf="10000000108"),
             headers={"Authorization": f"Bearer {admin_token}"},
         )
     ).json()
     polo_b = (
         await client.post(
-            "/polos", json=_polo_payload(nome="Polo B", coordenador_email="coordB@polo.com", coordenador_cpf="10000000002"),
+            "/polos", json=_polo_payload(nome="Polo B", coordenador_email="coordB@polo.com", coordenador_cpf="10000000280"),
             headers={"Authorization": f"Bearer {admin_token}"},
         )
     ).json()
@@ -554,7 +554,7 @@ async def test_list_polos_e_escolas_usam_carregamento_em_lote_de_usuarios(client
         json={
             "nome": "Escola A",
             "secretario_nome": "Secretaria A",
-            "secretario_cpf": "55566677788",
+            "secretario_cpf": "55566677720",
             "secretario_email": "secretariaA@escola.com",
             "secretario_senha": "senha_segura_456",
         },
@@ -595,13 +595,13 @@ async def test_rn09_multi_tenancy_restringe_coordenador_a_proprio_polo(client: A
 
     polo_a = (
         await client.post(
-            "/polos", json=_polo_payload(coordenador_email="coordA@polo.com", coordenador_cpf="10000000001"),
+            "/polos", json=_polo_payload(coordenador_email="coordA@polo.com", coordenador_cpf="10000000108"),
             headers={"Authorization": f"Bearer {admin_token}"},
         )
     ).json()
     polo_b = (
         await client.post(
-            "/polos", json=_polo_payload(coordenador_email="coordB@polo.com", coordenador_cpf="10000000002"),
+            "/polos", json=_polo_payload(coordenador_email="coordB@polo.com", coordenador_cpf="10000000280"),
             headers={"Authorization": f"Bearer {admin_token}"},
         )
     ).json()
@@ -1046,14 +1046,14 @@ async def test_escola_management_search_soft_deactivation_and_scope(client: Asyn
     polo_a = (
         await client.post(
             "/polos",
-            json=_polo_payload(nome="Polo A", coordenador_email="gestorA@polo.com", coordenador_cpf="10000000001"),
+            json=_polo_payload(nome="Polo A", coordenador_email="gestorA@polo.com", coordenador_cpf="10000000108"),
             headers={"Authorization": f"Bearer {admin_token}"},
         )
     ).json()
     polo_b = (
         await client.post(
             "/polos",
-            json=_polo_payload(nome="Polo B", coordenador_email="gestorB@polo.com", coordenador_cpf="10000000002"),
+            json=_polo_payload(nome="Polo B", coordenador_email="gestorB@polo.com", coordenador_cpf="10000000280"),
             headers={"Authorization": f"Bearer {admin_token}"},
         )
     ).json()
@@ -1189,7 +1189,7 @@ async def test_rn02_fluxo_completo_de_licencas(client: AsyncClient, repos):
             json={
                 "nome": "Escola Alfa",
                 "secretario_nome": "Diretora Ana",
-                "secretario_cpf": "22233344455",
+                "secretario_cpf": "22233344405",
                 "secretario_email": "secretaria@escola.com",
                 "secretario_senha": "senha_segura_456",
             },
@@ -1335,7 +1335,7 @@ async def test_resumo_operacional_polo_e_escola(client: AsyncClient, repos):
                 "nome": "Escola Alfa",
                 "endereco": {"logradouro": "Rua B", "numero": "20", "complemento": "Sala 2", "cidade": "Sao Paulo", "estado": "SP"},
                 "secretario_nome": "Diretora Ana",
-                "secretario_cpf": "22233344455",
+                "secretario_cpf": "22233344405",
                 "secretario_email": "secretaria@escola.com",
                 "secretario_senha": "senha_segura_456",
             },
@@ -1420,7 +1420,7 @@ async def test_polo_e_escola_expoe_complemento_e_dados_coordenador(client: Async
     polo = (await client.post("/polos", json=polo_payload, headers={"Authorization": f"Bearer {admin_token}"})).json()
     assert polo["endereco"]["complemento"] == "Sala 402"
     assert polo["coordenador_nome"] == "Carlos Coordenador"
-    assert polo["coordenador_cpf"] == "12345678900"
+    assert polo["coordenador_cpf"] == "12345678909"
     assert polo["coordenador_email"] == "coordenador@polo.com"
 
     escola = (
@@ -1430,7 +1430,7 @@ async def test_polo_e_escola_expoe_complemento_e_dados_coordenador(client: Async
                 "nome": "Escola Alfa",
                 "endereco": {"logradouro": "Rua B", "numero": "20", "complemento": "Fundos", "cidade": "Sao Paulo", "estado": "SP"},
                 "secretario_nome": "Diretora Ana",
-                "secretario_cpf": "22233344455",
+                "secretario_cpf": "22233344405",
                 "secretario_email": "secretaria@escola.com",
                 "secretario_senha": "senha_segura_456",
             },
@@ -1439,7 +1439,7 @@ async def test_polo_e_escola_expoe_complemento_e_dados_coordenador(client: Async
     ).json()
     assert escola["endereco"]["complemento"] == "Fundos"
     assert escola["secretario_nome"] == "Diretora Ana"
-    assert escola["secretario_cpf"] == "22233344455"
+    assert escola["secretario_cpf"] == "22233344405"
     assert escola["secretario_email"] == "secretaria@escola.com"
 
 

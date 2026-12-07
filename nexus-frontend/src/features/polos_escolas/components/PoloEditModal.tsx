@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { X, Loader2 } from 'lucide-react';
 import { polosEscolasApi } from '@/features/polos_escolas/api';
+import { PaisSelect } from '@/components/forms/PaisSelect';
+import { rotuloCampoEndereco } from '@/lib/paises';
 import { useCepAddress } from '@/features/polos_escolas/useCepAddress';
 
 interface EnderecoSchema {
@@ -11,6 +13,7 @@ interface EnderecoSchema {
   cidade?: string;
   estado?: string;
   cep?: string;
+  pais?: string;
 }
 
 export interface PoloItem {
@@ -87,6 +90,7 @@ export const PoloEditModal: React.FC<PoloEditModalProps> = ({ polo, onClose, onS
   const { changeAddress, lookup: cepLookup } = useCepAddress(
     (update) => setForm((current) => ({ ...current, endereco: update(current.endereco) })),
     polo.id,
+    form.endereco.pais,
   );
   const [fiscal, setFiscal] = useState({
     documento_fiscal: mascararDocumento(polo.dados_fiscais?.documento_fiscal || ''),
@@ -192,9 +196,14 @@ export const PoloEditModal: React.FC<PoloEditModalProps> = ({ polo, onClose, onS
           </div>
 
           <div className="grid grid-cols-2 gap-4">
+            <div className="col-span-2">
+              <label className="mb-1 block text-sm font-medium text-slate-300">País</label>
+              <PaisSelect className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white outline-none focus:border-blue-500"
+                value={form.endereco.pais} onChange={(pais) => changeAddress('pais', pais)} />
+            </div>
             {(['logradouro', 'numero', 'complemento', 'bairro', 'cidade', 'estado', 'cep'] as const).map((key) => (
               <div key={key}>
-                <label className="mb-1 block text-sm font-medium text-slate-300 capitalize">{key}</label>
+                <label className="mb-1 block text-sm font-medium text-slate-300">{rotuloCampoEndereco(key, form.endereco.pais)}</label>
                 <input
                   type="text"
                   value={form.endereco[key] || ''}

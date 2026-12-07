@@ -50,6 +50,10 @@ class UserResponse(BaseModel):
     # Usuário Polo que também atua como Escola: escolas acessíveis além da principal.
     escolas_extras: List["EscolaExtra"] = Field(default_factory=list)
     tambem_escola: bool = False
+    # Usuário Polo/Escola com cadastro ativo no Corpo Docente: pode alternar para o perfil professor.
+    tambem_professor: bool = False
+    # Em modo professor (header X-Perfil-Ativo), o perfil original do usuário ("polo" ou "escola").
+    perfil_principal: Optional[str] = None
 
 
 class EscolaExtra(BaseModel):

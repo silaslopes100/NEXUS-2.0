@@ -11,7 +11,8 @@ from app.core.database import get_db_cursor
 CAMPOS_CADASTRAIS = (
     "data_nascimento", "rg", "rg_orgao_emissor", "rg_uf", "sexo", "estado_civil",
     "naturalidade_cidade", "naturalidade_uf", "nacionalidade",
-    "cep", "logradouro", "numero", "complemento", "bairro", "cidade", "uf",
+    "cep", "logradouro", "numero", "complemento", "bairro", "cidade", "uf", "pais",
+    "doc_internacional_tipo", "doc_internacional_numero", "doc_internacional_pais",
     "contato_emergencia_nome", "contato_emergencia_parentesco", "contato_emergencia_telefone",
     "inativado_em", "inativado_por", "motivo_inativacao",
 )

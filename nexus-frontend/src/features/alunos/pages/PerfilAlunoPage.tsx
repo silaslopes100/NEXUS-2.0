@@ -9,6 +9,8 @@ import {
   perfilAlunoSchema,
   PerfilAlunoForm,
 } from '@/features/alunos/profileSchema';
+import { PaisSelect } from '@/components/forms/PaisSelect';
+import { noBrasil, rotuloCampoEndereco } from '@/lib/paises';
 import { lookupAddressByCep } from '@/features/alunos/viacep';
 import { useAuthStore } from '@/stores/authStore';
 
@@ -23,6 +25,7 @@ const emptyForm: PerfilAlunoForm = {
   bairro: '',
   cidade: '',
   uf: '',
+  pais: 'BR',
 };
 
 const inputClass =
@@ -33,13 +36,14 @@ function toForm(perfil: PerfilAluno): PerfilAlunoForm {
     email: perfil.email || '',
     telefone: formatPhone(perfil.telefone || ''),
     celular: formatPhone(perfil.celular || ''),
-    cep: formatCep(perfil.endereco.cep || ''),
+    cep: noBrasil(perfil.endereco.pais) ? formatCep(perfil.endereco.cep || '') : perfil.endereco.cep || '',
     logradouro: perfil.endereco.logradouro || '',
     numero: perfil.endereco.numero || '',
     complemento: perfil.endereco.complemento || '',
     bairro: perfil.endereco.bairro || '',
     cidade: perfil.endereco.cidade || '',
     uf: perfil.endereco.uf || '',
+    pais: perfil.endereco.pais || 'BR',
   };
 }
 
@@ -133,14 +137,17 @@ export const PerfilAlunoPage: React.FC = () => {
   const handleChange = (field: keyof PerfilAlunoForm, value: string) => {
     const formattedValue = field === 'telefone' || field === 'celular'
       ? formatPhone(value)
-      : field === 'cep'
+      : field === 'cep' && noBrasil(form.pais)
         ? formatCep(value)
         : value;
-    setForm((current) => ({ ...current, [field]: formattedValue }));
+    // Trocar o país invalida CEP e UF do formato anterior.
+    setForm((current) => (field === 'pais'
+      ? { ...current, pais: value, cep: '', uf: '' }
+      : { ...current, [field]: formattedValue }));
     setSuccess('');
     setValidationError('');
 
-    if (field !== 'cep') return;
+    if (field !== 'cep' && field !== 'pais') return;
 
     const requestId = ++cepLookupRequest.current;
     cepLookupController.current?.abort();
@@ -148,7 +155,7 @@ export const PerfilAlunoPage: React.FC = () => {
     setCepLookup({ status: 'idle', message: '' });
 
     const cep = onlyDigits(formattedValue);
-    if (cep.length !== 8) return;
+    if (field !== 'cep' || !noBrasil(form.pais) || cep.length !== 8) return;
 
     const controller = new AbortController();
     cepLookupController.current = controller;
@@ -289,7 +296,7 @@ export const PerfilAlunoPage: React.FC = () => {
         className={inputClass}
         name={name}
         type={name === 'email' ? 'email' : name === 'telefone' || name === 'celular' ? 'tel' : 'text'}
-        inputMode={name === 'telefone' || name === 'celular' || name === 'cep' ? 'numeric' : undefined}
+        inputMode={name === 'telefone' || name === 'celular' || (name === 'cep' && noBrasil(form.pais)) ? 'numeric' : undefined}
         value={form[name]}
         required={options?.required}
         autoComplete={options?.autoComplete}
@@ -297,9 +304,9 @@ export const PerfilAlunoPage: React.FC = () => {
           name === 'telefone' || name === 'celular'
             ? 18
             : name === 'cep'
-              ? 9
+              ? (noBrasil(form.pais) ? 9 : 16)
               : name === 'uf'
-                ? 2
+                ? (noBrasil(form.pais) ? 2 : 60)
                 : undefined
         }
         onChange={(event) => handleChange(name, event.target.value)}
@@ -377,8 +384,12 @@ export const PerfilAlunoPage: React.FC = () => {
         <section className="space-y-4 border-t border-slate-800 pt-5">
           <h2 className="text-sm font-bold uppercase tracking-wider text-slate-300">Endereço residencial</h2>
           <div className="grid gap-4 sm:grid-cols-3">
+            <label className="block space-y-1.5 sm:col-span-3">
+              <span className="text-xs font-semibold text-slate-300">País</span>
+              <PaisSelect className={inputClass} value={form.pais} onChange={(pais) => handleChange('pais', pais)} />
+            </label>
             <div>
-              {field('cep', 'CEP', { autoComplete: 'postal-code' })}
+              {field('cep', rotuloCampoEndereco('cep', form.pais), { autoComplete: 'postal-code' })}
               {cepLookup.message && (
                 <p
                   className={`mt-1 text-xs ${
@@ -396,7 +407,7 @@ export const PerfilAlunoPage: React.FC = () => {
             {field('complemento', 'Complemento', { autoComplete: 'address-line2' })}
             {field('bairro', 'Bairro')}
             {field('cidade', 'Cidade', { autoComplete: 'address-level2' })}
-            {field('uf', 'UF', { autoComplete: 'address-level1' })}
+            {field('uf', noBrasil(form.pais) ? 'UF' : 'Estado/Província', { autoComplete: 'address-level1' })}
           </div>
         </section>
 

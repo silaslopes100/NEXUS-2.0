@@ -22,6 +22,7 @@ from app.modules.financeiro.gateways import factory
 from app.modules.financeiro.gateways.base import Encargos, EnderecoPagador, GatewayError, Pagador, PaymentGateway
 from app.modules.financeiro.repository import FinanceiroRepositoryInterface
 from app.modules.financeiro.schemas import PagamentoResponse
+from app.core.endereco import no_brasil
 from app.modules.financeiro.service import FinanceiroService, escopo_do_usuario
 
 logger = logging.getLogger(__name__)
@@ -289,11 +290,12 @@ class CobrancaService:
             documento=polo["documento_fiscal"],
             email=polo.get("email_financeiro"),
             telefone=polo.get("telefone_financeiro"),
+            # Polo fora do Brasil: endereço vazio para os gateways brasileiros (o PIX não precisa dele).
             endereco=EnderecoPagador(
                 cep=polo.get("cep"), logradouro=polo.get("logradouro"), numero=polo.get("numero"),
                 complemento=polo.get("complemento"), bairro=polo.get("bairro"),
                 cidade=polo.get("cidade"), uf=polo.get("uf"),
-            ),
+            ) if no_brasil(polo.get("pais")) else EnderecoPagador(),
             referencia=str(polo_id),
         )
 

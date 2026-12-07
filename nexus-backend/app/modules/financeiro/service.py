@@ -6,6 +6,7 @@ from typing import Any, Dict, List, Optional
 
 from fastapi import HTTPException, status
 
+from app.core.endereco import MSG_SO_LICENCA, no_brasil
 from app.modules.auth.dependencies import PERFIS_ESCOPO_GLOBAL
 from app.modules.auth.roles import perfil_do_usuario
 from app.modules.auth.schemas import UserResponse
@@ -150,10 +151,10 @@ class FinanceiroService:
         return itens
 
     def _endereco(self, payload: PedidoCreate, polo_id: str) -> Dict[str, Any]:
-        if payload.endereco:
-            base = payload.endereco.model_dump()
-        else:
-            base = self.repo.get_endereco_polo(polo_id) or {}
+        polo = self.repo.get_endereco_polo(polo_id) or {}
+        if regras.tem_envio(payload.tipo) and not no_brasil(polo.get("pais")):
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=MSG_SO_LICENCA)
+        base = payload.endereco.model_dump() if payload.endereco else polo
         endereco = {f"entrega_{c}": base.get(c) for c in _CAMPOS_ENDERECO}
         if regras.tem_envio(payload.tipo):  # livro ou kit: precisa de endereço de entrega
             faltando = [c for c in _ENDERECO_OBRIGATORIO_LIVRO if not endereco.get(f"entrega_{c}")]

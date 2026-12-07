@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Callable, List, Literal, Optional
 
-from fastapi import Depends, HTTPException, Request, status
+from fastapi import Depends, Header, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from app.core.security import decode_access_token
@@ -34,6 +34,7 @@ def get_client_ip(request: Request) -> Optional[str]:
 async def get_current_user(
     auth_header: Optional[HTTPAuthorizationCredentials] = Depends(security_bearer),
     service: AuthService = Depends(get_auth_service),
+    x_perfil_ativo: Optional[str] = Header(None),
 ) -> UserResponse:
     """Extrai e valida o token JWT do header de autorização, retornando o usuário logado."""
     if not auth_header or not auth_header.credentials:
@@ -65,7 +66,16 @@ async def get_current_user(
     exigir_perfil_disponivel(user.get("perfil_nome"))
 
     permissoes = service.repo.get_usuario_permissoes(user_id)
-    return service._build_user_response(user, permissoes)
+    resposta = service._build_user_response(user, permissoes)
+    # Polo/Escola que também é professor age como professor quando o frontend pede; sem o
+    # cadastro docente ativo o header é ignorado e o usuário segue com o perfil principal.
+    if (x_perfil_ativo or "").strip().lower() == "professor" and resposta.tambem_professor:
+        resposta = service._build_user_response(
+            {**user, "perfil_principal": user.get("perfil_nome"), "perfil_nome": "professor",
+             "perfil_id": None, "perfil_descricao": "Professor"},
+            permissoes,
+        )
+    return resposta
 
 
 async def exigir_login_completo(

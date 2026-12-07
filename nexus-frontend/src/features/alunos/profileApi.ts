@@ -17,6 +17,7 @@ export interface PerfilAluno {
     bairro?: string | null;
     cidade?: string | null;
     uf?: string | null;
+    pais?: string | null;
   };
 }
 
@@ -35,7 +36,7 @@ export const perfilAlunoApi = {
       ...payload,
       telefone: onlyDigits(payload.telefone),
       celular: onlyDigits(payload.celular),
-      cep: onlyDigits(payload.cep),
+      cep: payload.pais === 'BR' ? onlyDigits(payload.cep) : payload.cep.trim(),
     });
     return data;
   },

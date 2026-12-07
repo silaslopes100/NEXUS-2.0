@@ -6,6 +6,7 @@ from typing import List, Literal, Optional
 
 from pydantic import BaseModel, EmailStr, Field, model_validator
 
+from app.core.documentos import DocumentoInternacional
 from app.modules.ead_vendas.schemas import PedidoAlunoOut, TurmaLojaOut
 
 TipoMatricula = Literal["regular", "bolsista"]
@@ -125,11 +126,11 @@ class AlunoEadBusca(BaseModel):
     numero_matricula: Optional[str] = None
 
 
-class NovoAlunoIn(BaseModel):
+class NovoAlunoIn(DocumentoInternacional):
     nome: str = Field(min_length=2, max_length=120)
     sobrenome: str = Field(min_length=1, max_length=160)
     email: EmailStr
-    cpf: str = Field(min_length=11, max_length=18)
+    cpf: Optional[str] = Field(default=None, max_length=18)  # ou documento internacional
     celular: Optional[str] = Field(default=None, max_length=20)
     data_nascimento: date
 
