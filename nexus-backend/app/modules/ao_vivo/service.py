@@ -220,10 +220,10 @@ class AoVivoService:
                                 detail="Agendamento no YouTube indisponível: o servidor não tem as credenciais do "
                                        "Google configuradas (YOUTUBE_CLIENT_ID, YOUTUBE_CLIENT_SECRET, YOUTUBE_TOKEN_KEY).")
 
-    def url_conexao(self, user: UserResponse, volta: str, popup: bool = False) -> str:
+    def url_conexao(self, user: UserResponse, volta: str) -> str:
         self._exigir_configurado()
         state = jwt.encode({
-            "sub": str(user.id), "aud": OAUTH_AUDIENCIA, "volta": _validar_volta(volta), "popup": popup,
+            "sub": str(user.id), "aud": OAUTH_AUDIENCIA, "volta": _validar_volta(volta),
             "n": secrets.token_urlsafe(8), "exp": _agora() + OAUTH_VALIDADE,
         }, settings.SECRET_KEY, algorithm="HS256")
         return self.youtube.url_autorizacao(state, redirect_uri_youtube())
@@ -235,8 +235,7 @@ class AoVivoService:
         except jwt.PyJWTError as exc:
             raise HTTPException(status.HTTP_400_BAD_REQUEST,
                                 detail="Link de conexão inválido ou expirado. Comece de novo pelo NEXUS.") from exc
-        # No popup, a página de volta só avisa a aba do NEXUS (que tem a sessão) e fecha.
-        destino = f"{dados['volta']}{ROTA_ADMIN_CANAL}?" + ("popup=1&" if dados.get("popup") else "")
+        destino = f"{dados['volta']}{ROTA_ADMIN_CANAL}?"
         if erro or not code:
             return f"{destino}youtube=erro&mensagem=" + quote("A conexão com o YouTube foi cancelada.")
         self._exigir_configurado()

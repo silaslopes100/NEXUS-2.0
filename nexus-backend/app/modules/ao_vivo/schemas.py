@@ -152,8 +152,6 @@ class CanalYoutubeOut(BaseModel):
 class ConectarYoutubeIn(BaseModel):
     # Origem do frontend para onde o Google devolve o admin (validada contra CORS_ORIGINS).
     volta: str = Field(max_length=300)
-    # Conexão feita numa janela popup: a volta só avisa a aba do NEXUS e fecha (não carrega o app).
-    popup: bool = False
 
 
 class ConectarYoutubeOut(BaseModel):
