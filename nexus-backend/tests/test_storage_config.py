@@ -70,7 +70,7 @@ async def test_production_academic_files_use_private_blob(monkeypatch):
 
     put.assert_awaited_once_with(
         stored.storage_key, b"%PDF-1.7\nconteudo",
-        access="private", content_type="application/pdf",
+        access="private", content_type="application/pdf", allow_overwrite=False,
     )
     assert await file_storage.read_academic_file(stored.storage_key) == b"%PDF-1.7\nconteudo"
     get.assert_awaited_once_with(stored.storage_key, access="private")

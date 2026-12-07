@@ -405,6 +405,7 @@ async def test_profile_photo_helpers_use_private_vercel_blob(monkeypatch):
         b"processed-image",
         access="private",
         content_type="image/png",
+        allow_overwrite=False,  # nome aleatório: nunca regrava a foto de outro
     )
     assert await perfil_module._read_photo(filename) == b"processed-image"
     get_blob.assert_awaited_once_with(pathname, access="private")

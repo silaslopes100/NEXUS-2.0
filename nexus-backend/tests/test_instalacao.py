@@ -305,3 +305,19 @@ async def test_logo_sem_blob_configurado_explica_o_que_falta(client, monkeypatch
     res = await _put_assinado(client, "/instalacao/assets/logo", _png(300, 100), content_type="image/png")
     assert res.status_code == 503
     assert "Vercel Blob" in res.json()["detail"] and "BLOB_READ_WRITE_TOKEN" in res.json()["detail"]
+
+
+@pytest.mark.asyncio
+async def test_republicar_o_mesmo_logo_regrava_o_mesmo_arquivo_no_blob(client, monkeypatch):
+    # O nome do logo é o hash do conteúdo: a 2ª publicação grava no mesmo caminho e o Blob precisa aceitar.
+    from unittest.mock import AsyncMock
+    from vercel import blob
+
+    put = AsyncMock()
+    monkeypatch.setattr(assets_mod, "_usa_blob", lambda: True)
+    monkeypatch.setattr(blob, "put_blob", put)
+    for _ in range(2):
+        res = await _put_assinado(client, "/instalacao/assets/logo", _png(300, 100), content_type="image/png")
+        assert res.status_code == 200, res.text
+    assert put.await_args_list[0].args[0] == put.await_args_list[1].args[0]
+    assert all(c.kwargs["allow_overwrite"] is True for c in put.await_args_list)
