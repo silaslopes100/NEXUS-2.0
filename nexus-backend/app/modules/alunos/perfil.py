@@ -19,6 +19,7 @@ from vercel import blob
 
 from app.core.config import settings
 from app.core.database import get_db_cursor
+from app.core.file_storage import gravar_blob_privado
 from app.modules.auth.dependencies import exigir_login_completo, get_client_ip, get_current_user, require_role
 from app.modules.auth.schemas import UserResponse
 
@@ -177,12 +178,7 @@ def _prepare_photo(content: bytes, content_type: str) -> tuple[bytes, str]:
 async def _write_photo(content: bytes, extension: str) -> str:
     filename = f"{uuid.uuid4().hex}.{extension}"
     if _uses_blob_storage():
-        await blob.put_blob(
-            _blob_photo_path(filename),
-            content,
-            access="private",
-            content_type=PHOTO_MEDIA_TYPES[extension],
-        )
+        await gravar_blob_privado(_blob_photo_path(filename), content, PHOTO_MEDIA_TYPES[extension])
         return filename
 
     PHOTO_DIRECTORY.mkdir(parents=True, exist_ok=True)

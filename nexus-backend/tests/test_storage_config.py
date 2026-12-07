@@ -77,3 +77,23 @@ async def test_production_academic_files_use_private_blob(monkeypatch):
     await file_storage.delete_academic_file(stored.storage_key)
     delete.assert_awaited_once_with(stored.storage_key)
     assert perfil._uses_blob_storage()
+
+
+@pytest.mark.asyncio
+async def test_storage_sem_blob_configurado_responde_503_com_instrucao(monkeypatch):
+    from fastapi import HTTPException
+    from app.core.config import settings
+    from app.modules.ava.service import AVA_UPLOAD
+
+    # Blob privado (fotos, materiais, logos): erro de credencial vira 503 explicando o que configurar.
+    monkeypatch.setattr(file_storage.blob, "put_blob", AsyncMock(side_effect=file_storage.blob.BlobCredentialsError("x")))
+    with pytest.raises(HTTPException) as erro:
+        await file_storage.gravar_blob_privado("academic_materials/a.pdf", b"%PDF", "application/pdf")
+    assert erro.value.status_code == 503 and "BLOB_READ_WRITE_TOKEN" in erro.value.detail
+
+    # Upload direto (AVA, chat...): em produção sem o store público não cai no disco somente leitura.
+    monkeypatch.setattr(settings, "CHAT_BLOB_READ_WRITE_TOKEN", "")
+    monkeypatch.setattr(settings, "ENVIRONMENT", "production")
+    with pytest.raises(HTTPException) as erro:
+        AVA_UPLOAD.emitir_upload("aula.pdf", "application/pdf", 1000)
+    assert erro.value.status_code == 503 and "CHAT_BLOB_READ_WRITE_TOKEN" in erro.value.detail

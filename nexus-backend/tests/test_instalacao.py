@@ -291,3 +291,17 @@ async def test_logo_invalido_e_recusado(client):
     res = await _put_assinado(client, "/instalacao/assets/logo", b"<svg></svg>", content_type="image/svg+xml")
     assert res.status_code == 415
     assert (await client.get("/instalacao/assets/..%2F..%2Fsegredo.png")).status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_logo_sem_blob_configurado_explica_o_que_falta(client, monkeypatch):
+    from vercel import blob
+
+    async def sem_credenciais(*_a, **_kw):
+        raise blob.BlobCredentialsError("Missing Blob credentials")
+
+    monkeypatch.setattr(assets_mod, "_usa_blob", lambda: True)
+    monkeypatch.setattr(blob, "put_blob", sem_credenciais)
+    res = await _put_assinado(client, "/instalacao/assets/logo", _png(300, 100), content_type="image/png")
+    assert res.status_code == 503
+    assert "Vercel Blob" in res.json()["detail"] and "BLOB_READ_WRITE_TOKEN" in res.json()["detail"]
