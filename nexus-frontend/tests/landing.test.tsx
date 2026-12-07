@@ -15,7 +15,8 @@ const conteudo: LandingConteudo = {
   contato: { email: '', telefone: '', whatsapp: '(11) 98888-7777', endereco: '' },
 };
 
-vi.mock('@/features/landing/api', () => ({ landingApi: { obter: vi.fn(async () => conteudo) } }));
+const obter = vi.fn(async (): Promise<LandingConteudo> => conteudo);
+vi.mock('@/features/landing/api', () => ({ landingApi: { obter: () => obter() } }));
 vi.mock('@/features/ead_vendas/api', async (original) => ({
   ...(await original<typeof import('@/features/ead_vendas/api')>()),
   vitrineApi: { turmas: vi.fn(async () => []) },
@@ -36,5 +37,12 @@ describe('página inicial', () => {
     expect(screen.getByText('Escola desde 1990.')).toBeTruthy();
     expect(screen.queryByText('Passo escondido')).toBeNull();
     expect(screen.getByRole('link', { name: /98888-7777/ }).getAttribute('href')).toBe('https://wa.me/5511988887777');
+  });
+
+  it('sem o conteúdo (API fora do ar ou resposta inválida) a página não quebra e o login continua', async () => {
+    obter.mockRejectedValueOnce(new Error('Resposta inválida de /landing'));
+    render(<MemoryRouter><LandingPage /></MemoryRouter>);
+    expect(await screen.findByRole('button', { name: /Entrar na Plataforma/ })).toBeTruthy();
+    expect(screen.queryByText('Matrículas 2027')).toBeNull();
   });
 });
