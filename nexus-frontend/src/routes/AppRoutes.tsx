@@ -58,7 +58,7 @@ import { TransferenciasPage } from '@/features/transferencias/pages/Transferenci
 import { MinhasDisciplinasPage } from '@/features/alunos/pages/MinhasDisciplinasPage';
 import { AoVivoListaPage } from '@/features/ao_vivo/pages/AoVivoListaPage';
 import { AlunoAoVivoPage } from '@/features/ao_vivo/pages/AlunoAoVivoPage';
-import { CanalYoutubeAdminPage } from '@/features/ao_vivo/pages/CanalYoutubeAdminPage';
+import { ROTA_PAINEL_CANAL } from '@/features/ao_vivo/conexaoYoutube';
 import { IncluirAvaPage } from '@/features/ao_vivo/pages/IncluirAvaPage';
 import { RealizarAvaliacaoPage } from '@/features/avaliacoes/pages/RealizarAvaliacaoPage';
 import { SolicitacoesEscolaPage } from '@/features/solicitacoes/pages/SolicitacoesEscolaPage';
@@ -208,7 +208,8 @@ export const AppRoutes: React.FC = () => {
           {/* Aulas ao vivo pelo painel Admin (o estúdio, em tela cheia, fica fora do layout) */}
           <Route path="/admin/ao-vivo" element={<AoVivoListaPage />} />
           <Route path="/admin/ao-vivo/:id/incluir-ava" element={<IncluirAvaPage />} />
-          <Route path="/admin/ao-vivo/youtube" element={<CanalYoutubeAdminPage />} />
+          {/* O painel do canal foi para Parâmetros & Configurações; o endereço antigo só redireciona. */}
+          <Route path="/admin/ao-vivo/youtube" element={<Navigate to={ROTA_PAINEL_CANAL} replace />} />
         </Route>
 
         {/* Módulo 2.4 — Financeiro (admin + perfil financeiro; o backend restringe por área) */}
