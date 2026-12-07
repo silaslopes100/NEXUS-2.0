@@ -40,6 +40,8 @@ import {
   avaAdminApi,
 } from '../../api';
 import { botaoPrimario, botaoSecundario, campo, rotulo } from './estilos';
+import { AulaAoVivo, aoVivoApi } from '@/features/ao_vivo/api';
+import { useModuloAtivo } from '@/stores/instalacaoStore';
 
 const ICONE: Record<TipoItem, React.ElementType> = {
   video_embed: Video,
@@ -79,15 +81,35 @@ const ItemForm: React.FC<FormProps> = ({ aulaId, tipo, item, onSalvo, onCancelar
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const inputArquivo = useRef<HTMLInputElement>(null);
+  const aoVivo = useModuloAtivo('ao_vivo');
+  const [transmissoes, setTransmissoes] = useState<AulaAoVivo[] | null>(null);
 
-  const verificarVideo = async () => {
+  const verificarVideo = async (link = linkVideo) => {
     setErro(null);
     try {
-      setEmbed(await avaAdminApi.resolverEmbed(linkVideo));
+      setEmbed(await avaAdminApi.resolverEmbed(link));
     } catch (e) {
       setEmbed(null);
       setErro(mensagemErro(e, 'Link de vídeo inválido.'));
     }
+  };
+
+  const carregarTransmissoes = async () => {
+    setErro(null);
+    try {
+      // Live privada no YouTube não toca para o aluno.
+      setTransmissoes((await aoVivoApi.listar()).filter((a) => a.youtube_url && a.visibilidade !== 'private'));
+    } catch (e) {
+      setErro(mensagemErro(e, 'Não foi possível carregar as transmissões.'));
+    }
+  };
+
+  const usarTransmissao = (id: string) => {
+    const aula = transmissoes?.find((a) => a.id === id);
+    if (!aula?.youtube_url) return;
+    setLinkVideo(aula.youtube_url);
+    if (!titulo) setTitulo(aula.titulo);
+    void verificarVideo(aula.youtube_url);
   };
 
   const enviar = async (f: File) => {
@@ -149,6 +171,38 @@ const ItemForm: React.FC<FormProps> = ({ aulaId, tipo, item, onSalvo, onCancelar
               YouTube (de preferência “não listado”), Vimeo, Panda Video ou qualquer player https incorporável.
             </p>
           </div>
+          {aoVivo && (
+            <div>
+              {transmissoes === null ? (
+                <button type="button" onClick={() => void carregarTransmissoes()} className="text-xs font-semibold text-nexus-yellow hover:underline">
+                  Usar uma transmissão ao vivo agendada
+                </button>
+              ) : transmissoes.length === 0 ? (
+                <p className="text-[11px] text-slate-500">Nenhuma transmissão agendada no YouTube. Agende em Aulas ao vivo.</p>
+              ) : (
+                <>
+                  <span className={rotulo}>Transmissão ao vivo</span>
+                  <select defaultValue="" onChange={(e) => usarTransmissao(e.target.value)} className={campo}>
+                    <option value="" disabled>Escolha a transmissão…</option>
+                    {transmissoes.map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {a.titulo}
+                        {a.disciplina_nome ? ` · ${a.disciplina_nome}` : ''}
+                        {a.turma_nome ? ` · ${a.turma_nome}` : ''}
+                        {' · '}
+                        {a.status === 'ao_vivo' ? 'no ar agora' : a.status === 'encerrada' ? 'encerrada (gravação)' : a.agendada_para
+                          ? new Date(a.agendada_para).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
+                          : 'sem data'}
+                      </option>
+                    ))}
+                  </select>
+                  <p className="mt-1 text-[11px] text-slate-500">
+                    O mesmo link mostra a contagem regressiva antes da aula, a live durante e a gravação depois.
+                  </p>
+                </>
+              )}
+            </div>
+          )}
           {embed && (
             <div className="overflow-hidden rounded-xl border border-slate-800">
               <div className="aspect-video bg-black">
