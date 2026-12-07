@@ -127,9 +127,9 @@ export const aoVivoApi = {
     enviarArquivoDireto(`${B}/capas/upload`, arquivo, arquivo.name, onProgresso),
 
   canalYoutube: () => apiClient.get<CanalYoutube>(`${B}/youtube/canal`).then((r) => r.data),
-  conectarYoutube: (popup = false) =>
+  conectarYoutube: () =>
     apiClient
-      .post<{ url: string }>(`${B}/youtube/conectar`, { volta: window.location.origin, popup })
+      .post<{ url: string }>(`${B}/youtube/conectar`, { volta: window.location.origin })
       .then((r) => r.data.url),
   desconectarYoutube: () => apiClient.delete(`${B}/youtube/canal`).then(() => undefined),
   tokenRelay: (id: string) => apiClient.post<TokenRelay>(`${B}/${id}/token-relay`).then((r) => r.data),

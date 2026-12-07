@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
 import { Loader2, ShieldCheck, Youtube } from 'lucide-react';
 import { erroApi } from '@/features/chat/api';
 import { CanalYoutube, aoVivoApi } from '../api';
@@ -8,7 +7,6 @@ import { ResultadoConexao } from '../conexaoYoutube';
 
 /** Painel admin: o canal do YouTube da escola, único destino das aulas ao vivo. */
 export const CanalYoutubeAdminPage: React.FC = () => {
-  const [params, setParams] = useSearchParams();
   const [canal, setCanal] = useState<CanalYoutube | null>(null);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState<string | null>(null);
@@ -34,14 +32,6 @@ export const CanalYoutubeAdminPage: React.FC = () => {
       setErro(r.mensagem || 'Não foi possível conectar o canal do YouTube.');
     }
   }, []);
-
-  // Volta do Google na própria aba (quando o popup não pôde ser usado).
-  useEffect(() => {
-    const resultado = params.get('youtube');
-    if (!resultado) return;
-    mostrarResultado({ ok: resultado === 'conectado', mensagem: params.get('mensagem') ?? undefined });
-    setParams({}, { replace: true });
-  }, [params, setParams, mostrarResultado]);
 
   return (
     <div className="mx-auto max-w-4xl space-y-6 p-4 md:p-6">

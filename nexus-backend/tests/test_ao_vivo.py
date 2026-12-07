@@ -393,13 +393,6 @@ async def test_admin_conecta_o_canal_da_escola(client, repo, google):
     canal = (await client.get("/ao-vivo/youtube/canal", headers=_h("ana"))).json()
     assert canal["conectado"] and canal["canal_titulo"] == "Escola Teste"
 
-    # Pelo popup, a volta é marcada para não carregar o app (a sessão do NEXUS fica na aba de origem).
-    url_popup = (await client.post("/ao-vivo/youtube/conectar", json={"volta": "http://localhost:3000", "popup": True},
-                                   headers=_h("admin-1"))).json()["url"]
-    state_popup = parse_qs(urlparse(url_popup).query)["state"][0]
-    volta_popup = await client.get(f"/ao-vivo/youtube/callback?code=abc&state={state_popup}")
-    assert volta_popup.headers["location"] == "http://localhost:3000/admin/ao-vivo/youtube?popup=1&youtube=conectado"
-
     assert (await client.delete("/ao-vivo/youtube/canal", headers=_h("ana"))).status_code == 403
     assert (await client.delete("/ao-vivo/youtube/canal", headers=_h("admin-1"))).status_code == 204
     assert google.feitas("POST", "/revoke")

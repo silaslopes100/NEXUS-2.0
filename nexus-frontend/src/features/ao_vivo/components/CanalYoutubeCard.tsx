@@ -52,7 +52,7 @@ export const CanalYoutubeCard: React.FC<Props> = ({ canal, ehAdmin, onMudou, onC
     setOcupado(true);
     setErro(null);
     try {
-      const url = await aoVivoApi.conectarYoutube(!!popup);
+      const url = await aoVivoApi.conectarYoutube();
       if (popup) {
         popup.ir(url);
         setOcupado(false);
