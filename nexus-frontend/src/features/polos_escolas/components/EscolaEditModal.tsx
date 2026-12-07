@@ -1,6 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { X, Loader2 } from 'lucide-react';
 import { polosEscolasApi } from '@/features/polos_escolas/api';
+import { DocumentoFields } from '@/components/forms/DocumentoFields';
+import { DocInternacional, docParaApi } from '@/lib/documentos';
+import { PaisSelect } from '@/components/forms/PaisSelect';
+import { rotuloCampoEndereco } from '@/lib/paises';
 import { useCepAddress } from '@/features/polos_escolas/useCepAddress';
 
 interface EnderecoSchema {
@@ -11,6 +15,7 @@ interface EnderecoSchema {
   cidade?: string;
   estado?: string;
   cep?: string;
+  pais?: string;
 }
 
 export interface EscolaItem {
@@ -22,6 +27,7 @@ export interface EscolaItem {
   secretario_id?: string | null;
   secretario_nome?: string | null;
   secretario_cpf?: string | null;
+  secretario_doc?: DocInternacional | null;
   secretario_email?: string | null;
 }
 
@@ -74,9 +80,11 @@ export const EscolaEditModal: React.FC<EscolaEditModalProps> = ({
     secretario_cpf: escola.secretario_cpf || '',
     secretario_senha: '',
   });
+  const [secretarioDoc, setSecretarioDoc] = useState<DocInternacional>(escola.secretario_doc || {});
   const { changeAddress, lookup: cepLookup } = useCepAddress(
     (update) => setForm((current) => ({ ...current, endereco: update(current.endereco) })),
     escola.id,
+    form.endereco.pais,
   );
 
   const [usuarios, setUsuarios] = useState<UsuarioVinculavel[]>([]);
@@ -146,7 +154,12 @@ export const EscolaEditModal: React.FC<EscolaEditModalProps> = ({
       }
       if (form.secretario_nome) payload.secretario_nome = form.secretario_nome;
       if (form.secretario_email) payload.secretario_email = form.secretario_email;
-      if (form.secretario_cpf) payload.secretario_cpf = form.secretario_cpf;
+      // CPF e documento são alternativos: ao informar um, o outro é limpo.
+      const docSec = docParaApi(secretarioDoc);
+      if (form.secretario_cpf || docSec.doc_internacional_numero) {
+        payload.secretario_cpf = form.secretario_cpf;
+        payload.secretario_doc = docSec;
+      }
       if (form.secretario_senha) payload.secretario_senha = form.secretario_senha;
 
       await polosEscolasApi.atualizarEscola(escola.id, payload);
@@ -205,9 +218,14 @@ export const EscolaEditModal: React.FC<EscolaEditModalProps> = ({
           </div>
 
           <div className="grid grid-cols-2 gap-4">
+            <div className="col-span-2">
+              <label className="mb-1 block text-sm font-medium text-slate-300">País</label>
+              <PaisSelect className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white outline-none focus:border-blue-500"
+                value={form.endereco.pais} onChange={(pais) => changeAddress('pais', pais)} />
+            </div>
             {(['logradouro', 'numero', 'complemento', 'bairro', 'cidade', 'estado', 'cep'] as const).map((key) => (
               <div key={key}>
-                <label className="mb-1 block text-sm font-medium text-slate-300 capitalize">{key}</label>
+                <label className="mb-1 block text-sm font-medium text-slate-300">{rotuloCampoEndereco(key, form.endereco.pais)}</label>
                 <input
                   type="text"
                   value={form.endereco[key] || ''}
@@ -255,6 +273,7 @@ export const EscolaEditModal: React.FC<EscolaEditModalProps> = ({
                     const userId = e.target.value;
                     const user = usuarios.find((u) => u.id === userId);
                     setUsuarioSelecionado(user || null);
+                    setSecretarioDoc(user ? {} : escola.secretario_doc || {});
                     setForm((prev) => ({
                       ...prev,
                       secretario_usuario_id: userId,
@@ -316,15 +335,15 @@ export const EscolaEditModal: React.FC<EscolaEditModalProps> = ({
                   className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white outline-none focus:border-blue-500"
                 />
               </div>
-              <div>
-                <label className="mb-1 block text-sm font-medium text-slate-300">CPF do Secretário</label>
-                <input
-                  type="text"
-                  value={form.secretario_cpf}
-                  onChange={(e) => handleChange('secretario_cpf', e.target.value)}
-                  className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white outline-none focus:border-blue-500"
-                />
-              </div>
+              <DocumentoFields
+                className="col-span-2"
+                inputCls="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white outline-none focus:border-blue-500"
+                labelCls="mb-1 block text-sm font-medium text-slate-300"
+                cpf={form.secretario_cpf}
+                onCpfChange={(cpf) => handleChange('secretario_cpf', cpf)}
+                doc={secretarioDoc}
+                onDocChange={setSecretarioDoc}
+              />
               <div>
                 <label className="mb-1 block text-sm font-medium text-slate-300">Nova Senha (opcional)</label>
                 <input

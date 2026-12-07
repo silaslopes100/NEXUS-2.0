@@ -4,6 +4,8 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { Loader2, X } from 'lucide-react';
 import { alunosApi, apiErrorMessage, AlunoItem, EscolaOption, Modalidade, UsuarioAlunoDisponivel } from '@/features/alunos/api';
 import { alunoFormSchema, AlunoFormValues } from '@/features/alunos/schemas';
+import { DocumentoFields } from '@/components/forms/DocumentoFields';
+import { docParaApi } from '@/lib/documentos';
 
 interface Props {
   poloId: string;
@@ -32,6 +34,7 @@ export const AlunoFormModal: React.FC<Props> = ({ poloId, escolas, escolaFixaId,
     register,
     handleSubmit,
     watch,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<AlunoFormValues>({
     resolver: zodResolver(alunoFormSchema),
@@ -48,7 +51,8 @@ export const AlunoFormModal: React.FC<Props> = ({ poloId, escolas, escolaFixaId,
     try {
       const aluno = await alunosApi.criar(poloId, {
         ...values,
-        cpf: values.cpf.replace(/\D/g, ''),
+        ...docParaApi(values),
+        cpf: (values.cpf || '').replace(/\D/g, '') || null,
         escola_id: values.modalidade === 'ead' ? null : values.escola_id || null,
       });
       onSuccess(aluno);
@@ -85,9 +89,23 @@ export const AlunoFormModal: React.FC<Props> = ({ poloId, escolas, escolaFixaId,
             <Field label="Sobrenome" error={errors.sobrenome?.message}>
               <input className={inputCls} {...register('sobrenome')} />
             </Field>
-            <Field label="CPF" error={errors.cpf?.message}>
-              <input className={inputCls} placeholder="000.000.000-00" {...register('cpf')} />
-            </Field>
+            <div className="col-span-2">
+              <DocumentoFields
+                obrigatorio inputCls={inputCls} labelCls="mb-1 block text-sm font-medium text-slate-300"
+                cpf={watch('cpf') || ''} onCpfChange={(v) => setValue('cpf', v, { shouldValidate: !!errors.cpf })}
+                doc={{
+                  doc_internacional_tipo: watch('doc_internacional_tipo'),
+                  doc_internacional_numero: watch('doc_internacional_numero'),
+                  doc_internacional_pais: watch('doc_internacional_pais'),
+                }}
+                onDocChange={(d) => {
+                  setValue('doc_internacional_tipo', d.doc_internacional_tipo ?? null);
+                  setValue('doc_internacional_numero', d.doc_internacional_numero ?? null);
+                  setValue('doc_internacional_pais', d.doc_internacional_pais ?? null, { shouldValidate: !!errors.cpf });
+                }}
+              />
+              {errors.cpf?.message && <p className="mt-1 text-xs text-red-400">{errors.cpf.message}</p>}
+            </div>
             <Field label="Data de nascimento" error={errors.data_nascimento?.message}>
               <input type="date" className={inputCls} {...register('data_nascimento')} />
             </Field>

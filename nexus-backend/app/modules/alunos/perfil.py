@@ -17,6 +17,7 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field
 from psycopg2.errors import UniqueViolation
 from vercel import blob
 
+from app.core.endereco import validar_endereco
 from app.core.config import settings
 from app.core.database import get_db_cursor
 from app.core.file_storage import gravar_blob_privado
@@ -50,7 +51,7 @@ PHOTO_MEDIA_TYPES = {
 
 _PROFILE_FIELDS = """
     id, nome, sobrenome, email, telefone, celular, foto_url,
-    cep, logradouro, numero, complemento, bairro, cidade, uf
+    cep, logradouro, numero, complemento, bairro, cidade, uf, pais
 """
 
 
@@ -62,6 +63,7 @@ class EnderecoAluno(BaseModel):
     bairro: Optional[str] = None
     cidade: Optional[str] = None
     uf: Optional[str] = None
+    pais: str = "BR"
 
 
 class PerfilAlunoResponse(BaseModel):
@@ -87,7 +89,8 @@ class PerfilAlunoUpdate(BaseModel):
     complemento: Optional[str] = Field(default=None, max_length=255)
     bairro: Optional[str] = Field(default=None, max_length=255)
     cidade: Optional[str] = Field(default=None, max_length=255)
-    uf: Optional[str] = Field(default=None, max_length=2)
+    uf: Optional[str] = Field(default=None, max_length=60)  # UF no Brasil; estado/província no exterior
+    pais: str = Field(default="BR", max_length=2)
 
 
 class FotoAlunoResponse(BaseModel):
@@ -270,6 +273,7 @@ def _profile_response(row: dict) -> PerfilAlunoResponse:
             bairro=row.get("bairro"),
             cidade=row.get("cidade"),
             uf=row.get("uf"),
+            pais=row.get("pais") or "BR",
         ),
     )
 
@@ -400,7 +404,6 @@ async def update_meu_perfil(
     for field, expected_length, label in (
         ("telefone", 11, "O telefone"),
         ("celular", 11, "O celular"),
-        ("cep", 8, "O CEP"),
     ):
         value = values[field]
         if value is None:
@@ -417,8 +420,10 @@ async def update_meu_perfil(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="O e-mail é obrigatório",
         )
-    if values["uf"]:
-        values["uf"] = values["uf"].upper()
+    try:
+        values["pais"], values["cep"], values["uf"] = validar_endereco(values["pais"], values["cep"], values["uf"])
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc))
 
     try:
         with get_db_cursor() as cur:
@@ -452,11 +457,11 @@ async def update_meu_perfil(
                 UPDATE usuarios
                 SET email = %s, telefone = %s, celular = %s, cep = %s,
                     logradouro = %s, numero = %s, complemento = %s,
-                    bairro = %s, cidade = %s, uf = %s, atualizado_em = now()
+                    bairro = %s, cidade = %s, uf = %s, pais = %s, atualizado_em = now()
                 WHERE id = %s
                 RETURNING id, nome, sobrenome, email, telefone, celular,
                           foto_url, cep, logradouro, numero, complemento,
-                          bairro, cidade, uf
+                          bairro, cidade, uf, pais
                 """,
                 (
                     values["email"],
@@ -469,6 +474,7 @@ async def update_meu_perfil(
                     values["bairro"],
                     values["cidade"],
                     values["uf"],
+                    values["pais"],
                     current_user.id,
                 ),
             )

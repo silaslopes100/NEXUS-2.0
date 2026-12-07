@@ -7,8 +7,9 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from fastapi import HTTPException, Response, status
 
+from app.core.documentos import cpf_valido, normalizar_cpf, validar_identificacao
 from app.core.security import hash_password
-from app.modules.auth.roles import perfil_canonico
+from app.modules.auth.roles import PERFIS_TAMBEM_PROFESSOR, perfil_canonico
 from app.modules.instalacao.acesso import exigir_perfil_disponivel, perfil_disponivel
 from app.modules.admin.dashboard_repository import ORDENACOES_RANKING
 from app.modules.admin.repository import AdminRepositoryInterface, get_admin_repository
@@ -311,6 +312,9 @@ class AdminService(FichaServiceMixin):
             sobrenome=user_data.get("sobrenome", ""),
             email=user_data.get("email"),
             cpf=user_data.get("cpf"),
+            doc_internacional_tipo=user_data.get("doc_internacional_tipo"),
+            doc_internacional_numero=user_data.get("doc_internacional_numero"),
+            doc_internacional_pais=user_data.get("doc_internacional_pais"),
             telefone=user_data.get("telefone"),
             celular=user_data.get("celular"),
             foto_url=user_data.get("foto_url"),
@@ -602,8 +606,13 @@ class AdminService(FichaServiceMixin):
                     detail=f"O e-mail '{dados.email}' já está em uso por outro usuário",
                 )
 
-        # 2. Verifica duplicidade de CPF
-        if dados.cpf:
+        # 2. CPF válido (opcional) e documento internacional completo; duplicidade de CPF
+        try:
+            cpf = validar_identificacao(dados.cpf, dados.doc_internacional_tipo, dados.doc_internacional_numero,
+                                        dados.doc_internacional_pais, obrigatorio=False)
+        except ValueError as exc:
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc))
+        if cpf:
             existing_cpf = self.repo.get_user_by_cpf(dados.cpf)
             if existing_cpf:
                 raise HTTPException(
@@ -632,7 +641,8 @@ class AdminService(FichaServiceMixin):
             "nome": dados.nome.strip(),
             "sobrenome": dados.sobrenome.strip() if dados.sobrenome else "",
             "email": dados.email.strip().lower(),
-            "cpf": dados.cpf.strip() if dados.cpf else None,
+            "cpf": cpf,
+            **dados.campos_doc(),
             "senha_hash": senha_hash,
             "senha_algoritmo": "argon2id",
             "perfil_id": perfil_id,
@@ -697,9 +707,12 @@ class AdminService(FichaServiceMixin):
                     detail=f"O e-mail '{dados.email}' já está em uso",
                 )
 
-        # Valida CPF se for alterado
-        if dados.cpf and dados.cpf.strip() != (old_user.get("cpf") or ""):
-            existing_cpf = self.repo.get_user_by_cpf(dados.cpf)
+        # Valida CPF se for alterado (CPFs legados que não mudaram continuam aceitos)
+        cpf_novo = normalizar_cpf(dados.cpf) if dados.cpf else None
+        if cpf_novo and cpf_novo != normalizar_cpf(old_user.get("cpf")):
+            if not cpf_valido(cpf_novo):
+                raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="CPF inválido")
+            existing_cpf = self.repo.get_user_by_cpf(cpf_novo)
             if existing_cpf and str(existing_cpf["id"]) != str(user_id):
                 raise HTTPException(
                     status_code=status.HTTP_400_BAD_REQUEST,
@@ -723,7 +736,14 @@ class AdminService(FichaServiceMixin):
         if dados.email is not None:
             update_dict["email"] = dados.email.strip().lower()
         if dados.cpf is not None:
-            update_dict["cpf"] = dados.cpf.strip() if dados.cpf else None
+            update_dict["cpf"] = cpf_novo
+        if "doc_internacional_numero" in dados.model_fields_set:
+            try:
+                validar_identificacao(None, dados.doc_internacional_tipo, dados.doc_internacional_numero,
+                                      dados.doc_internacional_pais, obrigatorio=False)
+            except ValueError as exc:
+                raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc))
+            update_dict.update(dados.campos_doc())
         if perfil_id is not None:
             update_dict["perfil_id"] = perfil_id
         if dados.polo_id is not None:
@@ -844,7 +864,13 @@ class AdminService(FichaServiceMixin):
         elif eh_professor and vinculo.get("status") != "ativo":
             acao, entidade_id, novo_status = "professor_reativado", str(vinculo["id"]), "ativo"
             self.repo.set_professor_status(entidade_id, novo_status)
-        elif not eh_professor and vinculo and vinculo.get("status") == "ativo":
+        elif (
+            not eh_professor
+            and vinculo
+            and vinculo.get("status") == "ativo"
+            # Polo/Escola acumulam o perfil professor: o cadastro docente continua ativo.
+            and perfil_canonico(perfil.get("nome") if perfil else None) not in PERFIS_TAMBEM_PROFESSOR
+        ):
             acao, entidade_id, novo_status = "professor_desativado", str(vinculo["id"]), "inativo"
             self.repo.set_professor_status(entidade_id, novo_status)
         else:

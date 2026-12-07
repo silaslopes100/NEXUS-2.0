@@ -23,6 +23,8 @@ import {
   X,
 } from 'lucide-react';
 import { polosEscolasApi } from '@/features/polos_escolas/api';
+import { PaisSelect } from '@/components/forms/PaisSelect';
+import { noBrasil, rotuloCampoEndereco } from '@/lib/paises';
 import { useCepAddress } from '@/features/polos_escolas/useCepAddress';
 import { areaDoPerfil, formatarEndereco } from '@/features/polos_escolas/indicadores';
 import {
@@ -181,7 +183,8 @@ export const PolosEscolasPage: React.FC = () => {
     } else if (modal === 'escola') {
       setEscolaForm((form) => ({ ...form, endereco: update(form.endereco || {}) }));
     }
-  }, modal);
+  }, modal, (modal === 'polo' ? poloForm.endereco : escolaForm.endereco)?.pais);
+  const paisModal = (modal === 'polo' ? poloForm.endereco : escolaForm.endereco)?.pais;
 
   // Carrega usuários quando abre o modal de polo
   useEffect(() => {
@@ -754,7 +757,8 @@ export const PolosEscolasPage: React.FC = () => {
         <input className={inputClass} required minLength={2} placeholder="Nome da unidade" value={modal === 'polo' ? poloForm.nome : escolaForm.nome} onChange={(event) => modal === 'polo' ? setPoloForm({ ...poloForm, nome: event.target.value }) : setEscolaForm({ ...escolaForm, nome: event.target.value })} />
         {modal === 'escola' && <select className={inputClass} required value={escolaForm.polo_id} onChange={(event) => setEscolaForm({ ...escolaForm, polo_id: event.target.value, secretario_usuario_id: '' })}><option value="">Selecione o polo</option>{polos.map((polo) => <option key={polo.id} value={polo.id}>{polo.nome}</option>)}</select>}
         <div className="grid gap-3 sm:grid-cols-2">
-          {(['cep', 'logradouro', 'numero', 'complemento', 'bairro', 'cidade', 'estado'] as const).map((key) => <input key={key} className={inputClass} required={key === 'cidade' || key === 'estado'} placeholder={key[0].toUpperCase() + key.slice(1)} value={(modal === 'polo' ? poloForm.endereco?.[key] : escolaForm.endereco?.[key]) || ''} onChange={(event) => changeAddress(key, event.target.value)} />)}
+          <PaisSelect aria-label="País" className={`${inputClass} sm:col-span-2`} value={paisModal} onChange={(pais) => changeAddress('pais', pais)} />
+          {(['cep', 'logradouro', 'numero', 'complemento', 'bairro', 'cidade', 'estado'] as const).map((key) => <input key={key} className={inputClass} required={key === 'cidade' || (key === 'estado' && noBrasil(paisModal))} placeholder={rotuloCampoEndereco(key, paisModal)} value={(modal === 'polo' ? poloForm.endereco?.[key] : escolaForm.endereco?.[key]) || ''} onChange={(event) => changeAddress(key, event.target.value)} />)}
         </div>
         {cepLookup.message && <p role={cepLookup.status === 'error' ? 'alert' : 'status'} className={`text-xs ${cepLookup.status === 'error' ? 'text-red-300' : 'text-slate-400'}`}>{cepLookup.message}</p>}
         {modal === 'escola' && <SecretarioEscolaFields poloId={escolaForm.polo_id} values={escolaForm} onChange={(update) => setEscolaForm((form) => ({ ...form, ...update }))} />}

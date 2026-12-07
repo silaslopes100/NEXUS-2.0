@@ -1,3 +1,5 @@
+import type { DocInternacional, TipoDocInternacional } from '@/lib/documentos';
+
 export interface PerfilItem {
   id: string;
   nome: string;
@@ -10,7 +12,7 @@ export interface PermissaoItem {
   descricao?: string | null;
 }
 
-export interface UsuarioAdmin {
+export interface UsuarioAdmin extends DocInternacional {
   id: string;
   nome: string;
   sobrenome?: string;
@@ -113,6 +115,11 @@ export interface DadosCadastraisFicha {
   bairro?: string | null;
   cidade?: string | null;
   uf?: string | null;
+  /** ISO 3166-1 alfa-2; BR quando ausente. */
+  pais?: string | null;
+  doc_internacional_tipo?: TipoDocInternacional | null;
+  doc_internacional_numero?: string | null;
+  doc_internacional_pais?: string | null;
   contato_emergencia_nome?: string | null;
   contato_emergencia_parentesco?: string | null;
   contato_emergencia_telefone?: string | null;
@@ -152,7 +159,7 @@ export interface MetricasProfessorFicha {
 
 // ---------- Ficha: seções editáveis, inativação e histórico ----------
 
-export interface IdentificacaoPayload {
+export interface IdentificacaoPayload extends DocInternacional {
   nome: string;
   sobrenome?: string | null;
   email: string;
@@ -166,7 +173,7 @@ export type DadosPessoaisPayload = Pick<DadosCadastraisFicha,
   | 'naturalidade_cidade' | 'naturalidade_uf' | 'nacionalidade'>;
 
 export type EnderecoPayload = Pick<DadosCadastraisFicha,
-  'cep' | 'logradouro' | 'numero' | 'complemento' | 'bairro' | 'cidade' | 'uf'>;
+  'cep' | 'logradouro' | 'numero' | 'complemento' | 'bairro' | 'cidade' | 'uf' | 'pais'>;
 
 export type ContatoEmergenciaPayload = Pick<DadosCadastraisFicha,
   'contato_emergencia_nome' | 'contato_emergencia_parentesco' | 'contato_emergencia_telefone'>;
@@ -257,7 +264,7 @@ export interface UsuarioListResponse {
   offset: number;
 }
 
-export interface UsuarioCreatePayload {
+export interface UsuarioCreatePayload extends DocInternacional {
   nome: string;
   sobrenome?: string;
   email: string;
@@ -274,7 +281,7 @@ export interface UsuarioCreatePayload {
   escolas_extras?: string[];
 }
 
-export interface UsuarioUpdatePayload {
+export interface UsuarioUpdatePayload extends DocInternacional {
   nome?: string;
   sobrenome?: string;
   email?: string;

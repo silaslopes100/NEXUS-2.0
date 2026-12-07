@@ -2,6 +2,7 @@
 // (espelham app/modules/ead_vendas/schemas.py).
 import { apiClient } from '@/api/client';
 import type { LoginResponse } from '@/types/auth';
+import type { DocInternacional } from '@/lib/documentos';
 
 export interface TurmaVitrine {
   id: string;
@@ -39,12 +40,13 @@ export interface TurmaVitrineDetalhe extends TurmaVitrine {
   disciplinas: DisciplinaVitrine[];
 }
 
-export interface InscricaoPayload {
+export interface InscricaoPayload extends DocInternacional {
   turma_id: string;
   nome: string;
   sobrenome: string;
   email: string;
-  cpf: string;
+  /** Só dígitos; null com documento internacional. */
+  cpf: string | null;
   celular: string;
   data_nascimento: string;
   senha: string;
@@ -94,6 +96,16 @@ export interface Endereco {
   bairro?: string | null;
   cidade?: string | null;
   uf?: string | null;
+  /** Só na leitura (loja); a entrega do livro é sempre no Brasil. */
+  pais?: string;
+}
+
+export interface ResponsavelPagamento {
+  nome: string;
+  /** CPF ou CNPJ. */
+  documento: string;
+  email: string;
+  endereco: Endereco;
 }
 
 export interface Loja {
@@ -101,6 +113,8 @@ export interface Loja {
   turmas: TurmaLoja[];
   outras_turmas: TurmaVitrine[];
   endereco: Endereco;
+  /** false: aluno sem CPF (estrangeiro); o checkout pede um responsável pelo pagamento. */
+  tem_cpf: boolean;
 }
 
 export interface CheckoutPayload {
@@ -109,6 +123,7 @@ export interface CheckoutPayload {
   com_livro: boolean;
   meio: 'PIX' | 'BOLETO';
   endereco?: Endereco | null;
+  responsavel_pagamento?: ResponsavelPagamento | null;
   cupom?: string | null;
 }
 

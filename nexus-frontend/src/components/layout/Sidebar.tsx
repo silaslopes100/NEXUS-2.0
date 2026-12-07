@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { normalizeUserRole, useAuthStore } from '@/stores/authStore';
+import { dashboardDoPerfil, normalizeUserRole, useAuthStore } from '@/stores/authStore';
 import { menuByRole, MenuItem, MenuGroup } from '@/components/navigation/menuConfig';
 import { NexusLogo, useIconeDaMarca } from '@/components/brand/NexusLogo';
 import { rotaDisponivel } from '@/lib/modulos';
@@ -13,6 +13,7 @@ import {
   ChevronRight,
   BookOpen,
   School,
+  ArrowLeftRight,
 } from 'lucide-react';
 import { authApi } from '@/features/auth/api';
 import { UsuarioAvatarProprio } from '@/components/layout/UsuarioAvatarProprio';
@@ -79,7 +80,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 }) => {
   const navigate = useNavigate();
   const location = useLocation();
-  const { user, perfil, logout, refreshToken, viaLicenca } = useAuthStore();
+  const { user, perfil, logout, refreshToken, viaLicenca, setModoProfessor, setUser } = useAuthStore();
   // Na gaveta do celular o menu aparece sempre completo.
   const collapsed = recolhido && !isMobileOpen;
 
@@ -142,6 +143,31 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   // Usuário Polo que também atua como Escola: um atalho para o painel de cada escola extra.
   const escolasExtras = user?.tambem_escola && !viaLicenca ? user.escolas_extras ?? [] : [];
+
+  // Polo/Escola que também é professor: alterna o perfil ativo (o backend confere o cadastro docente).
+  const trocaDePerfil = viaLicenca
+    ? null
+    : user?.perfil_principal
+      ? `Voltar ao painel ${normalizeUserRole(user.perfil_principal) === 'escola' ? 'da Escola' : 'do Polo'}`
+      : user?.tambem_professor
+        ? 'Entrar como Professor'
+        : null;
+  const [trocandoPerfil, setTrocandoPerfil] = useState(false);
+  const alternarPerfil = async () => {
+    const paraProfessor = !user?.perfil_principal;
+    setTrocandoPerfil(true);
+    setModoProfessor(paraProfessor);
+    try {
+      const me = await authApi.getMe();
+      setUser(me);
+      onCloseMobile?.();
+      navigate(dashboardDoPerfil(me.perfil?.nome), { replace: true });
+    } catch {
+      setModoProfessor(!paraProfessor);
+    } finally {
+      setTrocandoPerfil(false);
+    }
+  };
 
   const contadores = useContadoresMenu(activeRole, !!user?.tambem_aluno, !!user && !viaLicenca);
 
@@ -327,6 +353,23 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     </NavLink>
                   );
                 })}
+            </div>
+          )}
+
+          {trocaDePerfil && (
+            <div className="border-t border-slate-800/80 pt-4">
+              <button
+                type="button"
+                disabled={trocandoPerfil}
+                title={collapsed ? trocaDePerfil : undefined}
+                onClick={alternarPerfil}
+                className={`flex w-full items-center gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5 text-sm font-semibold text-amber-300 transition-colors hover:bg-amber-500/20 disabled:opacity-60 ${
+                  collapsed ? 'justify-center px-0' : ''
+                }`}
+              >
+                <ArrowLeftRight className="w-4 h-4 shrink-0" />
+                {!collapsed && <span className="flex-1 truncate text-left">{trocaDePerfil}</span>}
+              </button>
             </div>
           )}
 

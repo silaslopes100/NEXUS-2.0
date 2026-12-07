@@ -68,6 +68,8 @@ class PostgresAuthRepository:
                    EXISTS (SELECT 1 FROM alunos a WHERE a.usuario_id = u.id AND a.modalidade = 'ead') AS aluno_ead,
                    (SELECT COALESCE(pr.tipo, 'polo') FROM professores pr
                      WHERE pr.usuario_id = u.id LIMIT 1) AS professor_tipo,
+                   EXISTS (SELECT 1 FROM professores pr
+                            WHERE pr.usuario_id = u.id AND pr.status = 'ativo') AS possui_cadastro_professor,
                    (SELECT COALESCE(json_agg(json_build_object('id', e.id::text, 'nome', e.nome) ORDER BY e.nome), '[]'::json)
                       FROM usuario_escolas ue JOIN escolas e ON e.id = ue.escola_id
                      WHERE ue.usuario_id = u.id) AS escolas_extras
@@ -92,6 +94,8 @@ class PostgresAuthRepository:
                    EXISTS (SELECT 1 FROM alunos a WHERE a.usuario_id = u.id AND a.modalidade = 'ead') AS aluno_ead,
                    (SELECT COALESCE(pr.tipo, 'polo') FROM professores pr
                      WHERE pr.usuario_id = u.id LIMIT 1) AS professor_tipo,
+                   EXISTS (SELECT 1 FROM professores pr
+                            WHERE pr.usuario_id = u.id AND pr.status = 'ativo') AS possui_cadastro_professor,
                    (SELECT COALESCE(json_agg(json_build_object('id', e.id::text, 'nome', e.nome) ORDER BY e.nome), '[]'::json)
                       FROM usuario_escolas ue JOIN escolas e ON e.id = ue.escola_id
                      WHERE ue.usuario_id = u.id) AS escolas_extras

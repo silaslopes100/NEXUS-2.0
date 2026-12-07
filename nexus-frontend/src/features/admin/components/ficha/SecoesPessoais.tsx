@@ -5,7 +5,10 @@ import {
 import { PayloadSecao, adminApi } from '@/features/admin/api';
 import { formatCep, formatPhone, onlyDigits } from '@/features/alunos/profileSchema';
 import { lookupAddressByCep } from '@/features/alunos/viacep';
-import { mascaraCpf } from '@/features/admin/components/UsuarioFormModal';
+import { DocumentoFields } from '@/components/forms/DocumentoFields';
+import { PaisSelect } from '@/components/forms/PaisSelect';
+import { DocInternacional, docParaApi, mascaraCpf, textoDocInternacional } from '@/lib/documentos';
+import { noBrasil, nomePais } from '@/lib/paises';
 import { UsuarioFicha } from '@/types/admin';
 import { Campo, DadoItem, SecaoEditavel } from './SecaoEditavel';
 import {
@@ -38,26 +41,37 @@ const SelectUf: React.FC<{ value: string; onChange: (v: string) => void; id?: st
 
 const SecaoIdentificacao: React.FC<Props> = ({ ficha, aoSalvar, salvarSecao }) => {
   const [f, setF] = useState({ nome: '', sobrenome: '', email: '', cpf: '', telefone: '', celular: '' });
+  const [doc, setDoc] = useState<DocInternacional>({});
+  const docTexto = textoDocInternacional(ficha);
   return (
     <SecaoEditavel
       titulo="Identificação"
       icone={<CreditCard className="w-4 h-4" />}
-      aoEditar={() => setF({
-        nome: ficha.nome || '', sobrenome: ficha.sobrenome || '', email: ficha.email || '',
-        cpf: mascaraCpf(ficha.cpf || ''), telefone: formatPhone(ficha.telefone || ''),
-        celular: formatPhone(ficha.celular || ''),
-      })}
+      aoEditar={() => {
+        setF({
+          nome: ficha.nome || '', sobrenome: ficha.sobrenome || '', email: ficha.email || '',
+          cpf: mascaraCpf(ficha.cpf || ''), telefone: formatPhone(ficha.telefone || ''),
+          celular: formatPhone(ficha.celular || ''),
+        });
+        setDoc({
+          doc_internacional_tipo: ficha.doc_internacional_tipo, doc_internacional_numero: ficha.doc_internacional_numero,
+          doc_internacional_pais: ficha.doc_internacional_pais,
+        });
+      }}
       aoSalvar={aoSalvar && (async () => {
         await (salvarSecao || salvarPadrao(ficha.id))('identificacao', {
           nome: f.nome.trim(), sobrenome: f.sobrenome.trim(), email: f.email.trim(),
           cpf: ouNull(onlyDigits(f.cpf)), telefone: ouNull(onlyDigits(f.telefone)), celular: ouNull(onlyDigits(f.celular)),
+          ...docParaApi(doc),
         });
         aoSalvar('Identificação atualizada.');
       })}
       leitura={
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           <DadoItem icon={<Mail className="w-3 h-3" />} label="E-mail" value={vazio(ficha.email)} />
-          <DadoItem icon={<CreditCard className="w-3 h-3" />} label="CPF" value={formatarCpf(ficha.cpf)} />
+          {docTexto && !ficha.cpf
+            ? <DadoItem icon={<CreditCard className="w-3 h-3" />} label="Documento internacional" value={docTexto} />
+            : <DadoItem icon={<CreditCard className="w-3 h-3" />} label="CPF" value={formatarCpf(ficha.cpf)} />}
           <DadoItem icon={<Phone className="w-3 h-3" />} label="Telefone" value={formatarTelefone(ficha.telefone)} />
           <DadoItem icon={<Smartphone className="w-3 h-3" />} label="Celular" value={formatarTelefone(ficha.celular)} />
           <DadoItem icon={<Clock className="w-3 h-3" />} label="Último acesso" value={formatarData(ficha.ultimo_login_em, true)} />
@@ -76,10 +90,8 @@ const SecaoIdentificacao: React.FC<Props> = ({ ficha, aoSalvar, salvarSecao }) =
           <Campo label="E-mail" obrigatorio>
             <input type="email" className={inputCls} required value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} />
           </Campo>
-          <Campo label="CPF">
-            <input className={inputCls} inputMode="numeric" placeholder="000.000.000-00" value={f.cpf}
-              onChange={(e) => setF({ ...f, cpf: mascaraCpf(e.target.value) })} />
-          </Campo>
+          <DocumentoFields className="sm:col-span-2" inputCls={inputCls} labelCls="block text-xs font-semibold text-slate-300 mb-1"
+            cpf={f.cpf} onCpfChange={(cpf) => setF({ ...f, cpf })} doc={doc} onDocChange={setDoc} />
           <Campo label="Telefone">
             <input className={inputCls} inputMode="tel" placeholder="(00) 0000-0000" value={f.telefone}
               onChange={(e) => setF({ ...f, telefone: formatPhone(e.target.value) })} />
@@ -183,18 +195,21 @@ const SecaoEndereco: React.FC<Props> = ({ ficha, aoSalvar, salvarSecao }) => {
   const novo = () => ({
     cep: formatCep(d.cep || ''), logradouro: d.logradouro || '', numero: d.numero || '',
     complemento: d.complemento || '', bairro: d.bairro || '', cidade: d.cidade || '', uf: d.uf || '',
+    pais: d.pais || 'BR',
   });
   const [f, setF] = useState(novo);
+  const brasil = noBrasil(f.pais);
   const [cepStatus, setCepStatus] = useState<{ carregando: boolean; msg: string }>({ carregando: false, msg: '' });
   const controle = useRef<AbortController | null>(null);
 
   useEffect(() => () => controle.current?.abort(), []);
 
   const mudarCep = (valor: string) => {
-    const cep = formatCep(valor);
+    const cep = brasil ? formatCep(valor) : valor.slice(0, 16);
     setF((atual) => ({ ...atual, cep }));
     controle.current?.abort();
     setCepStatus({ carregando: false, msg: '' });
+    if (!brasil) return; // fora do Brasil não há consulta de CEP
     const digitos = onlyDigits(cep);
     if (digitos.length !== 8) return;
     const ctrl = new AbortController();
@@ -218,7 +233,9 @@ const SecaoEndereco: React.FC<Props> = ({ ficha, aoSalvar, salvarSecao }) => {
   };
 
   const linha1 = [d.logradouro, d.numero, d.complemento].filter(Boolean).join(', ');
-  const linha2 = [d.bairro, [d.cidade, d.uf].filter(Boolean).join('/')].filter(Boolean).join(' — ');
+  const linha2 = [
+    d.bairro, [d.cidade, d.uf].filter(Boolean).join('/'), noBrasil(d.pais) ? '' : nomePais(d.pais),
+  ].filter(Boolean).join(' — ');
   return (
     <SecaoEditavel
       titulo="Endereço"
@@ -229,15 +246,16 @@ const SecaoEndereco: React.FC<Props> = ({ ficha, aoSalvar, salvarSecao }) => {
       }}
       aoSalvar={aoSalvar && (async () => {
         await (salvarSecao || salvarPadrao(ficha.id))('endereco', {
-          cep: ouNull(onlyDigits(f.cep)), logradouro: ouNull(f.logradouro), numero: ouNull(f.numero),
+          cep: ouNull(brasil ? onlyDigits(f.cep) : f.cep), logradouro: ouNull(f.logradouro), numero: ouNull(f.numero),
           complemento: ouNull(f.complemento), bairro: ouNull(f.bairro), cidade: ouNull(f.cidade), uf: ouNull(f.uf),
+          pais: f.pais,
         });
         aoSalvar('Endereço atualizado.');
       })}
       leitura={
         linha1 || linha2 || d.cep ? (
           <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-            <DadoItem label="CEP" value={formatarCep(d.cep)} />
+            <DadoItem label={noBrasil(d.pais) ? 'CEP' : 'Código postal'} value={noBrasil(d.pais) ? formatarCep(d.cep) : vazio(d.cep)} />
             <DadoItem label="Endereço" value={linha1 || '—'} className="sm:col-span-3" />
             <DadoItem label="Bairro · cidade" value={linha2 || '—'} className="sm:col-span-4" />
           </div>
@@ -247,9 +265,13 @@ const SecaoEndereco: React.FC<Props> = ({ ficha, aoSalvar, salvarSecao }) => {
       }
       edicao={
         <div className="grid grid-cols-1 sm:grid-cols-6 gap-3">
-          <Campo label="CEP" className="sm:col-span-2">
+          <Campo label="País" className="sm:col-span-6">
+            <PaisSelect className={inputCls} value={f.pais}
+              onChange={(pais) => setF({ ...f, pais, cep: '', uf: '' })} />
+          </Campo>
+          <Campo label={brasil ? 'CEP' : 'Código postal'} className="sm:col-span-2">
             <div className="relative">
-              <input className={inputCls} inputMode="numeric" placeholder="00000-000" value={f.cep}
+              <input className={inputCls} inputMode={brasil ? 'numeric' : 'text'} placeholder={brasil ? '00000-000' : ''} value={f.cep}
                 onChange={(e) => mudarCep(e.target.value)} aria-describedby="cep-status" />
               {cepStatus.carregando && <Loader2 className="w-3.5 h-3.5 animate-spin text-slate-400 absolute right-3 top-2.5" />}
             </div>
@@ -270,8 +292,10 @@ const SecaoEndereco: React.FC<Props> = ({ ficha, aoSalvar, salvarSecao }) => {
           <Campo label="Cidade" className="sm:col-span-1">
             <input className={inputCls} value={f.cidade} onChange={(e) => setF({ ...f, cidade: e.target.value })} />
           </Campo>
-          <Campo label="UF" className="sm:col-span-1">
-            <SelectUf value={f.uf} onChange={(v) => setF({ ...f, uf: v })} />
+          <Campo label={brasil ? 'UF' : 'Estado/Província'} className={brasil ? 'sm:col-span-1' : 'sm:col-span-2'}>
+            {brasil
+              ? <SelectUf value={f.uf} onChange={(v) => setF({ ...f, uf: v })} />
+              : <input className={inputCls} maxLength={60} value={f.uf} onChange={(e) => setF({ ...f, uf: e.target.value })} />}
           </Campo>
         </div>
       }

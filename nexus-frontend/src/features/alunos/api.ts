@@ -1,3 +1,4 @@
+import type { DocInternacional } from '@/lib/documentos';
 import type { PayloadSecao } from '@/features/admin/api';
 import type { SecaoPessoal } from '@/features/admin/components/ficha/SecoesPessoais';
 import { apiClient } from '@/api/client';
@@ -29,10 +30,11 @@ export interface AlunoListResponse {
   offset: number;
 }
 
-export interface AlunoCreatePayload {
+export interface AlunoCreatePayload extends DocInternacional {
   nome: string;
   sobrenome?: string;
-  cpf: string;
+  /** Só dígitos; null com documento internacional. */
+  cpf?: string | null;
   email: string;
   data_nascimento: string;
   modalidade: Modalidade;
