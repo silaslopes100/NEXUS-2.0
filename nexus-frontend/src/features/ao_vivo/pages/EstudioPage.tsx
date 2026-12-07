@@ -21,6 +21,7 @@ import {
   pararStream,
   videoDoStream,
 } from '../studio/fontes';
+import type { ModoFundo } from '../studio/fundoVirtual';
 import { GravacaoLocal, baixarArquivo, nomeDaGravacao } from '../studio/gravacaoLocal';
 import { MixerAudio } from '../studio/mixerAudio';
 import { DocumentoSlides } from '../studio/slides';
@@ -60,6 +61,8 @@ export const EstudioPage: React.FC = () => {
   });
   const [ligadas, setLigadas] = useState({ tela: false, camera: false, microfone: false, telaAudio: false });
   const [versaoMixer, setVersaoMixer] = useState(0);
+  const [fundo, setFundo] = useState<ModoFundo>('nenhum');
+  const [carregandoFundo, setCarregandoFundo] = useState(false);
 
   // Cenas
   const [cena, setCena] = useState<CenaId>(CENAS[0].id);
@@ -177,6 +180,28 @@ export const EstudioPage: React.FC = () => {
       }
     }
     setLigadas((l) => ({ ...l, camera: false }));
+  };
+
+  const onFundo = async (modo: ModoFundo, arquivo?: File) => {
+    setAviso(null);
+    setCarregandoFundo(true);
+    try {
+      let imagem: ImageBitmap | undefined;
+      if (arquivo) {
+        try {
+          imagem = await createImageBitmap(arquivo);
+        } catch {
+          setAviso('Não foi possível abrir essa imagem. Use JPG, PNG ou WebP.');
+          return;
+        }
+      }
+      await compositor.fundoCamera.ativar(modo, imagem);
+      setFundo(modo);
+    } catch {
+      setAviso('Não foi possível carregar o fundo virtual neste navegador.');
+    } finally {
+      setCarregandoFundo(false);
+    }
   };
 
   const onMicrofone = async (ligar: boolean, deviceId?: string) => {
@@ -394,6 +419,9 @@ export const EstudioPage: React.FC = () => {
             onCamera={(l, d) => void onCamera(l, d)}
             onMicrofone={(l, d) => void onMicrofone(l, d)}
             onTela={(l) => void onTela(l)}
+            fundo={fundo}
+            carregandoFundo={carregandoFundo}
+            onFundo={(m, a) => void onFundo(m, a)}
           />
           {mixer && <PainelMixer mixer={mixer} versao={versaoMixer} />}
         </div>
