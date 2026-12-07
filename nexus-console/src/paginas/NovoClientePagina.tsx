@@ -53,7 +53,7 @@ export const NovoClientePagina: React.FC = () => {
         </div>
         <div>
           <label className="rotulo" htmlFor="slug">Identificador</label>
-          <input id="slug" className="campo font-mono" required pattern="[a-z0-9][a-z0-9-]{1,58}[a-z0-9]" value={slug}
+          <input id="slug" className="campo font-mono" required pattern="[a-z0-9][a-z0-9\-]{1,58}[a-z0-9]" value={slug}
             onChange={(e) => { setSlug(e.target.value); setSlugEditado(true); }} />
           <p className="mt-1 text-xs text-slate-500">Letras minúsculas, números e hífens. Sugestão para o INSTALACAO_ID.</p>
         </div>
