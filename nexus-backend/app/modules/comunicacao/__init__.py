@@ -15,6 +15,7 @@ from app.modules.auth.dependencies import get_client_ip, get_current_user, requi
 from app.modules.auth.schemas import UserResponse
 from app.modules.comunicacao.repository import get_comunicacao_repository
 from app.modules.comunicacao.schemas import (
+    FeedPublicoPage,
     PERFIS,
     PERFIS_PUBLICAR,
     AutorOut,
@@ -136,6 +137,13 @@ async def feed_excluir_comentario(comentario_id: str, user: UserResponse = Depen
 # ===========================================================================
 # Feed — publicações
 # ===========================================================================
+
+@router.get("/feed/publico", response_model=FeedPublicoPage)
+async def feed_publico(cursor: Optional[str] = None, limite: int = Query(6, ge=1, le=20),
+                       service: ComunicacaoService = Depends(get_service)):
+    """Página inicial (sem login): posts que o Admin marcou para aparecer lá. Só leitura."""
+    return service.feed_publico(cursor, limite)
+
 
 @router.get("/feed", response_model=FeedPage, dependencies=_logado)
 async def feed_listar(cursor: Optional[str] = None, limite: int = Query(10, ge=1, le=30),

@@ -12,6 +12,7 @@ import { urlArquivo } from '@/lib/uploadDireto';
 import { useInstalacaoStore, useMarca, useModuloAtivo } from '@/stores/instalacaoStore';
 import { LandingConteudo, landingApi } from './api';
 import { ICONES_LANDING } from './icones';
+import { Novidades } from './Novidades';
 
 const CardTurma: React.FC<{ t: TurmaVitrine }> = ({ t }) => {
   const ultimas = t.vagas_restantes != null && t.vagas_restantes > 0 && t.vagas_restantes <= 10;
@@ -78,6 +79,7 @@ const numeroWhatsapp = (texto: string) => (soDigitos(texto).length <= 11 ? `55${
  */
 export const LandingPage: React.FC = () => {
   const vendasEad = useModuloAtivo('ead_vendas');
+  const feedAtivo = useModuloAtivo('comunicacao');
   const usuario = useAuthStore((s) => (s.isAuthenticated ? s.user : null));
   const painel = useAuthStore((s) => s.getDashboardPath());
   // undefined = carregando; null = falhou (a página segue com login e turmas, sem os textos).
@@ -98,6 +100,7 @@ export const LandingPage: React.FC = () => {
   const c = conteudo;
   const fundo = urlArquivo(c?.destaque.imagem?.url);
   const mostrarTurmas = vendasEad && (c?.turmas.mostrar ?? true);
+  const mostrarNovidades = feedAtivo && !!c?.novidades?.mostrar;
   const mostrarSobre = !!c?.sobre.mostrar && !!c.sobre.texto.trim();
   const contato = c?.contato;
   const temContato = !!contato && Object.values(contato).some((v) => v.trim());
@@ -209,6 +212,8 @@ export const LandingPage: React.FC = () => {
           </div>
         </section>
       )}
+
+      {mostrarNovidades && <Novidades titulo={c!.novidades.titulo} subtitulo={c!.novidades.subtitulo} />}
 
       {mostrarSobre && (
         <section id="sobre" className="mx-auto max-w-4xl scroll-mt-20 px-4 py-16">

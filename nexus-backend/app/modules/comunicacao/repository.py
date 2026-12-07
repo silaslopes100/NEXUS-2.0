@@ -42,7 +42,8 @@ def _arr(valores: Optional[Sequence[str]]) -> Optional[List[str]]:
 _POST_VISIVEL = """
     p.excluido_em IS NULL AND (
         %(admin)s OR p.autor_id = %(me)s::uuid OR (
-            (p.publico_perfis IS NULL OR %(perfil)s = ANY(p.publico_perfis)
+            p.destino <> 'pagina_inicial'
+            AND (p.publico_perfis IS NULL OR %(perfil)s = ANY(p.publico_perfis)
              OR (%(tambem_aluno)s AND 'aluno' = ANY(p.publico_perfis)))
             AND (p.polo_id IS NULL OR p.polo_id = %(polo)s::uuid)
             AND (p.escola_id IS NULL OR p.escola_id = %(escola)s::uuid)
@@ -164,6 +165,23 @@ class PostgresComunicacaoRepository:
             )
             return [_limpar(r) for r in cur.fetchall()]
 
+    def listar_posts_publicos(self, cursor: Optional[Tuple[int, datetime, str]], limite: int) -> List[Dict[str, Any]]:
+        """Posts da página inicial (sem login): só o necessário para exibir, nada de curtidas ou comentários."""
+        params: Dict[str, Any] = {"lim": limite}
+        filtro_cursor = ""
+        if cursor:
+            filtro_cursor = "AND (p.fixado::int, p.criado_em, p.id) < (%(cf)s, %(cc)s, %(ci)s::uuid)"
+            params.update(cf=cursor[0], cc=cursor[1], ci=cursor[2])
+        with get_db_cursor() as cur:
+            cur.execute(
+                f"""SELECT p.id, p.conteudo_html, p.fixado, p.criado_em, {_NOME.format(a='au')} AS autor_nome
+                      FROM feed_publicacoes p JOIN usuarios au ON au.id = p.autor_id
+                     WHERE p.excluido_em IS NULL AND p.destino <> 'feed' {filtro_cursor}
+                     ORDER BY p.fixado DESC, p.criado_em DESC, p.id DESC LIMIT %(lim)s""",
+                params,
+            )
+            return [_limpar(r) for r in cur.fetchall()]
+
     def get_post(self, post_id: str, ctx: Contexto) -> Optional[Dict[str, Any]]:
         """Post visível para o contexto (None se não existe, foi excluído ou está fora do público)."""
         if not uuid_valido(post_id):
@@ -210,10 +228,10 @@ class PostgresComunicacaoRepository:
         with get_db_cursor() as cur:
             cur.execute(
                 """INSERT INTO feed_publicacoes (autor_id, conteudo_html, conteudo_texto, publico_perfis, polo_id,
-                                                 escola_id, permite_comentarios)
-                   VALUES (%s, %s, %s, %s::text[], %s, %s, %s) RETURNING id""",
+                                                 escola_id, permite_comentarios, destino)
+                   VALUES (%s, %s, %s, %s::text[], %s, %s, %s, %s) RETURNING id""",
                 (dados["autor_id"], dados["conteudo_html"], dados["conteudo_texto"], _arr(dados["publico_perfis"]),
-                 dados["polo_id"], dados["escola_id"], dados["permite_comentarios"]),
+                 dados["polo_id"], dados["escola_id"], dados["permite_comentarios"], dados["destino"]),
             )
             post_id = str(cur.fetchone()["id"])
             self._gravar_anexos(cur, post_id, midias, links)
@@ -227,10 +245,11 @@ class PostgresComunicacaoRepository:
             antigos = {r["storage_key"]: r["url"] for r in cur.fetchall()}
             cur.execute(
                 """UPDATE feed_publicacoes SET conteudo_html = %s, conteudo_texto = %s, publico_perfis = %s::text[],
-                          polo_id = %s, escola_id = %s, permite_comentarios = %s, editado = true, atualizado_em = now()
+                          polo_id = %s, escola_id = %s, permite_comentarios = %s, destino = %s, editado = true,
+                          atualizado_em = now()
                     WHERE id = %s""",
                 (dados["conteudo_html"], dados["conteudo_texto"], _arr(dados["publico_perfis"]), dados["polo_id"],
-                 dados["escola_id"], dados["permite_comentarios"], post_id),
+                 dados["escola_id"], dados["permite_comentarios"], dados["destino"], post_id),
             )
             cur.execute("DELETE FROM feed_midias WHERE post_id = %s", (post_id,))
             cur.execute("DELETE FROM feed_links WHERE post_id = %s", (post_id,))
