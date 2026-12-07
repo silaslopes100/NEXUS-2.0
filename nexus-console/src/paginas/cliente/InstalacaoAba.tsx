@@ -60,7 +60,7 @@ export const InstalacaoAba: React.FC<{ cliente: Cliente; aoSalvar: (c: Cliente) 
       <form onSubmit={salvar} className="cartao space-y-4">
         <div>
           <label className="rotulo" htmlFor="iid">INSTALACAO_ID</label>
-          <input id="iid" className="campo font-mono" required pattern="[a-z0-9][a-z0-9-]{1,58}[a-z0-9]" value={instalacaoId}
+          <input id="iid" className="campo font-mono" required pattern="[a-z0-9][a-z0-9\-]{1,58}[a-z0-9]" value={instalacaoId}
             onChange={(e) => setInstalacaoId(e.target.value)} />
           <p className="mt-1 text-xs text-slate-500">O mesmo valor configurado na variável INSTALACAO_ID da API do cliente.</p>
         </div>
