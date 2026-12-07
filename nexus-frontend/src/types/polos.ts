@@ -1,11 +1,17 @@
+import type { DocInternacional } from '@/lib/documentos';
+
 export interface EnderecoCompleto {
   logradouro?: string;
   numero?: string;
   complemento?: string;
   bairro?: string;
   cidade?: string;
+  /** UF no Brasil; estado/província no exterior. */
   estado?: string;
+  /** CEP no Brasil; código postal livre no exterior. */
   cep?: string;
+  /** ISO 3166-1 alfa-2; BR quando ausente. */
+  pais?: string;
 }
 
 export interface PoloItem {
@@ -36,6 +42,7 @@ export interface EscolaItem {
   secretario_id?: string;
   secretario_nome?: string;
   secretario_cpf?: string;
+  secretario_doc?: DocInternacional | null;
   secretario_email?: string;
   endereco: EnderecoCompleto;
   status: string;
@@ -63,7 +70,9 @@ export interface EscolaCreatePayload {
   endereco?: EnderecoCompleto;
   secretario_usuario_id?: string;
   secretario_nome: string;
+  /** CPF ou, para estrangeiro, secretario_doc. */
   secretario_cpf: string;
+  secretario_doc?: DocInternacional | null;
   secretario_email: string;
   secretario_senha: string;
 }
@@ -154,6 +163,7 @@ export interface EscolaUpdatePayload {
   secretario_id?: string;         // ID do usuário (perfil Escola) a ser vinculado
   secretario_nome?: string;
   secretario_cpf?: string;
+  secretario_doc?: DocInternacional | null;
   secretario_email?: string;
   secretario_senha?: string;
   status?: string;

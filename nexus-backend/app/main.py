@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
+from psycopg2.errors import UniqueViolation
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import settings
@@ -62,6 +64,21 @@ app = FastAPI(
     version="2.0.0",
     lifespan=lifespan,
 )
+
+# Documento repetido entre usuários: o índice único do banco é a garantia (vale em todos os cadastros).
+_UNICOS_USUARIO = {
+    "uq_usuarios_doc_internacional": "Este documento internacional já está cadastrado.",
+    "uq_usuarios_cpf": "O CPF informado já está cadastrado.",
+}
+
+
+@app.exception_handler(UniqueViolation)
+async def _documento_repetido(request: Request, exc: UniqueViolation):
+    mensagem = _UNICOS_USUARIO.get(getattr(exc.diag, "constraint_name", None) or "")
+    if mensagem is None:
+        raise exc
+    return JSONResponse(status_code=409, content={"detail": mensagem})
+
 
 # Módulos desligados nesta instalação respondem 404. Registrado antes do CORS para que o CORS
 # (middleware externo) também cubra essas respostas e continue tratando o preflight.

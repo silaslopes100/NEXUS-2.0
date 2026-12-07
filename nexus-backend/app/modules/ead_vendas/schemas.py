@@ -4,7 +4,9 @@ from __future__ import annotations
 from datetime import date, datetime
 from typing import List, Literal, Optional
 
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, EmailStr, Field, field_validator
+
+from app.core.documentos import DocumentoInternacional, documento_valido, normalizar_documento
 
 # Estado da disciplina na loja do aluno.
 # "bolsa" = bolsista com a disciplina liberada sem custo; "encerrada" = bolsista com o prazo vencido.
@@ -52,12 +54,12 @@ class TurmaVitrineDetalheOut(TurmaVitrineOut):
     disciplinas: List[DisciplinaVitrineOut] = Field(default_factory=list)
 
 
-class InscricaoIn(BaseModel):
+class InscricaoIn(DocumentoInternacional):
     turma_id: str
     nome: str = Field(min_length=2, max_length=120)
     sobrenome: str = Field(min_length=1, max_length=160)
     email: EmailStr
-    cpf: str = Field(min_length=11, max_length=18)
+    cpf: Optional[str] = Field(default=None, max_length=18)  # ou documento internacional
     celular: str = Field(min_length=10, max_length=20)
     data_nascimento: date
     senha: str = Field(min_length=8, max_length=128)
@@ -87,6 +89,7 @@ class EnderecoOut(BaseModel):
     bairro: Optional[str] = None
     cidade: Optional[str] = None
     uf: Optional[str] = None
+    pais: str = "BR"
 
 
 class DisciplinaLojaOut(BaseModel):
@@ -125,6 +128,7 @@ class LojaOut(BaseModel):
     turmas: List[TurmaLojaOut] = Field(default_factory=list)
     outras_turmas: List[TurmaVitrineOut] = Field(default_factory=list)
     endereco: EnderecoOut = Field(default_factory=EnderecoOut)
+    tem_cpf: bool = True  # False: o checkout pede um responsável pelo pagamento
 
 
 class CheckoutIn(BaseModel):
@@ -133,7 +137,26 @@ class CheckoutIn(BaseModel):
     com_livro: bool = False
     meio: Literal["PIX", "BOLETO"] = "PIX"
     endereco: Optional[EnderecoIn] = None
+    # Aluno sem CPF (estrangeiro): quem paga informa CPF/CNPJ. Usado só na cobrança, não é salvo.
+    responsavel_pagamento: Optional["ResponsavelPagamentoIn"] = None
     cupom: Optional[str] = Field(default=None, max_length=40)
+
+
+class ResponsavelPagamentoIn(BaseModel):
+    nome: str = Field(min_length=2, max_length=255)
+    documento: str = Field(description="CPF ou CNPJ (com ou sem máscara)")
+    email: EmailStr
+    endereco: EnderecoIn  # brasileiro: o boleto exige
+
+    @field_validator("documento")
+    @classmethod
+    def _documento(cls, v: str) -> str:
+        if not documento_valido(v):
+            raise ValueError("CPF/CNPJ do responsável inválido")
+        return normalizar_documento(v)
+
+
+CheckoutIn.model_rebuild()
 
 
 class CupomLojaIn(BaseModel):

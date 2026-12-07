@@ -1,3 +1,5 @@
+import { DocInternacional, docParaApi, mascaraCpf } from '@/lib/documentos';
+import { DocumentoFields } from '@/components/forms/DocumentoFields';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   UserPlus,
@@ -45,13 +47,7 @@ export const PERMISSOES_LABELS: Record<string, { label: string; desc: string }> 
 
 const DEFAULT_PERMISSOES = ['p_cadastro', 'p_edicao', 'p_matriculas', 'p_academico', 'p_chat'];
 
-export function mascaraCpf(valor: string): string {
-  const d = valor.replace(/\D/g, '').slice(0, 11);
-  return d
-    .replace(/^(\d{3})(\d)/, '$1.$2')
-    .replace(/^(\d{3})\.(\d{3})(\d)/, '$1.$2.$3')
-    .replace(/\.(\d{3})(\d{1,2})$/, '.$1-$2');
-}
+export { mascaraCpf };
 
 function gerarSenhaForte(): string {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789@#%&*';
@@ -91,6 +87,7 @@ export const UsuarioFormModal: React.FC<UsuarioFormModalProps> = ({
 
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [doc, setDoc] = useState<DocInternacional>({});
 
   const perfilAtivo = usePerfilAtivoFn();
   const presencial = useModuloAtivo('presencial');
@@ -108,6 +105,11 @@ export const UsuarioFormModal: React.FC<UsuarioFormModalProps> = ({
   useEffect(() => {
     if (!open) return;
     setError(null);
+    setDoc(editingUser ? {
+      doc_internacional_tipo: editingUser.doc_internacional_tipo,
+      doc_internacional_numero: editingUser.doc_internacional_numero,
+      doc_internacional_pais: editingUser.doc_internacional_pais,
+    } : {});
     if (editingUser) {
       setFormData({
         nome: editingUser.nome || '',
@@ -249,6 +251,7 @@ export const UsuarioFormModal: React.FC<UsuarioFormModalProps> = ({
           sobrenome: formData.sobrenome,
           email: formData.email,
           cpf: cpfDigits || undefined,
+          ...docParaApi(doc),
           perfil_nome: formData.perfil_nome,
           status: formData.status,
           telefone: formData.telefone || undefined,
@@ -271,6 +274,7 @@ export const UsuarioFormModal: React.FC<UsuarioFormModalProps> = ({
           sobrenome: formData.sobrenome,
           email: formData.email,
           cpf: cpfDigits || undefined,
+          ...docParaApi(doc),
           senha: formData.senha,
           perfil_nome: formData.perfil_nome,
           status: formData.status,
@@ -358,17 +362,12 @@ export const UsuarioFormModal: React.FC<UsuarioFormModalProps> = ({
                     placeholder="exemplo@nexus.com.br"
                   />
                 </div>
-                <div className="space-y-1">
-                  <label className="text-xs font-semibold text-slate-300">CPF</label>
-                  <input
-                    type="text"
-                    value={formData.cpf}
-                    onChange={(e) => setFormData({ ...formData, cpf: mascaraCpf(e.target.value) })}
-                    className={inputCls}
-                    placeholder="000.000.000-00"
-                    maxLength={14}
-                  />
-                </div>
+                <DocumentoFields
+                  key={`${editingUser?.id ?? 'novo'}-${open}`}
+                  className="sm:col-span-2" inputCls={inputCls} labelCls="block text-xs font-semibold text-slate-300 mb-1"
+                  cpf={formData.cpf} onCpfChange={(cpf) => setFormData({ ...formData, cpf })}
+                  doc={doc} onDocChange={setDoc}
+                />
                 <div className="space-y-1">
                   <label className="text-xs font-semibold text-slate-300">Telefone</label>
                   <input

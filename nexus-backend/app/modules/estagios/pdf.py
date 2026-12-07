@@ -6,6 +6,7 @@ from typing import Any, Dict
 
 from fpdf import FPDF
 
+from app.core.documentos import documento_exibicao
 from app.core.marca import cabecalho_institucional, marca
 from app.modules.financeiro.exportacao import latin1
 
@@ -52,8 +53,9 @@ def gerar_comprovante(submissao: Dict[str, Any], etapa_titulo: str) -> bytes:
     identificacao = []
     if aluno.get("numero_matricula"):
         identificacao.append(f"matrícula {aluno['numero_matricula']}")
-    if aluno.get("cpf"):
-        identificacao.append(f"CPF {aluno['cpf']}")
+    documento = documento_exibicao(aluno)
+    if documento:
+        identificacao.append(documento)
     unidade = " / ".join(x for x in (aluno.get("polo_nome"), aluno.get("escola_nome")) if x)
     texto = (
         f"Declaramos, para os devidos fins, que {nome}"

@@ -5,6 +5,8 @@ from datetime import date, datetime
 from typing import Any, Dict, List, Optional
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, model_validator
 
+from app.core.documentos import DocumentoInternacional
+
 from app.modules.admin.ficha_schemas import (
     DadosCadastraisFicha,
     TransferenciaPendenteFicha,
@@ -185,7 +187,7 @@ class PermissaoItemResponse(BaseModel):
 
 # ---------- Gestão de Usuários ----------
 
-class UsuarioCreateRequest(BaseModel):
+class UsuarioCreateRequest(DocumentoInternacional):
     nome: str = Field(min_length=1, description="Nome do usuário")
     sobrenome: Optional[str] = ""
     email: EmailStr
@@ -206,7 +208,7 @@ class UsuarioCreateRequest(BaseModel):
     )
 
 
-class UsuarioUpdateRequest(BaseModel):
+class UsuarioUpdateRequest(DocumentoInternacional):
     nome: Optional[str] = None
     sobrenome: Optional[str] = None
     email: Optional[EmailStr] = None
@@ -241,6 +243,9 @@ class UsuarioAdminResponse(BaseModel):
     sobrenome: Optional[str] = ""
     email: Optional[str] = None
     cpf: Optional[str] = None
+    doc_internacional_tipo: Optional[str] = None
+    doc_internacional_numero: Optional[str] = None
+    doc_internacional_pais: Optional[str] = None
     telefone: Optional[str] = None
     celular: Optional[str] = None
     foto_url: Optional[str] = None

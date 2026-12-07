@@ -22,6 +22,9 @@ import { EscolaEditModal } from '@/features/polos_escolas/components/EscolaEditM
 import { PoloEditModal } from '@/features/polos_escolas/components/PoloEditModal';
 import { SecretarioEscolaFields } from '@/features/polos_escolas/components/SecretarioEscolaFields';
 import { polosEscolasApi } from '@/features/polos_escolas/api';
+import { textoDocInternacional } from '@/lib/documentos';
+import { PaisSelect } from '@/components/forms/PaisSelect';
+import { rotuloCampoEndereco } from '@/lib/paises';
 import { useCepAddress } from '@/features/polos_escolas/useCepAddress';
 import {
   EscolaCreatePayload,
@@ -117,6 +120,7 @@ export const EscolasPage: React.FC = () => {
   const { changeAddress, lookup: cepLookup } = useCepAddress(
     (update) => setForm((current) => ({ ...current, endereco: update(current.endereco || {}) })),
     createOpen ? 'escola' : null,
+    form.endereco?.pais,
   );
   const [selectedSchool, setSelectedSchool] = useState<EscolaItem | null>(null);
   const [summary, setSummary] = useState<ResumoOperacionalEscola | null>(null);
@@ -500,7 +504,7 @@ export const EscolasPage: React.FC = () => {
                   <div className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
                     <div><span className="block text-xs uppercase text-slate-500">Polo</span><span className="text-slate-200">{poloNome(selectedSchool) || 'Sem polo vinculado'}</span></div>
                     <div><span className="block text-xs uppercase text-slate-500">Responsável</span><span className="text-slate-200">{selectedSchool.secretario_nome || '—'}</span></div>
-                    <div><span className="block text-xs uppercase text-slate-500">CPF</span><span className="text-slate-200">{selectedSchool.secretario_cpf || '—'}</span></div>
+                    <div><span className="block text-xs uppercase text-slate-500">{selectedSchool.secretario_cpf || !selectedSchool.secretario_doc?.doc_internacional_numero ? 'CPF' : 'Documento'}</span><span className="text-slate-200">{selectedSchool.secretario_cpf || textoDocInternacional(selectedSchool.secretario_doc) || '—'}</span></div>
                     <div><span className="block text-xs uppercase text-slate-500">E-mail</span><span className="text-slate-200">{selectedSchool.secretario_email || '—'}</span></div>
                     <div className="flex items-center gap-1 text-slate-200 sm:col-span-2"><MapPin size={14} className="text-slate-500" />{[address?.logradouro, address?.numero, address?.complemento, address?.bairro, address?.cidade, address?.estado, address?.cep].filter(Boolean).join(', ') || 'Endereço não informado'}</div>
                   </div>
@@ -594,7 +598,8 @@ export const EscolasPage: React.FC = () => {
             <input required minLength={2} className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-white" placeholder="Nome da escola" value={form.nome} onChange={(event) => setForm({ ...form, nome: event.target.value })} />
             {isAdmin && <select required className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-white" value={form.polo_id} onChange={(event) => setForm({ ...form, polo_id: event.target.value, secretario_usuario_id: '' })}><option value="">Selecione o polo</option>{poles.map((polo) => <option key={polo.id} value={polo.id}>{polo.nome}</option>)}</select>}
             <div className="grid gap-3 sm:grid-cols-2">
-              {(['cep', 'logradouro', 'numero', 'complemento', 'bairro', 'cidade', 'estado'] as const).map((field) => <input key={field} className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-white" placeholder={field[0].toUpperCase() + field.slice(1)} value={form.endereco?.[field] || ''} onChange={(event) => changeAddress(field, event.target.value)} />)}
+              <PaisSelect aria-label="País" className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-white sm:col-span-2" value={form.endereco?.pais} onChange={(pais) => changeAddress('pais', pais)} />
+              {(['cep', 'logradouro', 'numero', 'complemento', 'bairro', 'cidade', 'estado'] as const).map((field) => <input key={field} className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-white" placeholder={rotuloCampoEndereco(field, form.endereco?.pais)} value={form.endereco?.[field] || ''} onChange={(event) => changeAddress(field, event.target.value)} />)}
             </div>
             {cepLookup.message && <p role={cepLookup.status === 'error' ? 'alert' : 'status'} className={`text-xs ${cepLookup.status === 'error' ? 'text-red-300' : 'text-slate-400'}`}>{cepLookup.message}</p>}
             <SecretarioEscolaFields poloId={form.polo_id} values={form} onChange={(update) => setForm((current) => ({ ...current, ...update }))} />

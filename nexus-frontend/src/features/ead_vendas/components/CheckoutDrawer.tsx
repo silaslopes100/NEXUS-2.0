@@ -4,6 +4,7 @@ import { mensagemErro } from '@/features/comunicacao/api';
 import { urlArquivo } from '@/lib/uploadDireto';
 import { lookupAddressByCep } from '@/features/alunos/viacep';
 import { useModuloAtivo } from '@/stores/instalacaoStore';
+import { noBrasil } from '@/lib/paises';
 import { CupomAplicado, DisciplinaLoja, Endereco, PedidoAluno, TurmaLoja, brl, lojaApi } from '../api';
 import { PagamentoPainel } from './PagamentoPainel';
 
@@ -15,6 +16,8 @@ interface Props {
   turma: TurmaLoja;
   disciplina: DisciplinaLoja;
   endereco: Endereco;
+  /** false: aluno sem CPF; pede um responsável pelo pagamento (CPF/CNPJ). */
+  temCpf?: boolean;
   /** Pedido em aberto já existente: abre direto no pagamento. */
   pedidoInicial?: PedidoAluno | null;
   onFechar: () => void;
@@ -22,10 +25,14 @@ interface Props {
 }
 
 /** Checkout de uma disciplina EAD: upsell do livro, endereço, Pix ou boleto e o pagamento. */
-export const CheckoutDrawer: React.FC<Props> = ({ turma, disciplina: d, endereco, pedidoInicial, onFechar, onMudou }) => {
+export const CheckoutDrawer: React.FC<Props> = ({ turma, disciplina: d, endereco, temCpf = true, pedidoInicial, onFechar, onMudou }) => {
   const [comLivro, setComLivro] = useState(false);
   const [meio, setMeio] = useState<'PIX' | 'BOLETO'>('PIX');
   const [end, setEnd] = useState<Endereco>({ ...endereco });
+  const [resp, setResp] = useState({ nome: '', documento: '', email: '' });
+  const [respEnd, setRespEnd] = useState<Endereco>({});
+  // Fora do Brasil o material é feito por gráfica local: só a licença é vendida.
+  const livroPermitido = d.livro_disponivel && noBrasil(endereco.pais);
   const [buscandoCep, setBuscandoCep] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
@@ -59,15 +66,19 @@ export const CheckoutDrawer: React.FC<Props> = ({ turma, disciplina: d, endereco
     if (codigoAplicado) void aplicarCupom(codigoAplicado);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [comLivro]);
-  const enderecoOk = !!(end.cep && end.logradouro && end.numero && end.cidade && end.uf);
+  const completo = (e: Endereco) => !!(e.cep && e.logradouro && e.numero && e.cidade && e.uf);
+  const enderecoOk = completo(end);
+  const respDoc = resp.documento.replace(/\D/g, '');
+  const respOk = temCpf || (resp.nome.trim().length >= 2 && /\S+@\S+\.\S+/.test(resp.email)
+    && (respDoc.length === 11 || respDoc.length === 14) && completo(respEnd));
 
-  const buscarCep = async (cep: string) => {
+  const buscarCep = async (cep: string, setE: React.Dispatch<React.SetStateAction<Endereco>>) => {
     const digitos = cep.replace(/\D/g, '');
     if (digitos.length !== 8) return;
     setBuscandoCep(true);
     try {
       const a = await lookupAddressByCep(digitos, new AbortController().signal);
-      setEnd((e) => ({ ...e, logradouro: a.logradouro || e.logradouro, bairro: a.bairro || e.bairro, cidade: a.cidade || e.cidade, uf: a.uf || e.uf }));
+      setE((e) => ({ ...e, logradouro: a.logradouro || e.logradouro, bairro: a.bairro || e.bairro, cidade: a.cidade || e.cidade, uf: a.uf || e.uf }));
     } catch {
       /* preenchimento manual */
     } finally {
@@ -82,6 +93,7 @@ export const CheckoutDrawer: React.FC<Props> = ({ turma, disciplina: d, endereco
       const p = await lojaApi.checkout({
         disciplina_id: d.id, turma_id: turma.id, com_livro: comLivro, meio,
         endereco: comLivro ? end : null, cupom: cupom?.codigo ?? null,
+        responsavel_pagamento: temCpf ? null : { ...resp, documento: respDoc, endereco: respEnd },
       });
       setPedido(p);
       onMudou();
@@ -93,7 +105,26 @@ export const CheckoutDrawer: React.FC<Props> = ({ turma, disciplina: d, endereco
   };
 
   const atualizado = useCallback((p: PedidoAluno) => { setPedido(p); onMudou(); }, [onMudou]);
-  const setCampo = (k: keyof Endereco) => (e: React.ChangeEvent<HTMLInputElement>) => setEnd((x) => ({ ...x, [k]: e.target.value }));
+  const camposEndereco = (v: Endereco, setE: React.Dispatch<React.SetStateAction<Endereco>>) => {
+    const setCampo = (k: keyof Endereco) => (e: React.ChangeEvent<HTMLInputElement>) => setE((x) => ({ ...x, [k]: e.target.value }));
+    return (
+      <div className="grid grid-cols-3 gap-2 sm:gap-3">
+        <label className="col-span-1">
+          <span className={rotulo}>CEP</span>
+          <span className="relative block">
+            <input value={v.cep ?? ''} onChange={setCampo('cep')} onBlur={(e) => void buscarCep(e.target.value, setE)} className={campo} inputMode="numeric" maxLength={9} />
+            {buscandoCep && <Loader2 size={14} className="absolute right-3 top-3 animate-spin text-slate-400" />}
+          </span>
+        </label>
+        <label className="col-span-2"><span className={rotulo}>Rua</span><input value={v.logradouro ?? ''} onChange={setCampo('logradouro')} className={campo} /></label>
+        <label><span className={rotulo}>Número</span><input value={v.numero ?? ''} onChange={setCampo('numero')} className={campo} /></label>
+        <label className="col-span-2"><span className={rotulo}>Complemento</span><input value={v.complemento ?? ''} onChange={setCampo('complemento')} className={campo} /></label>
+        <label className="col-span-3"><span className={rotulo}>Bairro</span><input value={v.bairro ?? ''} onChange={setCampo('bairro')} className={campo} /></label>
+        <label className="col-span-2"><span className={rotulo}>Cidade</span><input value={v.cidade ?? ''} onChange={setCampo('cidade')} className={campo} /></label>
+        <label><span className={rotulo}>UF</span><input value={v.uf ?? ''} onChange={(e) => setE((x) => ({ ...x, uf: e.target.value.toUpperCase() }))} maxLength={2} className={campo} /></label>
+      </div>
+    );
+  };
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-black/60" onMouseDown={onFechar}>
@@ -144,21 +175,22 @@ export const CheckoutDrawer: React.FC<Props> = ({ turma, disciplina: d, endereco
               {comLivro && (
                 <section className="space-y-3 rounded-2xl border border-slate-800 p-4">
                   <p className="text-sm font-bold text-white">Endereço de entrega</p>
-                  <div className="grid grid-cols-3 gap-2 sm:gap-3">
-                    <label className="col-span-1">
-                      <span className={rotulo}>CEP</span>
-                      <span className="relative block">
-                        <input value={end.cep ?? ''} onChange={setCampo('cep')} onBlur={(e) => void buscarCep(e.target.value)} className={campo} inputMode="numeric" maxLength={9} />
-                        {buscandoCep && <Loader2 size={14} className="absolute right-3 top-3 animate-spin text-slate-400" />}
-                      </span>
-                    </label>
-                    <label className="col-span-2"><span className={rotulo}>Rua</span><input value={end.logradouro ?? ''} onChange={setCampo('logradouro')} className={campo} /></label>
-                    <label><span className={rotulo}>Número</span><input value={end.numero ?? ''} onChange={setCampo('numero')} className={campo} /></label>
-                    <label className="col-span-2"><span className={rotulo}>Complemento</span><input value={end.complemento ?? ''} onChange={setCampo('complemento')} className={campo} /></label>
-                    <label className="col-span-3"><span className={rotulo}>Bairro</span><input value={end.bairro ?? ''} onChange={setCampo('bairro')} className={campo} /></label>
-                    <label className="col-span-2"><span className={rotulo}>Cidade</span><input value={end.cidade ?? ''} onChange={setCampo('cidade')} className={campo} /></label>
-                    <label><span className={rotulo}>UF</span><input value={end.uf ?? ''} onChange={(e) => setEnd((x) => ({ ...x, uf: e.target.value.toUpperCase() }))} maxLength={2} className={campo} /></label>
+                  {camposEndereco(end, setEnd)}
+                </section>
+              )}
+
+              {!temCpf && (
+                <section className="space-y-3 rounded-2xl border border-slate-800 p-4">
+                  <div>
+                    <p className="text-sm font-bold text-white">Responsável pelo pagamento</p>
+                    <p className="text-[11px] text-slate-400">Seu cadastro não tem CPF. A cobrança sai no nome de quem paga (CPF ou CNPJ); esses dados não são salvos.</p>
                   </div>
+                  <div className="grid grid-cols-2 gap-2 sm:gap-3">
+                    <label className="col-span-2"><span className={rotulo}>Nome</span><input value={resp.nome} onChange={(e) => setResp((r) => ({ ...r, nome: e.target.value }))} className={campo} /></label>
+                    <label><span className={rotulo}>CPF ou CNPJ</span><input value={resp.documento} onChange={(e) => setResp((r) => ({ ...r, documento: e.target.value }))} className={campo} inputMode="numeric" maxLength={18} /></label>
+                    <label><span className={rotulo}>E-mail</span><input type="email" value={resp.email} onChange={(e) => setResp((r) => ({ ...r, email: e.target.value }))} className={campo} /></label>
+                  </div>
+                  {camposEndereco(respEnd, setRespEnd)}
                 </section>
               )}
 
@@ -169,7 +201,12 @@ export const CheckoutDrawer: React.FC<Props> = ({ turma, disciplina: d, endereco
 
         {!pedido && (
           <footer className="space-y-3 border-t border-slate-800 px-4 pt-4 pb-safe-4 sm:px-6">
-            {d.livro_disponivel && (
+            {d.livro_disponivel && !livroPermitido && (
+              <p className="rounded-xl border border-slate-800 p-3 text-[11px] text-slate-400">
+                Fora do Brasil o material é produzido por gráfica local; só a licença é enviada.
+              </p>
+            )}
+            {livroPermitido && (
               <button type="button" onClick={() => setComLivro((v) => !v)}
                 className={`flex w-full items-center gap-3 rounded-2xl border-2 p-3 text-left transition ${comLivro ? 'border-nexus-yellow bg-nexus-yellow/10' : 'border-dashed border-nexus-yellow/40 hover:border-nexus-yellow'}`}>
                 <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border ${comLivro ? 'border-nexus-yellow bg-nexus-yellow text-ink' : 'border-slate-600'}`}>
@@ -214,7 +251,7 @@ export const CheckoutDrawer: React.FC<Props> = ({ turma, disciplina: d, endereco
               )}
               <div className="flex justify-between border-t border-slate-800 pt-2 text-base font-extrabold text-white"><span>Total</span><span>{brl(total)}</span></div>
             </div>
-            <button type="button" onClick={() => void pagar()} disabled={enviando || (comLivro && !enderecoOk)}
+            <button type="button" onClick={() => void pagar()} disabled={enviando || (comLivro && !enderecoOk) || !respOk}
               className="flex w-full items-center justify-center gap-2 rounded-2xl bg-nexus-yellow py-4 text-sm font-extrabold text-ink hover:bg-nexus-yellow-hover disabled:opacity-50">
               {enviando && <Loader2 size={16} className="animate-spin" />} Gerar {meio === 'PIX' ? 'Pix' : 'boleto'} de {brl(total)}
             </button>

@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { polosEscolasApi } from '@/features/polos_escolas/api';
 import { EscolaCreatePayload } from '@/types/polos';
+import { DocumentoFields } from '@/components/forms/DocumentoFields';
 
 type SecretarioFields = Pick<EscolaCreatePayload,
-  'secretario_usuario_id' | 'secretario_nome' | 'secretario_cpf' | 'secretario_email' | 'secretario_senha'>;
+  'secretario_usuario_id' | 'secretario_nome' | 'secretario_cpf' | 'secretario_doc' | 'secretario_email' | 'secretario_senha'>;
 
 interface UsuarioEscola {
   id: string;
@@ -121,9 +122,13 @@ export const SecretarioEscolaFields: React.FC<Props> = ({ poloId, values, onChan
       ) : (
         <div className="grid gap-3 sm:grid-cols-2">
           <input required className={inputClass} placeholder="Nome" value={values.secretario_nome} onChange={(event) => onChange({ secretario_nome: event.target.value })} />
-          <input required minLength={11} className={inputClass} placeholder="CPF" value={values.secretario_cpf} onChange={(event) => onChange({ secretario_cpf: event.target.value })} />
           <input required type="email" className={inputClass} placeholder="E-mail" value={values.secretario_email} onChange={(event) => onChange({ secretario_email: event.target.value })} />
           <input required minLength={8} type="password" className={inputClass} placeholder="Senha inicial" value={values.secretario_senha} onChange={(event) => onChange({ secretario_senha: event.target.value })} />
+          <DocumentoFields
+            obrigatorio className="sm:col-span-2" inputCls={inputClass} labelCls="mb-1 block text-xs text-slate-400"
+            cpf={values.secretario_cpf} onCpfChange={(cpf) => onChange({ secretario_cpf: cpf })}
+            doc={values.secretario_doc || {}} onDocChange={(doc) => onChange({ secretario_doc: doc })}
+          />
         </div>
       )}
     </div>

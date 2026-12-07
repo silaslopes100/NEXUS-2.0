@@ -17,8 +17,8 @@ from app.core.security import (
     verify_password,
 )
 from app.modules.auth.repository import AuthRepositoryInterface, get_auth_repository
-from app.modules.auth.roles import perfil_canonico
-from app.modules.instalacao.acesso import exigir_perfil_disponivel
+from app.modules.auth.roles import PERFIS_TAMBEM_PROFESSOR, perfil_canonico
+from app.modules.instalacao.acesso import exigir_perfil_disponivel, perfil_disponivel
 from app.modules.auth.schemas import (
     LoginResponse,
     PerfilResponse,
@@ -86,6 +86,12 @@ class AuthService:
             ),
             escolas_extras=escolas_extras,
             tambem_escola=perfil_canonico(user_data.get("perfil_nome")) == "polo" and bool(escolas_extras),
+            tambem_professor=(
+                perfil_canonico(user_data.get("perfil_nome")) in PERFIS_TAMBEM_PROFESSOR
+                and bool(user_data.get("possui_cadastro_professor"))
+                and perfil_disponivel("professor")
+            ),
+            perfil_principal=user_data.get("perfil_principal"),
         )
 
     def login(

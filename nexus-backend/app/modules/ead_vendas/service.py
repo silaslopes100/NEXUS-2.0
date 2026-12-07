@@ -27,6 +27,7 @@ from app.modules.ead_vendas.schemas import (
     CheckoutIn,
     CupomLojaIn,
     CupomLojaOut,
+    ResponsavelPagamentoIn,
     DisciplinaLojaOut,
     DisciplinaVitrineOut,
     EnderecoOut,
@@ -43,9 +44,19 @@ from app.modules.financeiro.gateways.base import EnderecoPagador, Pagador
 from app.modules.financeiro.repository import get_financeiro_repository
 from app.modules.financeiro.service import FinanceiroService
 from app.modules.instalacao.licenca import hoje_local
-from app.modules.polos_escolas.service import cpf_valido, normalizar_cpf
+from app.core.documentos import DocumentoInternacional, cpf_valido, normalizar_cpf, validar_identificacao
+from app.core.endereco import MSG_SO_LICENCA, no_brasil
 
 logger = logging.getLogger(__name__)
+
+
+def identificacao_ou_422(cpf: Optional[str], doc: DocumentoInternacional) -> Optional[str]:
+    """CPF válido ou documento internacional completo; devolve o CPF só com dígitos (ou None)."""
+    try:
+        return validar_identificacao(cpf, doc.doc_internacional_tipo, doc.doc_internacional_numero,
+                                     doc.doc_internacional_pais)
+    except ValueError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, detail=f"{exc}.")
 
 _PAGOS = {"pago", "paga", "aprovado", "aprovada", "confirmado", "confirmada", "liberado", "liberada", "concluido",
           "paid", "received", "confirmed", "received_in_cash"}
@@ -128,13 +139,11 @@ class VendasEadService:
         if ip and self.repo.inscricoes_recentes_do_ip(ip, _JANELA_INSCRICOES_MIN) >= _LIMITE_INSCRICOES_IP:
             raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS,
                                 detail="Muitas inscrições a partir desta rede. Tente novamente mais tarde.")
-        cpf = normalizar_cpf(dados.cpf)
-        if not cpf_valido(cpf):
-            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, detail="CPF inválido.")
+        cpf = identificacao_ou_422(dados.cpf, dados)
         if dados.data_nascimento >= _hoje() or dados.data_nascimento.year < 1900:
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Data de nascimento inválida.")
         email = dados.email.strip().lower()
-        if self.repo.email_em_uso(email) or self.repo.cpf_em_uso(cpf):
+        if self.repo.email_em_uso(email) or (cpf and self.repo.cpf_em_uso(cpf)):
             raise HTTPException(status.HTTP_409_CONFLICT,
                                 detail=f"Você já tem cadastro no {marca().nome_curto}. Entre com o seu e-mail e senha para se matricular.")
         turma = self._turma_aberta(dados.turma_id)
@@ -146,6 +155,7 @@ class VendasEadService:
         try:
             criado = self.repo.criar_aluno_inscrito({
                 "nome": dados.nome.strip(), "sobrenome": dados.sobrenome.strip(), "email": email, "cpf": cpf,
+                **dados.campos_doc(),
                 "celular": "".join(filter(str.isdigit, dados.celular)), "data_nascimento": dados.data_nascimento,
                 "senha_hash": hash_password(dados.senha), "perfil_id": perfil_id,
             }, turma["id"])
@@ -254,7 +264,8 @@ class VendasEadService:
             nome=ctx["user"].nome,
             turmas=turmas,
             outras_turmas=[t for t in self.vitrine() if t.id not in minhas],
-            endereco=EnderecoOut(**{c: dados.get(c) for c in _CAMPOS_ENDERECO}),
+            endereco=EnderecoOut(**{c: dados.get(c) for c in _CAMPOS_ENDERECO}, pais=dados.get("pais") or "BR"),
+            tem_cpf=cpf_valido(normalizar_cpf(dados.get("cpf") or "")),
         )
 
     # ------------------------------------------------------------------ checkout
@@ -268,16 +279,29 @@ class VendasEadService:
                     return t, d
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Disciplina não encontrada nas suas turmas EAD.")
 
-    def _pagador(self, dados: Dict[str, Any], endereco: Dict[str, Any]) -> Pagador:
-        nome = f"{dados.get('nome') or ''} {dados.get('sobrenome') or ''}".strip()
+    def _pagador(self, dados: Dict[str, Any], endereco: Dict[str, Any],
+                 responsavel: Optional[ResponsavelPagamentoIn] = None) -> Pagador:
         cpf = normalizar_cpf(dados.get("cpf") or "")
-        if not nome or not cpf_valido(cpf) or not dados.get("email"):
+        if not cpf_valido(cpf) and responsavel:
+            # Aluno sem CPF (estrangeiro): a cobrança sai no nome de quem paga.
+            return Pagador(
+                nome=responsavel.nome, documento=responsavel.documento, email=responsavel.email,
+                endereco=EnderecoPagador(**responsavel.endereco.model_dump()),
+                referencia=str(dados["aluno_id"]),
+            )
+        nome = f"{dados.get('nome') or ''} {dados.get('sobrenome') or ''}".strip()
+        if not cpf_valido(cpf):
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY,
+                                detail="Sem CPF no cadastro: informe um responsável pelo pagamento com CPF ou CNPJ.")
+        if not nome or not dados.get("email"):
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY,
                                 detail="Seu cadastro precisa de nome, CPF válido e e-mail para gerar a cobrança. "
                                        "Fale com a secretaria.")
+        # Endereço fora do Brasil não serve aos gateways brasileiros: vai vazio (o PIX não precisa dele).
+        no_pais = no_brasil(endereco.get("pais"))
         return Pagador(
             nome=nome, documento=cpf, email=dados.get("email"), telefone=dados.get("telefone"),
-            endereco=EnderecoPagador(**{c: endereco.get(c) for c in _CAMPOS_ENDERECO}),
+            endereco=EnderecoPagador(**{c: endereco.get(c) for c in _CAMPOS_ENDERECO}) if no_pais else EnderecoPagador(),
             referencia=str(dados["aluno_id"]),
         )
 
@@ -336,7 +360,9 @@ class VendasEadService:
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, detail="O livro físico não está disponível para esta disciplina.")
 
         cadastro = self.repo.dados_aluno(aluno_id) or {}
-        endereco = {c: cadastro.get(c) for c in _CAMPOS_ENDERECO}
+        if dados.com_livro and not no_brasil(cadastro.get("pais")):
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, detail=MSG_SO_LICENCA)
+        endereco = {c: cadastro.get(c) for c in (*_CAMPOS_ENDERECO, "pais")}
         if dados.endereco:
             endereco = dados.endereco.model_dump()
             endereco["cep"] = "".join(filter(str.isdigit, endereco["cep"]))
@@ -344,7 +370,7 @@ class VendasEadService:
             self.repo.salvar_endereco(cadastro["usuario_id"], endereco)
         if dados.com_livro and not all(endereco.get(c) for c in ("cep", "logradouro", "numero", "cidade", "uf")):
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Informe o endereço de entrega do livro.")
-        pagador = self._pagador(cadastro, endereco)
+        pagador = self._pagador(cadastro, endereco, dados.responsavel_pagamento)
 
         # Cobranças antigas vencidas/canceladas da mesma disciplina saem do caminho.
         for antigo in self.repo.cancelar_compras_abertas(aluno_id, d.id):

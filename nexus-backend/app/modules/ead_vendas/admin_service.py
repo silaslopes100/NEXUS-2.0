@@ -36,8 +36,8 @@ from app.modules.ead_vendas.admin_schemas import (
 )
 from app.modules.ead_vendas.repository import JaInscrito, PostgresVendasEadRepository, TurmaLotada
 from app.modules.ead_vendas.schemas import PedidoAlunoOut
-from app.modules.ead_vendas.service import VendasEadService
-from app.modules.polos_escolas.service import INVITE_TOKEN_EXPIRE_HOURS, cpf_valido, normalizar_cpf
+from app.modules.ead_vendas.service import VendasEadService, identificacao_ou_422
+from app.modules.polos_escolas.service import INVITE_TOKEN_EXPIRE_HOURS
 
 _ROTULO_MOTIVO = {
     "bolsa": "Bolsa", "pagamento_externo": "Pagamento externo", "problema_pagamento": "Problema no pagamento",
@@ -128,21 +128,20 @@ class GestaoEadService:
                 matricula_id = self.vendas_repo.inscrever_aluno(aluno_id, turma["id"], **extras)
             else:
                 novo = dados.novo_aluno
-                cpf = normalizar_cpf(novo.cpf)
-                if not cpf_valido(cpf):
-                    raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, detail="CPF inválido.")
+                cpf = identificacao_ou_422(novo.cpf, novo)
                 if novo.data_nascimento >= date.today():
                     raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Data de nascimento inválida.")
                 email = novo.email.strip().lower()
                 if self.vendas_repo.email_em_uso(email):
                     raise HTTPException(status.HTTP_409_CONFLICT, detail="Este e-mail já tem cadastro. Busque o aluno existente.")
-                if self.vendas_repo.cpf_em_uso(cpf):
+                if cpf and self.vendas_repo.cpf_em_uso(cpf):
                     raise HTTPException(status.HTTP_409_CONFLICT, detail="Este CPF já tem cadastro. Busque o aluno existente.")
                 perfil_id = self.vendas_repo.perfil_aluno_id()
                 if not perfil_id:
                     raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, detail="Perfil 'aluno' não configurado.")
                 criado = self.vendas_repo.criar_aluno_inscrito({
                     "nome": novo.nome.strip(), "sobrenome": novo.sobrenome.strip(), "email": email, "cpf": cpf,
+                    **novo.campos_doc(),
                     "celular": "".join(filter(str.isdigit, novo.celular or "")) or None,
                     "data_nascimento": novo.data_nascimento,
                     "senha_hash": hash_password(secrets.token_urlsafe(24)), "perfil_id": perfil_id,

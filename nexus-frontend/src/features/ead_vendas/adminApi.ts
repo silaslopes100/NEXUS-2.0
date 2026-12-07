@@ -1,6 +1,7 @@
 // Gestão de Matrículas EAD (admin) — espelha app/modules/ead_vendas/admin_schemas.py.
 import { apiClient } from '@/api/client';
 import type { PedidoAluno, TurmaLoja } from './api';
+import type { DocInternacional } from '@/lib/documentos';
 
 export type TipoMatricula = 'regular' | 'bolsista';
 export type MotivoLiberacao = 'bolsa' | 'pagamento_externo' | 'problema_pagamento' | 'cortesia' | 'outro';
@@ -95,7 +96,9 @@ export interface FichaEad {
 
 export interface AlunoEadBusca { aluno_id: string; nome: string; email?: string | null; cpf?: string | null; numero_matricula?: string | null }
 
-export interface NovoAluno { nome: string; sobrenome: string; email: string; cpf: string; celular?: string; data_nascimento: string }
+export interface NovoAluno extends DocInternacional {
+  nome: string; sobrenome: string; email: string; cpf: string | null; celular?: string; data_nascimento: string;
+}
 
 export interface MatriculaManualPayload {
   aluno_id?: string;

@@ -10,6 +10,7 @@ from fastapi.encoders import jsonable_encoder
 from psycopg2 import sql
 
 from app.core.database import get_db_cursor
+from app.modules.auth.roles import perfil_canonico
 
 _SELECT_BASE = """
     SELECT prof.*, u.nome, u.email, u.foto_url,
@@ -156,8 +157,13 @@ class ProfessoresRepositoryInterface(Protocol):
 
     def update_professor(self, professor_id: str, data: Dict[str, Any]) -> None: ...
 
-    def set_usuario_perfil(self, usuario_id: str, perfil_nome: str) -> Optional[str]:
-        """Define o perfil do usuário; retorna o nome do perfil anterior (ou None se não mudou)."""
+    def set_usuario_perfil(
+        self, usuario_id: str, perfil_nome: str, preservar: frozenset = frozenset()
+    ) -> Optional[str]:
+        """Define o perfil do usuário; retorna o nome do perfil anterior (ou None se não mudou).
+
+        Perfis em `preservar` (nomes canônicos) não são trocados.
+        """
         ...
 
     # ---------- Lotações (N polos / N escolas) ----------
@@ -1146,7 +1152,9 @@ class PostgresProfessoresRepository:
             )
 
 
-    def set_usuario_perfil(self, usuario_id: str, perfil_nome: str) -> Optional[str]:
+    def set_usuario_perfil(
+        self, usuario_id: str, perfil_nome: str, preservar: frozenset = frozenset()
+    ) -> Optional[str]:
         with get_db_cursor() as cur:
             cur.execute(
                 """
@@ -1160,7 +1168,11 @@ class PostgresProfessoresRepository:
                 (perfil_nome, str(usuario_id)),
             )
             row = cur.fetchone()
-            if not row or (row["anterior"] or "").lower() == perfil_nome.lower():
+            if (
+                not row
+                or (row["anterior"] or "").lower() == perfil_nome.lower()
+                or perfil_canonico(row["anterior"]) in preservar
+            ):
                 return None
             cur.execute(
                 "UPDATE usuarios SET perfil_id = %s, atualizado_em = now() WHERE id = %s",
@@ -1916,7 +1928,9 @@ class InMemoryProfessoresRepository:
                 unidades.append(unidade)
         return unidades
 
-    def set_usuario_perfil(self, usuario_id: str, perfil_nome: str) -> Optional[str]:
+    def set_usuario_perfil(
+        self, usuario_id: str, perfil_nome: str, preservar: frozenset = frozenset()
+    ) -> Optional[str]:
         usuario = self.usuarios.get(str(usuario_id))
         novo = next(
             (p for p in self.perfis.values() if str(p.get("nome")).lower() == perfil_nome.lower()),
@@ -1925,7 +1939,7 @@ class InMemoryProfessoresRepository:
         if not usuario or not novo:
             return None
         anterior = self.perfis.get(str(usuario.get("perfil_id")), {}).get("nome") or ""
-        if anterior.lower() == perfil_nome.lower():
+        if anterior.lower() == perfil_nome.lower() or perfil_canonico(anterior) in preservar:
             return None
         usuario["perfil_id"] = novo["id"]
         return anterior
