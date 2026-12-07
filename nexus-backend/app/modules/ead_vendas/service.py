@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import logging
 from datetime import date, datetime, timedelta, timezone
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from fastapi import HTTPException, status
 
@@ -19,11 +19,14 @@ from app.modules.auth.repository import get_auth_repository
 from app.modules.auth.schemas import LoginResponse, UserResponse
 from app.modules.auth.service import AuthService
 from app.modules.carga_horaria import cronograma as cr
+from app.modules.cupons.service import aplicar_cupom
 from app.modules.carga_horaria.repository import get_carga_horaria_repository
 from app.modules.carga_horaria.service import CargaHorariaService, regras_do_calendario
 from app.modules.ead_vendas.repository import JaInscrito, PostgresVendasEadRepository, TurmaLotada
 from app.modules.ead_vendas.schemas import (
     CheckoutIn,
+    CupomLojaIn,
+    CupomLojaOut,
     DisciplinaLojaOut,
     DisciplinaVitrineOut,
     EnderecoOut,
@@ -39,6 +42,7 @@ from app.modules.financeiro.cobranca_service import CobrancaService
 from app.modules.financeiro.gateways.base import EnderecoPagador, Pagador
 from app.modules.financeiro.repository import get_financeiro_repository
 from app.modules.financeiro.service import FinanceiroService
+from app.modules.instalacao.licenca import hoje_local
 from app.modules.polos_escolas.service import cpf_valido, normalizar_cpf
 
 logger = logging.getLogger(__name__)
@@ -285,6 +289,34 @@ class VendasEadService:
             pass  # já cancelado/pago: nada a fazer
         self.repo.cancelar_compra_do_pedido(pedido_id)
 
+    @staticmethod
+    def _itens(d: Any, com_livro: bool) -> List[Dict[str, Any]]:
+        itens = [{"produto_id": None, "disciplina_id": None, "descricao": f"Disciplina EAD — {d.nome}",
+                  "quantidade": 1, "valor_unitario": regras_pedido.arredondar(d.valor_ead),
+                  "valor_total": regras_pedido.arredondar(d.valor_ead)}]
+        if com_livro:
+            # disciplina_id no item do livro: a logística baixa o Estoque Central de livros no envio.
+            itens.append({"produto_id": None, "disciplina_id": d.id, "descricao": f"Livro físico — {d.nome}",
+                          "quantidade": 1, "valor_unitario": regras_pedido.arredondar(d.valor_livro_ead),
+                          "valor_total": regras_pedido.arredondar(d.valor_livro_ead)})
+        return itens
+
+    @staticmethod
+    def _cupom(codigo: Optional[str], aluno_id: str, itens: List[Dict[str, Any]]) -> Tuple[Any, Optional[str], Any]:
+        """(bruto, cupom_id, desconto) dos itens; sem cupom, desconto zero."""
+        bruto, _, _ = regras_pedido.calcular_totais([(i["valor_unitario"], i["quantidade"]) for i in itens])
+        if not codigo or not codigo.strip():
+            return bruto, None, 0
+        cupom_id, desconto = aplicar_cupom(codigo, aluno_id, bruto, hoje_local())
+        return bruto, cupom_id, desconto
+
+    def simular_cupom(self, ctx: Dict[str, Any], dados: CupomLojaIn) -> CupomLojaOut:
+        """Prévia do desconto no checkout (nada é gravado)."""
+        _, d = self._localizar(ctx["aluno"]["id"], dados.disciplina_id, dados.turma_id)
+        bruto, _, desconto = self._cupom(dados.codigo, ctx["aluno"]["id"], self._itens(d, dados.com_livro))
+        return CupomLojaOut(codigo=dados.codigo.strip().upper(), valor_bruto=float(bruto), desconto=float(desconto),
+                            valor_total=float(bruto - desconto))
+
     def checkout(self, ctx: Dict[str, Any], dados: CheckoutIn) -> PedidoAlunoOut:
         user: UserResponse = ctx["user"]
         aluno_id = ctx["aluno"]["id"]
@@ -319,15 +351,10 @@ class VendasEadService:
             self._cancelar_pedido(antigo, "Substituído por nova compra")
 
         tipo = "ead_livro" if dados.com_livro else "ead"
-        itens = [{"produto_id": None, "disciplina_id": None, "descricao": f"Disciplina EAD — {d.nome}",
-                  "quantidade": 1, "valor_unitario": regras_pedido.arredondar(d.valor_ead),
-                  "valor_total": regras_pedido.arredondar(d.valor_ead)}]
-        if dados.com_livro:
-            # disciplina_id no item do livro: a logística baixa o Estoque Central de livros no envio.
-            itens.append({"produto_id": None, "disciplina_id": d.id, "descricao": f"Livro físico — {d.nome}",
-                          "quantidade": 1, "valor_unitario": regras_pedido.arredondar(d.valor_livro_ead),
-                          "valor_total": regras_pedido.arredondar(d.valor_livro_ead)})
-        bruto, desconto, total = regras_pedido.calcular_totais([(i["valor_unitario"], i["quantidade"]) for i in itens])
+        itens = self._itens(d, dados.com_livro)
+        bruto, cupom_id, desconto = self._cupom(dados.cupom, aluno_id, itens)
+        bruto, desconto, total = regras_pedido.calcular_totais([(i["valor_unitario"], i["quantidade"]) for i in itens],
+                                                               desconto)
         entrega = {f"entrega_{c}": endereco.get(c) for c in _CAMPOS_ENDERECO} if dados.com_livro else {}
         if dados.com_livro:
             entrega["entrega_nome"] = pagador.nome
@@ -335,7 +362,7 @@ class VendasEadService:
         pedido_id = self.fin_repo.create_pedido({
             "tipo": tipo, "polo_id": None, "escola_id": None, "aluno_id": aluno_id, "solicitante_id": user.id,
             "status": "aguardando_pagamento", "valor_bruto": bruto, "desconto": desconto, "valor_total": total,
-            "observacao": f"Aluno EAD · {turma.nome}", **entrega,
+            "cupom_id": cupom_id, "observacao": f"Aluno EAD · {turma.nome}", **entrega,
         }, itens, user.id)
         self.repo.criar_compra({"aluno_id": aluno_id, "disciplina_id": d.id, "valor": float(total),
                                 "pedido_id": pedido_id, "turma_id": turma.id, "com_livro": dados.com_livro})

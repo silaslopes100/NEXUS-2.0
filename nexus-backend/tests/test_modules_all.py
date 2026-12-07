@@ -1279,18 +1279,28 @@ def test_router_de_presencas_esta_registrado_na_aplicacao_principal():
 # 15. Cupons
 @pytest.mark.asyncio
 async def test_modulo_cupons(client: AsyncClient):
-    t_admin = _token("admin-1", "admin@nexus.com.br", "admin")
+    from app.modules.cupons.repository import InMemoryCuponsRepository, set_cupons_repository
 
-    c_res = await client.post(
-        "/cupons",
-        json={"codigo": "NEXUS2026", "percentual_desconto": 20.0},
-        headers={"Authorization": f"Bearer {t_admin}"},
-    )
-    assert c_res.status_code == 201
+    set_cupons_repository(InMemoryCuponsRepository())
+    admin = {"Authorization": f"Bearer {_token('admin-1', 'admin@nexus.com.br', 'admin')}"}
+    try:
+        novo = {"codigo": " nexus2026 ", "tipo": "percentual", "valor": 20, "limite_usos": 100}
+        c_res = await client.post("/cupons", json=novo, headers=admin)
+        assert c_res.status_code == 201
+        cupom = c_res.json()
+        assert cupom["codigo"] == "NEXUS2026" and cupom["tipo"] == "percentual" and cupom["valor"] == 20.0
 
-    v_res = await client.get("/cupons/validar/NEXUS2026")
-    assert v_res.status_code == 200
-    assert v_res.json()["percentual_desconto"] == 20.0
+        assert (await client.post("/cupons", json=novo, headers=admin)).status_code == 409
+        assert (await client.post("/cupons", json={**novo, "codigo": "X1Y", "valor": 120}, headers=admin)).status_code == 422
+
+        r = await client.put(f"/cupons/{cupom['id']}", json={**novo, "tipo": "valor", "valor": 50, "ativo": False},
+                             headers=admin)
+        assert r.status_code == 200 and r.json()["tipo"] == "valor" and r.json()["ativo"] is False
+
+        aluno = {"Authorization": f"Bearer {_token('aluno-1', 'aluno@nexus.com.br', 'aluno')}"}
+        assert (await client.get("/cupons", headers=aluno)).status_code == 403
+    finally:
+        set_cupons_repository(None)
 
 
 # 16. Financeiro & Logística: pedidos (tabela única)
