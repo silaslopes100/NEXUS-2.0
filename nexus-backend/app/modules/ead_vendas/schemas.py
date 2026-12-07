@@ -133,6 +133,21 @@ class CheckoutIn(BaseModel):
     com_livro: bool = False
     meio: Literal["PIX", "BOLETO"] = "PIX"
     endereco: Optional[EnderecoIn] = None
+    cupom: Optional[str] = Field(default=None, max_length=40)
+
+
+class CupomLojaIn(BaseModel):
+    codigo: str = Field(min_length=1, max_length=40)
+    disciplina_id: str
+    turma_id: Optional[str] = None
+    com_livro: bool = False
+
+
+class CupomLojaOut(BaseModel):
+    codigo: str
+    valor_bruto: float
+    desconto: float
+    valor_total: float
 
 
 class PedidoAlunoOut(BaseModel):
