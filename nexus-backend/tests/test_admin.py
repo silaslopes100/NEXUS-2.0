@@ -933,3 +933,47 @@ async def test_perfil_professor_sincroniza_corpo_docente(client: AsyncClient, re
     assert voltou.status_code == 200, voltou.text
     assert admin_repo.get_professor_vinculo_by_usuario_id(user_id)["status"] == "ativo"
     assert sum(1 for p in admin_repo.professores.values() if p["usuario_id"] == user_id) == 1
+
+
+# ==========================================
+# Servidor de e-mail (SMTP) em Parâmetros & Configurações
+# ==========================================
+
+@pytest.mark.asyncio
+async def test_email_config_cifra_senha_mantem_quando_vazia_e_testa_envio(client, repos_setup, monkeypatch):
+    from cryptography.fernet import Fernet
+    from app.core import email as email_mod
+    from app.core.config import settings
+    from importlib import import_module
+    admin_router = import_module("app.modules.admin.router")
+
+    monkeypatch.setattr(settings, "PAYMENT_SECRETS_KEY", Fernet.generate_key().decode())
+    _, admin_repo = repos_setup
+    h = {"Authorization": f"Bearer {_get_admin_token()}"}
+    dados = {"host": "smtp.escola.com", "porta": 465, "usuario": "nao-responda@escola.com",
+             "senha": "s3gredo", "remetente_email": "nao-responda@escola.com", "remetente_nome": "Escola"}
+
+    assert (await client.get("/admin/email", headers={"Authorization": f"Bearer {_get_prof_token()}"})).status_code == 403
+    res = await client.put("/admin/email", headers=h, json=dados)
+    assert res.status_code == 200, res.text
+    assert res.json()["origem"] == "banco" and res.json()["senha_configurada"] is True
+    assert "senha" not in res.json()
+    salvo = admin_repo.configuracoes[email_mod.CHAVE_EMAIL]["valor"]
+    assert "s3gredo" not in str(salvo)  # nunca em texto puro no banco
+
+    # Salvar sem senha mantém a anterior.
+    res = await client.put("/admin/email", headers=h, json={**dados, "senha": "", "remetente_nome": "Escola 2"})
+    assert res.json()["senha_configurada"] is True
+    assert email_mod.config_smtp()["senha"] == "s3gredo"
+
+    enviados = []
+    monkeypatch.setattr(admin_router, "enviar_smtp", lambda cfg, para, *_: enviados.append((cfg["host"], cfg["porta"], para)))
+    res = await client.post("/admin/email/teste", headers=h, json={"para": "eu@escola.com"})
+    assert res.status_code == 200, res.text
+    assert enviados == [("smtp.escola.com", 465, "eu@escola.com")]
+
+    def recusa(*_a):
+        raise OSError("Connection refused")
+    monkeypatch.setattr(admin_router, "enviar_smtp", recusa)
+    res = await client.post("/admin/email/teste", headers=h, json={"para": "eu@escola.com"})
+    assert res.status_code == 502 and "Connection refused" in res.json()["detail"]

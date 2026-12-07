@@ -9,7 +9,12 @@ from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, Upl
 from fastapi.responses import Response
 from pydantic import ValidationError
 
+from fastapi.concurrency import run_in_threadpool
+
+from app.core.crypto import SecretCryptoError, encrypt_secret
 from app.core.database import get_db_cursor
+from app.core.email import CHAVE_EMAIL, config_smtp, enviar_smtp
+from app.core.marca import nome_plataforma
 from app.modules.alunos import perfil as perfil_aluno
 from app.modules.admin.dependencies import get_admin_service, require_admin_user
 from app.modules.admin.schemas import (
@@ -23,6 +28,9 @@ from app.modules.admin.schemas import (
     ConfiguracaoBulkUpdateRequest,
     ConfiguracaoResponse,
     ConfiguracaoSetRequest,
+    EmailConfigIn,
+    EmailConfigOut,
+    EmailTesteIn,
     EtlErroResponse,
     EtlSyncRunListResponse,
     LogAuditoriaListResponse,
@@ -559,6 +567,62 @@ async def set_configuracao_body(
         actor_user_id=current_admin.id,
         client_ip=client_ip,
     )
+
+
+# ---------- E-mail (SMTP) ----------
+
+def _email_out() -> EmailConfigOut:
+    cfg = config_smtp()
+    return EmailConfigOut(
+        host=cfg["host"] or "", porta=cfg["porta"], usuario=cfg["usuario"] or "",
+        remetente_email=cfg["remetente_email"] or "", remetente_nome=cfg["remetente_nome"] or "",
+        senha_configurada=bool(cfg["senha"]), origem=cfg["origem"] if cfg["host"] else "nenhum",
+    )
+
+
+@router.get("/email", response_model=EmailConfigOut, summary="Servidor de e-mail (SMTP) em uso, sem a senha")
+async def get_email_config() -> EmailConfigOut:
+    return _email_out()
+
+
+@router.put("/email", response_model=EmailConfigOut, summary="Salva o servidor de e-mail (senha cifrada, com auditoria)")
+async def set_email_config(
+    dados: EmailConfigIn,
+    request: Request,
+    current_admin: UserResponse = Depends(require_admin_user),
+    service: AdminService = Depends(get_admin_service),
+) -> EmailConfigOut:
+    anterior = (service.repo.get_configuracao(CHAVE_EMAIL) or {}).get("valor") or {}
+    senha_cifrada = anterior.get("senha_cifrada")
+    if dados.senha:
+        try:
+            senha_cifrada = encrypt_secret(dados.senha)
+        except SecretCryptoError as exc:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT,
+                                detail=f"Não foi possível guardar a senha com segurança: {exc}.") from None
+    service.set_configuracao(
+        chave=CHAVE_EMAIL,
+        valor={"host": dados.host.strip(), "porta": dados.porta, "usuario": dados.usuario.strip(),
+               "senha_cifrada": senha_cifrada, "remetente_email": str(dados.remetente_email or ""),
+               "remetente_nome": dados.remetente_nome.strip()},
+        actor_user_id=current_admin.id,
+        client_ip=get_client_ip(request),
+    )
+    return _email_out()
+
+
+@router.post("/email/teste", summary="Envia um e-mail de teste com o SMTP em uso e devolve o erro do servidor, se houver")
+async def testar_email(dados: EmailTesteIn) -> Dict[str, str]:
+    cfg = config_smtp()
+    if not cfg["host"]:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail="Nenhum servidor de e-mail configurado.")
+    try:
+        await run_in_threadpool(enviar_smtp, cfg, str(dados.para), f"{nome_plataforma()} - E-mail de teste",
+                                "Este é um e-mail de teste. Se você o recebeu, o envio de e-mails está funcionando.")
+    except Exception as exc:  # noqa: BLE001 — o motivo do servidor é justamente o que o Admin precisa ver
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY,
+                            detail=f"O servidor de e-mail recusou o envio: {exc.__class__.__name__}: {exc}") from None
+    return {"mensagem": f"E-mail de teste enviado para {dados.para}."}
 
 
 # ==========================================
