@@ -119,17 +119,28 @@ const LoginLicenca: React.FC<{ onVoltar: () => void }> = ({ onVoltar }) => {
 
 export const LoginPage: React.FC = () => {
   const [modoLicenca, setModoLicenca] = useState(false);
-  if (modoLicenca) {
-    return (
-      <AuthLayout title="Sou aluno" subtitle="Entre com o número da licença para fazer sua avaliação.">
-        <LoginLicenca onVoltar={() => setModoLicenca(false)} />
-      </AuthLayout>
-    );
-  }
-  return <LoginEmailSenha onLicenca={() => setModoLicenca(true)} />;
+  const marca = useMarca();
+  return modoLicenca ? (
+    <AuthLayout title="Sou aluno" subtitle="Entre com o número da licença para fazer sua avaliação.">
+      <LoginLicenca onVoltar={() => setModoLicenca(false)} />
+    </AuthLayout>
+  ) : (
+    <AuthLayout title="Acesse sua conta" subtitle={`Insira suas credenciais para acessar a plataforma ${marca.nome}.`}>
+      <LoginEmailSenha onLicenca={() => setModoLicenca(true)} />
+    </AuthLayout>
+  );
 };
 
-const LoginEmailSenha: React.FC<{ onLicenca: () => void }> = ({ onLicenca }) => {
+/** Formulário de login sem a moldura da página (usado no cartão de acesso da página inicial). */
+export const FormularioLogin: React.FC = () => {
+  const [modoLicenca, setModoLicenca] = useState(false);
+  return modoLicenca
+    ? <LoginLicenca onVoltar={() => setModoLicenca(false)} />
+    : <LoginEmailSenha onLicenca={() => setModoLicenca(true)} compacto />;
+};
+
+/** `compacto`: sem o convite de matrícula, o botão de instalar e a nota de segurança (a página inicial já os tem). */
+const LoginEmailSenha: React.FC<{ onLicenca: () => void; compacto?: boolean }> = ({ onLicenca, compacto }) => {
   const navigate = useNavigate();
   const location = useLocation();
   const setSession = useAuthStore((state) => state.setSession);
@@ -218,148 +229,146 @@ const LoginEmailSenha: React.FC<{ onLicenca: () => void }> = ({ onLicenca }) => 
   };
 
   return (
-    <AuthLayout
-      title="Acesse sua conta"
-      subtitle={`Insira suas credenciais para acessar a plataforma ${marca.nome}.`}
-    >
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-5" noValidate>
-        {/* Banner de Erro ou Bloqueio */}
-        {errorMessage && (
-          <div
-            className={`p-4 rounded-xl flex items-start gap-3 text-sm animate-fadeIn ${
-              isBlocked
-                ? 'bg-red-500/15 border border-red-500/30 text-red-300'
-                : 'bg-amber-500/15 border border-amber-500/30 text-amber-200'
-            }`}
-          >
-            {isBlocked ? (
-              <ShieldAlert className="w-5 h-5 text-red-400 shrink-0 mt-0.5" />
-            ) : (
-              <AlertCircle className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
-            )}
-            <div className="leading-snug">{errorMessage}</div>
-          </div>
-        )}
-
-        {/* Campo E-mail */}
-        <div className="space-y-1.5">
-          <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300">
-            E-mail de Acesso
-          </label>
-          <div className="relative">
-            <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500">
-              <Mail className="w-4 h-4" />
-            </div>
-            <input
-              type="email"
-              placeholder="seu.email@exemplo.com"
-              {...register('email')}
-              disabled={isSubmitting}
-              className={`w-full pl-10 pr-4 py-2.5 bg-slate-950/70 border rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none transition-all duration-200 ${
-                errors.email
-                  ? 'border-red-500/70 focus:border-red-500 focus:ring-1 focus:ring-red-500/40'
-                  : 'border-slate-800 focus:border-nexus-yellow focus:ring-1 focus:ring-nexus-yellow/30'
-              }`}
-            />
-          </div>
-          {errors.email && (
-            <p className="text-xs text-red-400 mt-1 font-medium">{errors.email.message}</p>
-          )}
-        </div>
-
-        {/* Campo Senha */}
-        <div className="space-y-1.5">
-          <div className="flex items-center justify-between">
-            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300">
-              Senha
-            </label>
-            <Link
-              to="/auth/esqueci-senha"
-              className="text-xs text-nexus-yellow hover:text-nexus-yellow-hover transition-colors font-medium"
-            >
-              Esqueceu a senha?
-            </Link>
-          </div>
-          <div className="relative">
-            <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500">
-              <Lock className="w-4 h-4" />
-            </div>
-            <input
-              type={showPassword ? 'text' : 'password'}
-              placeholder="••••••••"
-              {...register('senha')}
-              disabled={isSubmitting}
-              className={`w-full pl-10 pr-11 py-2.5 bg-slate-950/70 border rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none transition-all duration-200 ${
-                errors.senha
-                  ? 'border-red-500/70 focus:border-red-500 focus:ring-1 focus:ring-red-500/40'
-                  : 'border-slate-800 focus:border-nexus-yellow focus:ring-1 focus:ring-nexus-yellow/30'
-              }`}
-            />
-            <button
-              type="button"
-              onClick={() => setShowPassword(!showPassword)}
-              tabIndex={-1}
-              className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-500 hover:text-slate-300 transition-colors"
-            >
-              {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-            </button>
-          </div>
-          {errors.senha && (
-            <p className="text-xs text-red-400 mt-1 font-medium">{errors.senha.message}</p>
-          )}
-        </div>
-
-        {/* Botão de Submissão */}
-        <button
-          type="submit"
-          disabled={isSubmitting}
-          className="w-full py-3 px-4 bg-gradient-to-r from-nexus-yellow via-amber-500 to-amber-600 hover:from-nexus-yellow-hover hover:to-amber-500 text-ink font-bold text-sm rounded-xl shadow-lg shadow-nexus-yellow/20 flex items-center justify-center gap-2 transition-all duration-200 transform active:scale-[0.99] disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
+    <form onSubmit={handleSubmit(onSubmit)} className="space-y-5" noValidate>
+      {/* Banner de Erro ou Bloqueio */}
+      {errorMessage && (
+        <div
+          className={`p-4 rounded-xl flex items-start gap-3 text-sm animate-fadeIn ${
+            isBlocked
+              ? 'bg-red-500/15 border border-red-500/30 text-red-300'
+              : 'bg-amber-500/15 border border-amber-500/30 text-amber-200'
+          }`}
         >
-          {isSubmitting ? (
-            <>
-              <Loader2 className="w-4 h-4 animate-spin" />
-              <span>Autenticando no {marca.nome}...</span>
-            </>
+          {isBlocked ? (
+            <ShieldAlert className="w-5 h-5 text-red-400 shrink-0 mt-0.5" />
           ) : (
-            <>
-              <LogIn className="w-4 h-4" />
-              <span>Entrar na Plataforma</span>
-            </>
+            <AlertCircle className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
           )}
-        </button>
+          <div className="leading-snug">{errorMessage}</div>
+        </div>
+      )}
 
-        {/* Cartão com número da licença: só existe no ensino presencial (licenças do Polo). */}
-        {presencial && (
-          <div className="flex items-center gap-3 text-xs text-slate-500">
-            <span className="h-px flex-1 bg-slate-800" /> ou <span className="h-px flex-1 bg-slate-800" />
+      {/* Campo E-mail */}
+      <div className="space-y-1.5">
+        <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300">
+          E-mail de Acesso
+        </label>
+        <div className="relative">
+          <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500">
+            <Mail className="w-4 h-4" />
           </div>
+          <input
+            type="email"
+            placeholder="seu.email@exemplo.com"
+            {...register('email')}
+            disabled={isSubmitting}
+            className={`w-full pl-10 pr-4 py-2.5 bg-slate-950/70 border rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none transition-all duration-200 ${
+              errors.email
+                ? 'border-red-500/70 focus:border-red-500 focus:ring-1 focus:ring-red-500/40'
+                : 'border-slate-800 focus:border-nexus-yellow focus:ring-1 focus:ring-nexus-yellow/30'
+            }`}
+          />
+        </div>
+        {errors.email && (
+          <p className="text-xs text-red-400 mt-1 font-medium">{errors.email.message}</p>
         )}
-        {presencial && (
+      </div>
+
+      {/* Campo Senha */}
+      <div className="space-y-1.5">
+        <div className="flex items-center justify-between">
+          <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300">
+            Senha
+          </label>
+          <Link
+            to="/auth/esqueci-senha"
+            className="text-xs text-nexus-yellow hover:text-nexus-yellow-hover transition-colors font-medium"
+          >
+            Esqueceu a senha?
+          </Link>
+        </div>
+        <div className="relative">
+          <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500">
+            <Lock className="w-4 h-4" />
+          </div>
+          <input
+            type={showPassword ? 'text' : 'password'}
+            placeholder="••••••••"
+            {...register('senha')}
+            disabled={isSubmitting}
+            className={`w-full pl-10 pr-11 py-2.5 bg-slate-950/70 border rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none transition-all duration-200 ${
+              errors.senha
+                ? 'border-red-500/70 focus:border-red-500 focus:ring-1 focus:ring-red-500/40'
+                : 'border-slate-800 focus:border-nexus-yellow focus:ring-1 focus:ring-nexus-yellow/30'
+            }`}
+          />
           <button
             type="button"
-            onClick={onLicenca}
-            className="w-full py-3.5 px-4 border border-nexus-yellow/40 text-nexus-yellow font-bold text-sm rounded-xl flex items-center justify-center gap-2 hover:bg-nexus-yellow/10"
+            onClick={() => setShowPassword(!showPassword)}
+            tabIndex={-1}
+            className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-500 hover:text-slate-300 transition-colors"
           >
-            <KeyRound className="w-4 h-4" />
-            Entrar com número da licença
+            {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
           </button>
-        )}
-
-        {vendasEad && (
-          <p className="text-center text-sm text-slate-400">
-            Ainda não é aluno?{' '}
-            <Link to="/matricula-ead" className="font-semibold text-nexus-yellow hover:text-nexus-yellow-hover">
-              Quero me matricular no EAD
-            </Link>
-          </p>
-        )}
-
-        <InstalarAppBotao />
-
-        <div className="pt-2 text-center text-xs text-slate-500">
-          Protegido com tecnologia Argon2id e controle ativo de sessões.
         </div>
-      </form>
-    </AuthLayout>
+        {errors.senha && (
+          <p className="text-xs text-red-400 mt-1 font-medium">{errors.senha.message}</p>
+        )}
+      </div>
+
+      {/* Botão de Submissão */}
+      <button
+        type="submit"
+        disabled={isSubmitting}
+        className="w-full py-3 px-4 bg-gradient-to-r from-nexus-yellow via-amber-500 to-amber-600 hover:from-nexus-yellow-hover hover:to-amber-500 text-ink font-bold text-sm rounded-xl shadow-lg shadow-nexus-yellow/20 flex items-center justify-center gap-2 transition-all duration-200 transform active:scale-[0.99] disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
+      >
+        {isSubmitting ? (
+          <>
+            <Loader2 className="w-4 h-4 animate-spin" />
+            <span>Autenticando no {marca.nome}...</span>
+          </>
+        ) : (
+          <>
+            <LogIn className="w-4 h-4" />
+            <span>Entrar na Plataforma</span>
+          </>
+        )}
+      </button>
+
+      {/* Cartão com número da licença: só existe no ensino presencial (licenças do Polo). */}
+      {presencial && (
+        <div className="flex items-center gap-3 text-xs text-slate-500">
+          <span className="h-px flex-1 bg-slate-800" /> ou <span className="h-px flex-1 bg-slate-800" />
+        </div>
+      )}
+      {presencial && (
+        <button
+          type="button"
+          onClick={onLicenca}
+          className="w-full py-3.5 px-4 border border-nexus-yellow/40 text-nexus-yellow font-bold text-sm rounded-xl flex items-center justify-center gap-2 hover:bg-nexus-yellow/10"
+        >
+          <KeyRound className="w-4 h-4" />
+          Entrar com número da licença
+        </button>
+      )}
+
+      {vendasEad && !compacto && (
+        <p className="text-center text-sm text-slate-400">
+          Ainda não é aluno?{' '}
+          <Link to="/matricula-ead" className="font-semibold text-nexus-yellow hover:text-nexus-yellow-hover">
+            Quero me matricular no EAD
+          </Link>
+        </p>
+      )}
+
+      {!compacto && (
+        <>
+          <InstalarAppBotao />
+          <div className="pt-2 text-center text-xs text-slate-500">
+            Protegido com tecnologia Argon2id e controle ativo de sessões.
+          </div>
+        </>
+      )}
+    </form>
   );
 };

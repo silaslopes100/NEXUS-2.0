@@ -12,6 +12,7 @@ import { adminApi } from '@/features/admin/api';
 import { CHAVE_REMETENTE, RemetenteEtiquetaCard } from '@/features/admin/components/RemetenteEtiquetaCard';
 import { SegurancaSistemaCard } from '@/features/admin/components/SegurancaSistemaCard';
 import { EmailConfigCard } from '@/features/admin/components/EmailConfigCard';
+import { LandingConfigCard } from '@/features/admin/components/LandingConfigCard';
 import { PlanoContratadoCard } from '@/features/admin/components/PlanoContratadoCard';
 import { Configuracao } from '@/types/admin';
 import { NomePlataforma } from '@/components/brand/NomeMarca';
@@ -21,7 +22,7 @@ import { GatewaysPage } from '@/features/financeiro/pages/GatewaysPage';
 import { Abas } from '@/components/dashboard/DashboardUI';
 import { useSearchParams } from 'react-router-dom';
 
-type Aba = 'plano' | 'remetente' | 'email' | 'seguranca' | 'youtube' | 'gateways' | 'parametros';
+type Aba = 'plano' | 'remetente' | 'email' | 'seguranca' | 'youtube' | 'gateways' | 'parametros' | 'pagina';
 
 export const ConfiguracoesPage: React.FC = () => {
   const [configuracoes, setConfiguracoes] = useState<Configuracao[]>([]);
@@ -33,6 +34,7 @@ export const ConfiguracoesPage: React.FC = () => {
   const [params, setParams] = useSearchParams();
   const abas: { id: Aba; rotulo: string }[] = [
     { id: 'plano', rotulo: 'Plano contratado' },
+    { id: 'pagina', rotulo: 'Página inicial' },
     { id: 'remetente', rotulo: 'Remetente de etiquetas' },
     { id: 'email', rotulo: 'E-mail' },
     { id: 'seguranca', rotulo: 'Segurança' },
@@ -194,6 +196,8 @@ export const ConfiguracoesPage: React.FC = () => {
       )}
 
       {aba === 'email' && <EmailConfigCard onSalvo={mostrarFeedback} />}
+
+      {aba === 'pagina' && <LandingConfigCard onSalvo={mostrarFeedback} />}
 
       {aba === 'seguranca' && <SegurancaSistemaCard />}
 

@@ -69,7 +69,7 @@ import { HistoricoAlunoPage } from '@/features/notas_historico/pages/HistoricoAl
 import { LojaEadPage } from '@/features/ead_vendas/pages/LojaEadPage';
 import { GestaoMatriculasEadPage } from '@/features/ead_vendas/pages/admin/GestaoMatriculasEadPage';
 import { TurmaEadPage } from '@/features/ead_vendas/pages/TurmaEadPage';
-import { VitrineEadPage } from '@/features/ead_vendas/pages/VitrineEadPage';
+import { LandingPage } from '@/features/landing/LandingPage';
 import { GatewaysPage } from '@/features/financeiro/pages/GatewaysPage';
 import { PagamentosPage } from '@/features/financeiro/pages/PagamentosPage';
 import { MeusPedidosPage } from '@/features/financeiro/pages/MeusPedidosPage';
@@ -102,7 +102,7 @@ const RootRedirect: React.FC = () => {
   if (isAuthenticated) {
     return <Navigate to={getDashboardPath()} replace />;
   }
-  return <Navigate to="/auth/login" replace />;
+  return <LandingPage />;
 };
 
 /** Player do AVA no modo treinamento (mesma experiência da Sala de Aula Virtual). */
@@ -140,7 +140,8 @@ export const AppRoutes: React.FC = () => {
       <Route path="/certificados/validar/:codigo" element={<ValidarCertificadoPage />} />
 
       {/* Página pública de vendas do EAD: Turmas EAD abertas e inscrição gratuita */}
-      <Route path="/matricula-ead" element={<RequireModulo modulo="ead_vendas"><VitrineEadPage /></RequireModulo>} />
+      <Route path="/inicio" element={<LandingPage />} />
+      <Route path="/matricula-ead" element={<RequireModulo modulo="ead_vendas"><LandingPage /></RequireModulo>} />
       <Route path="/matricula-ead/:turmaId" element={<RequireModulo modulo="ead_vendas"><TurmaEadPage /></RequireModulo>} />
 
       {/* Estúdio ao vivo: tela cheia, fora do layout (o AppLayout é que confere os módulos, então confere aqui).
