@@ -205,7 +205,6 @@ export const menuByRole: Record<UserRole, MenuGroup[]> = {
           title: 'Cupons de Desconto',
           path: '/admin/cupons',
           icon: Ticket,
-          isPlaceholder: true,
         },
         {
           title: 'Transferências',
@@ -295,6 +294,7 @@ export const menuByRole: Record<UserRole, MenuGroup[]> = {
         { title: 'Boletos & Pagamentos', path: '/admin/financeiro', icon: CreditCard },
         { title: 'Pedidos', path: '/admin/pedidos', icon: ClipboardList },
         { title: 'Regras de Pagamento', path: '/admin/regras-pagamento', icon: Scale },
+        { title: 'Cupons de Desconto', path: '/admin/cupons', icon: Ticket },
         { title: 'Gateways de Pagamento', path: '/admin/gateways', icon: ShieldCheck },
       ],
     },

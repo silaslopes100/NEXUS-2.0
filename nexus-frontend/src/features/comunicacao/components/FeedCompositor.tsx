@@ -4,6 +4,8 @@ import { ArquivoEnviado, urlArquivo } from '@/lib/uploadDireto';
 import { Avatar } from '@/features/chat/components/Avatar';
 import { tamanhoLegivel } from '@/features/chat/utils';
 import {
+  DESTINOS_POST,
+  DestinoPost,
   LinkPreview,
   PERFIS_OPCOES,
   Post,
@@ -64,6 +66,7 @@ export const FeedCompositor: React.FC<Props> = ({ post, onSalvo, onCancelar }) =
   const [perfis, setPerfis] = useState<string[]>(post?.publico_perfis ?? []);
   const [soUnidade, setSoUnidade] = useState(!!(post?.polo_id || post?.escola_id));
   const [comentarios, setComentarios] = useState(post?.permite_comentarios ?? true);
+  const [destino, setDestino] = useState<DestinoPost>(post?.destino ?? 'feed');
   const [mostrarPublico, setMostrarPublico] = useState(false);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
@@ -121,6 +124,7 @@ export const FeedCompositor: React.FC<Props> = ({ post, onSalvo, onCancelar }) =
     setPerfis([]);
     setSoUnidade(false);
     setComentarios(true);
+    setDestino('feed');
     setErro(null);
     setAberto(false);
   };
@@ -139,6 +143,7 @@ export const FeedCompositor: React.FC<Props> = ({ post, onSalvo, onCancelar }) =
       polo_id: soUnidade ? unidade?.polo_id ?? null : null,
       escola_id: soUnidade ? unidade?.escola_id ?? null : null,
       permite_comentarios: comentarios,
+      destino,
     };
     try {
       const salvo = editando ? await feedApi.editar(post!.id, dados) : await feedApi.criar(dados);
@@ -229,6 +234,22 @@ export const FeedCompositor: React.FC<Props> = ({ post, onSalvo, onCancelar }) =
             <input type="checkbox" checked={!comentarios} onChange={(e) => setComentarios(!e.target.checked)} />
             <MessageSquareOff size={13} /> Desativar comentários
           </label>
+          {papel === 'admin' && (
+            <div>
+              <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-400">Onde publicar</p>
+              <div className="flex flex-wrap gap-2">
+                {DESTINOS_POST.map((d) => (
+                  <button key={d.valor} type="button" onClick={() => setDestino(d.valor)} aria-pressed={destino === d.valor}
+                    className={`rounded-full border px-3 py-1 text-xs ${destino === d.valor ? 'border-nexus-yellow bg-nexus-yellow/15 text-nexus-yellow' : 'border-slate-700 text-slate-300 hover:bg-slate-800'}`}>
+                    {d.rotulo}
+                  </button>
+                ))}
+              </div>
+              {destino !== 'feed' && (
+                <p className="mt-2 text-[11px] text-slate-500">Na página inicial, qualquer visitante vê o post (sem curtir nem comentar).</p>
+              )}
+            </div>
+          )}
         </div>
       )}
 

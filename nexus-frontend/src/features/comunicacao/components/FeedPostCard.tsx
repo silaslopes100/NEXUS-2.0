@@ -9,6 +9,7 @@ import {
   MessageSquare,
   MoreHorizontal,
   Pencil,
+  Globe,
   Pin,
   PinOff,
   Send,
@@ -152,6 +153,11 @@ export const FeedPostCard: React.FC<Props> = ({ post, onAtualizado, onExcluido, 
       {post.fixado && (
         <p className="flex items-center gap-1.5 border-b border-slate-800 bg-nexus-yellow/5 px-4 py-1.5 text-[11px] font-semibold text-nexus-yellow">
           <Pin size={12} /> Publicação fixada
+        </p>
+      )}
+      {post.destino && post.destino !== 'feed' && (
+        <p className="flex items-center gap-1.5 border-b border-slate-800 bg-sky-500/5 px-4 py-1.5 text-[11px] font-semibold text-sky-300">
+          <Globe size={12} /> {post.destino === 'ambos' ? 'Também na página inicial pública' : 'Só na página inicial pública (fora do feed para os demais)'}
         </p>
       )}
       <header className="flex items-start gap-3 px-4 pt-4">

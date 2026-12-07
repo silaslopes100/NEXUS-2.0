@@ -32,6 +32,8 @@ from app.modules.comunicacao.schemas import (
     DisparosChatOut,
     EstatisticasOut,
     FeedPage,
+    FeedPublicoPage,
+    PostPublicoOut,
     LinkPreviewOut,
     ModeracaoItemOut,
     ModeracaoPage,
@@ -155,7 +157,7 @@ class ComunicacaoService:
                 id=r["id"], autor=_autor(r), conteudo_html=r["conteudo_html"], midias=midias[r["id"]],
                 links=links[r["id"]], publico_perfis=r.get("publico_perfis"), polo_id=r.get("polo_id"),
                 polo_nome=r.get("polo_nome"), escola_id=r.get("escola_id"), escola_nome=r.get("escola_nome"),
-                fixado=r["fixado"], permite_comentarios=r["permite_comentarios"],
+                fixado=r["fixado"], permite_comentarios=r["permite_comentarios"], destino=r.get("destino") or "feed",
                 total_curtidas=r["total_curtidas"], total_comentarios=int(r.get("total_comentarios_visiveis") or 0),
                 curtido_por_mim=bool(r.get("curtido_por_mim")), editado=r["editado"], criado_em=r["criado_em"],
                 atualizado_em=r.get("atualizado_em"), pode_editar=moderador, pode_moderar=moderador,
@@ -189,6 +191,23 @@ class ComunicacaoService:
             proximo = _cod_cursor(int(u["fixado"]), u["criado_em"], u["id"])
         return FeedPage(itens=self._posts_out(rows, ctx), proximo_cursor=proximo)
 
+    def feed_publico(self, cursor: Optional[str], limite: int) -> FeedPublicoPage:
+        """Posts que o Admin pôs na página inicial (visitante sem login)."""
+        c = _dec_cursor(cursor, 3)
+        rows = self.repo.listar_posts_publicos((int(c[0]), datetime.fromisoformat(c[1]), c[2]) if c else None,
+                                               limite + 1)
+        proximo = None
+        if len(rows) > limite:
+            rows = rows[:limite]
+            u = rows[-1]
+            proximo = _cod_cursor(int(u["fixado"]), u["criado_em"], u["id"])
+        midias, links = self.repo.midias_e_links([r["id"] for r in rows])
+        return FeedPublicoPage(proximo_cursor=proximo, itens=[
+            PostPublicoOut(id=r["id"], autor_nome=r.get("autor_nome") or "", conteudo_html=r["conteudo_html"],
+                           midias=midias[r["id"]], links=links[r["id"]], fixado=r["fixado"], criado_em=r["criado_em"])
+            for r in rows
+        ])
+
     def post(self, user: UserResponse, post_id: str) -> PostOut:
         ctx = self.contexto(user)
         return self._posts_out([self._post_visivel(post_id, ctx)], ctx)[0]
@@ -214,9 +233,11 @@ class ComunicacaoService:
                           "tamanho": anexo.tamanho})
         return saida
 
-    def _dados_post(self, user: UserResponse, dados: PostIn) -> Dict[str, Any]:
+    def _dados_post(self, user: UserResponse, dados: PostIn, destino_atual: str = "feed") -> Dict[str, Any]:
         html = sanitizar_html(dados.conteudo_html, variante="post")
+        admin = perfil_do_usuario(user) == "admin"
         return {
+            "destino": dados.destino if admin else destino_atual,
             "autor_id": str(user.id), "conteudo_html": html, "conteudo_texto": texto_do_html(html),
             "publico_perfis": dados.publico_perfis, "polo_id": _uuid_ou_422(dados.polo_id, "Polo"),
             "escola_id": _uuid_ou_422(dados.escola_id, "Escola"), "permite_comentarios": dados.permite_comentarios,
@@ -233,8 +254,8 @@ class ComunicacaoService:
 
     async def editar_post(self, user: UserResponse, post_id: str, dados: PostIn) -> PostOut:
         ctx = self.contexto(user)
-        self._post_editavel(post_id, ctx)
-        base = self._dados_post(user, dados)
+        post = self._post_editavel(post_id, ctx)
+        base = self._dados_post(user, dados, post.get("destino") or "feed")
         midias, links = self._midias(dados.midias), await self._links(dados.links)
         if not (base["conteudo_texto"] or midias or links):
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, detail="A publicação não pode ficar vazia.")

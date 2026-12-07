@@ -3,6 +3,8 @@ import {
   Ambiente,
   CheckoutOpcoes,
   CheckoutResposta,
+  Cupom,
+  CupomPayload,
   CursoCatalogo,
   CursoCatalogoDetalhe,
   EnvioPayload,
@@ -133,6 +135,14 @@ export const financeiroApi = {
   },
   async atualizarRegra(id: string, payload: RegraPagamentoPayload) {
     return (await apiClient.put<RegraPagamento>(`/financeiro/regras/${id}`, payload)).data;
+  },
+
+  // Cupons de desconto (compra do aluno EAD)
+  async listCupons() {
+    return (await apiClient.get<Cupom[]>('/cupons')).data;
+  },
+  async salvarCupom(payload: CupomPayload, id?: string) {
+    return (await (id ? apiClient.put<Cupom>(`/cupons/${id}`, payload) : apiClient.post<Cupom>('/cupons', payload))).data;
   },
 
   // Fase 3C: logística

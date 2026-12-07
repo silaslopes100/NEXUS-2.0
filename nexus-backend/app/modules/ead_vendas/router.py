@@ -11,6 +11,8 @@ from app.modules.ava.acesso import require_aluno_ead
 from app.modules.ead_vendas.repository import get_vendas_ead_repository
 from app.modules.ead_vendas.schemas import (
     CheckoutIn,
+    CupomLojaIn,
+    CupomLojaOut,
     InscricaoIn,
     LojaOut,
     PedidoAlunoOut,
@@ -62,6 +64,12 @@ async def entrar_na_turma(turma_id: str, ctx: Dict[str, Any] = Depends(require_a
 async def checkout(payload: CheckoutIn, ctx: Dict[str, Any] = Depends(require_aluno_ead),
                    service: VendasEadService = Depends(get_service)):
     return service.checkout(ctx, payload)
+
+
+@loja_router.post("/cupom", response_model=CupomLojaOut)
+async def simular_cupom(payload: CupomLojaIn, ctx: Dict[str, Any] = Depends(require_aluno_ead),
+                        service: VendasEadService = Depends(get_service)):
+    return service.simular_cupom(ctx, payload)
 
 
 @loja_router.get("/pedidos", response_model=List[PedidoAlunoOut])

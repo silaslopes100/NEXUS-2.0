@@ -1,10 +1,11 @@
-import React, { useCallback, useState } from 'react';
-import { BookMarked, Check, Loader2, QrCode, Barcode, X } from 'lucide-react';
+import React, { useCallback, useEffect, useState } from 'react';
+import { BookMarked, Check, Loader2, QrCode, Barcode, Ticket, X } from 'lucide-react';
 import { mensagemErro } from '@/features/comunicacao/api';
 import { urlArquivo } from '@/lib/uploadDireto';
 import { lookupAddressByCep } from '@/features/alunos/viacep';
+import { useModuloAtivo } from '@/stores/instalacaoStore';
 import { noBrasil } from '@/lib/paises';
-import { DisciplinaLoja, Endereco, PedidoAluno, TurmaLoja, brl, lojaApi } from '../api';
+import { CupomAplicado, DisciplinaLoja, Endereco, PedidoAluno, TurmaLoja, brl, lojaApi } from '../api';
 import { PagamentoPainel } from './PagamentoPainel';
 
 const campo =
@@ -37,7 +38,34 @@ export const CheckoutDrawer: React.FC<Props> = ({ turma, disciplina: d, endereco
   const [erro, setErro] = useState<string | null>(null);
   const [pedido, setPedido] = useState<PedidoAluno | null>(pedidoInicial ?? null);
 
-  const total = d.valor_ead + (comLivro ? d.valor_livro_ead : 0);
+  const temCupons = useModuloAtivo('cupons');
+  const [codigoCupom, setCodigoCupom] = useState('');
+  const [cupom, setCupom] = useState<CupomAplicado | null>(null);
+  const [aplicando, setAplicando] = useState(false);
+  const [erroCupom, setErroCupom] = useState<string | null>(null);
+
+  const bruto = d.valor_ead + (comLivro ? d.valor_livro_ead : 0);
+  const total = cupom ? cupom.valor_total : bruto;
+
+  const aplicarCupom = useCallback(async (codigo: string) => {
+    setAplicando(true);
+    setErroCupom(null);
+    try {
+      setCupom(await lojaApi.simularCupom({ codigo, disciplina_id: d.id, turma_id: turma.id, com_livro: comLivro }));
+    } catch (e) {
+      setCupom(null);
+      setErroCupom(mensagemErro(e, 'Não foi possível aplicar o cupom.'));
+    } finally {
+      setAplicando(false);
+    }
+  }, [d.id, turma.id, comLivro]);
+
+  // O desconto depende do total: recalcula quando o livro entra ou sai.
+  const codigoAplicado = cupom?.codigo;
+  useEffect(() => {
+    if (codigoAplicado) void aplicarCupom(codigoAplicado);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [comLivro]);
   const completo = (e: Endereco) => !!(e.cep && e.logradouro && e.numero && e.cidade && e.uf);
   const enderecoOk = completo(end);
   const respDoc = resp.documento.replace(/\D/g, '');
@@ -64,7 +92,7 @@ export const CheckoutDrawer: React.FC<Props> = ({ turma, disciplina: d, endereco
     try {
       const p = await lojaApi.checkout({
         disciplina_id: d.id, turma_id: turma.id, com_livro: comLivro, meio,
-        endereco: comLivro ? end : null,
+        endereco: comLivro ? end : null, cupom: cupom?.codigo ?? null,
         responsavel_pagamento: temCpf ? null : { ...resp, documento: respDoc, endereco: respEnd },
       });
       setPedido(p);
@@ -193,9 +221,34 @@ export const CheckoutDrawer: React.FC<Props> = ({ turma, disciplina: d, endereco
                 <span className="shrink-0 font-extrabold text-nexus-yellow">+ {brl(d.valor_livro_ead)}</span>
               </button>
             )}
+            {temCupons && (
+              <div className="space-y-1">
+                {cupom ? (
+                  <div className="flex items-center justify-between rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-200">
+                    <span className="flex items-center gap-2"><Ticket size={15} /> Cupom <b className="font-mono">{cupom.codigo}</b> aplicado</span>
+                    <button type="button" onClick={() => { setCupom(null); setCodigoCupom(''); }} className="text-xs font-semibold underline">Remover</button>
+                  </div>
+                ) : (
+                  <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (codigoCupom.trim()) void aplicarCupom(codigoCupom.trim()); }}>
+                    <input value={codigoCupom} onChange={(e) => setCodigoCupom(e.target.value.toUpperCase())} placeholder="Cupom de desconto"
+                      aria-label="Cupom de desconto" maxLength={40} className={`${campo} font-mono`} />
+                    <button type="submit" disabled={aplicando || !codigoCupom.trim()}
+                      className="flex shrink-0 items-center gap-2 rounded-xl border border-slate-700 px-4 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-50">
+                      {aplicando && <Loader2 size={14} className="animate-spin" />} Aplicar
+                    </button>
+                  </form>
+                )}
+                {erroCupom && <p role="alert" className="text-xs text-red-300">{erroCupom}</p>}
+              </div>
+            )}
             <div className="space-y-1 text-sm">
               <div className="flex justify-between text-slate-300"><span>Disciplina</span><span>{brl(d.valor_ead)}</span></div>
               {comLivro && <div className="flex justify-between text-slate-300"><span>Livro físico</span><span>{brl(d.valor_livro_ead)}</span></div>}
+              {cupom && (
+                <div className="flex justify-between text-emerald-300">
+                  <span>Cupom {cupom.codigo}</span><span>− {brl(cupom.desconto)}</span>
+                </div>
+              )}
               <div className="flex justify-between border-t border-slate-800 pt-2 text-base font-extrabold text-white"><span>Total</span><span>{brl(total)}</span></div>
             </div>
             <button type="button" onClick={() => void pagar()} disabled={enviando || (comLivro && !enderecoOk) || !respOk}

@@ -139,6 +139,7 @@ class CheckoutIn(BaseModel):
     endereco: Optional[EnderecoIn] = None
     # Aluno sem CPF (estrangeiro): quem paga informa CPF/CNPJ. Usado só na cobrança, não é salvo.
     responsavel_pagamento: Optional["ResponsavelPagamentoIn"] = None
+    cupom: Optional[str] = Field(default=None, max_length=40)
 
 
 class ResponsavelPagamentoIn(BaseModel):
@@ -156,6 +157,20 @@ class ResponsavelPagamentoIn(BaseModel):
 
 
 CheckoutIn.model_rebuild()
+
+
+class CupomLojaIn(BaseModel):
+    codigo: str = Field(min_length=1, max_length=40)
+    disciplina_id: str
+    turma_id: Optional[str] = None
+    com_livro: bool = False
+
+
+class CupomLojaOut(BaseModel):
+    codigo: str
+    valor_bruto: float
+    desconto: float
+    valor_total: float
 
 
 class PedidoAlunoOut(BaseModel):

@@ -1,0 +1,200 @@
+import React, { useEffect, useState } from 'react';
+import { ArrowDown, ArrowUp, ExternalLink, Globe, ImagePlus, Loader2, Plus, Save, Trash2 } from 'lucide-react';
+import { enviarArquivoDireto, urlArquivo } from '@/lib/uploadDireto';
+import { IconeLanding, LandingConteudo, PassoLanding, landingApi } from '@/features/landing/api';
+import { ICONES_LANDING } from '@/features/landing/icones';
+
+const inputCls = 'w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-nexus-yellow';
+const MAX_PASSOS = 8;
+
+const Bloco: React.FC<{ titulo: string; mostrar?: boolean; onMostrar?: (v: boolean) => void; children: React.ReactNode }> = ({
+  titulo, mostrar, onMostrar, children,
+}) => (
+  <fieldset className="space-y-3 rounded-xl border border-slate-800 p-4">
+    <legend className="flex items-center gap-3 px-1 text-xs font-bold uppercase tracking-wider text-slate-300">
+      {titulo}
+      {onMostrar && (
+        <label className="flex items-center gap-1.5 text-[11px] font-semibold normal-case tracking-normal text-slate-400">
+          <input type="checkbox" checked={!!mostrar} onChange={(e) => onMostrar(e.target.checked)} /> Mostrar na página
+        </label>
+      )}
+    </legend>
+    {children}
+  </fieldset>
+);
+
+const Campo: React.FC<{ rotulo: string; dica?: string; className?: string; children: React.ReactNode }> = ({ rotulo, dica, className = '', children }) => (
+  <label className={`block space-y-1 ${className}`}>
+    <span className="text-[11px] font-semibold text-slate-400">{rotulo}</span>
+    {children}
+    {dica && <span className="block text-[11px] text-slate-500">{dica}</span>}
+  </label>
+);
+
+/** Editor do conteúdo da página inicial pública (textos, passos, seções e contato). */
+export const LandingConfigCard: React.FC<{ onSalvo: (msg: string, erro?: boolean) => void }> = ({ onSalvo }) => {
+  const [c, setC] = useState<LandingConteudo | null>(null);
+  const [salvando, setSalvando] = useState(false);
+  const [enviando, setEnviando] = useState<number | null>(null);
+
+  useEffect(() => {
+    landingApi.obter().then(setC).catch(() => onSalvo('Não foi possível carregar a página inicial.', true));
+  }, [onSalvo]);
+
+  if (!c) return <Loader2 className="h-5 w-5 animate-spin text-slate-400" />;
+
+  const salvar = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSalvando(true);
+    try {
+      setC(await landingApi.salvar(c));
+      onSalvo('Página inicial salva.');
+    } catch (err: any) {
+      const detalhe = err.response?.data?.detail;
+      onSalvo(typeof detalhe === 'string' ? detalhe : 'Não foi possível salvar: revise o tamanho dos textos.', true);
+    } finally {
+      setSalvando(false);
+    }
+  };
+
+  const enviarImagem = async (arquivo: File) => {
+    if (!/^image\/(jpeg|png|webp)$/.test(arquivo.type)) return onSalvo('Use uma imagem JPG, PNG ou WebP.', true);
+    if (arquivo.size > 5 * 1024 * 1024) return onSalvo('A imagem passa de 5 MB. Reduza o tamanho e tente de novo.', true);
+    setEnviando(0);
+    try {
+      const imagem = await enviarArquivoDireto(landingApi.rotaUploadImagem, arquivo, arquivo.name, setEnviando);
+      setC((atual) => (atual ? { ...atual, destaque: { ...atual.destaque, imagem } } : atual));
+      onSalvo('Imagem enviada. Clique em Salvar para publicar.');
+    } catch (err: any) {
+      const detalhe = err.response?.data?.detail;
+      onSalvo(typeof detalhe === 'string' ? detalhe : 'Não foi possível enviar a imagem.', true);
+    } finally {
+      setEnviando(null);
+    }
+  };
+
+  const secao = <K extends 'destaque' | 'turmas' | 'novidades' | 'sobre' | 'contato'>(k: K, campos: Partial<LandingConteudo[K]>) =>
+    setC({ ...c, [k]: { ...c[k], ...campos } });
+  const passo = (i: number, campos: Partial<PassoLanding>) =>
+    setC({ ...c, passos: c.passos.map((p, j) => (j === i ? { ...p, ...campos } : p)) });
+  const mover = (i: number, d: -1 | 1) => {
+    const passos = [...c.passos];
+    [passos[i], passos[i + d]] = [passos[i + d], passos[i]];
+    setC({ ...c, passos });
+  };
+
+  return (
+    <form onSubmit={salvar} className="glass space-y-4 rounded-2xl border border-indigo-500/30 bg-slate-900/80 p-5 shadow-md">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="flex items-center gap-2 text-sm font-bold text-white"><Globe className="h-4 w-4 text-indigo-300" /> Página inicial</h2>
+          <p className="text-xs text-slate-500">O que o visitante vê ao abrir o site, antes de entrar. O cartão de login fica sempre no topo.</p>
+        </div>
+        <div className="flex gap-2">
+          <a href="/inicio" target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-xl bg-slate-800 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-700">
+            <ExternalLink className="h-3.5 w-3.5" /> Ver página
+          </a>
+          <button disabled={salvando} className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-on-accent disabled:opacity-50">
+            {salvando ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />} Salvar
+          </button>
+        </div>
+      </div>
+
+      <Bloco titulo="Destaque (topo da página)">
+        <div className="grid gap-3 md:grid-cols-3">
+          <Campo rotulo="Selo"><input className={inputCls} maxLength={60} value={c.destaque.selo} onChange={(e) => secao('destaque', { selo: e.target.value })} /></Campo>
+          <Campo rotulo="Título"><input className={inputCls} maxLength={120} value={c.destaque.titulo} onChange={(e) => secao('destaque', { titulo: e.target.value })} /></Campo>
+          <Campo rotulo="Título em destaque (colorido)"><input className={inputCls} maxLength={80} value={c.destaque.titulo_destaque} onChange={(e) => secao('destaque', { titulo_destaque: e.target.value })} /></Campo>
+        </div>
+        <Campo rotulo="Texto" dica="Escreva {preco} para mostrar o menor preço por disciplina das turmas abertas.">
+          <textarea className={inputCls} rows={3} maxLength={400} value={c.destaque.subtitulo} onChange={(e) => secao('destaque', { subtitulo: e.target.value })} />
+        </Campo>
+        <div className="space-y-1">
+          <span className="text-[11px] font-semibold text-slate-400">Imagem de fundo</span>
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="flex aspect-video w-48 items-center justify-center overflow-hidden rounded-xl border border-slate-800 bg-slate-950 bg-cover bg-center text-[11px] text-slate-500"
+              style={c.destaque.imagem ? { backgroundImage: `url(${JSON.stringify(urlArquivo(c.destaque.imagem.url))})` } : undefined}>
+              {!c.destaque.imagem && 'Sem imagem'}
+            </div>
+            <label className={`inline-flex cursor-pointer items-center gap-2 rounded-xl bg-slate-800 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-700 ${enviando !== null ? 'pointer-events-none opacity-50' : ''}`}>
+              {enviando !== null ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ImagePlus className="h-3.5 w-3.5" />}
+              {enviando !== null ? `Enviando… ${Math.round(enviando)}%` : c.destaque.imagem ? 'Trocar imagem' : 'Escolher imagem'}
+              <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only"
+                onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void enviarImagem(f); }} />
+            </label>
+            {c.destaque.imagem && (
+              <button type="button" onClick={() => secao('destaque', { imagem: null })} className="inline-flex items-center gap-1.5 text-xs font-semibold text-red-300 hover:text-red-200">
+                <Trash2 className="h-3.5 w-3.5" /> Remover
+              </button>
+            )}
+          </div>
+          <span className="block text-[11px] text-slate-500">JPG, PNG ou WebP até 5 MB, de preferência horizontal (1920×1080). A foto fica escurecida para o texto continuar legível.</span>
+        </div>
+        <Campo rotulo="Botão (leva às turmas)" className="md:w-1/3">
+          <input className={inputCls} maxLength={40} value={c.destaque.botao} onChange={(e) => secao('destaque', { botao: e.target.value })} />
+        </Campo>
+      </Bloco>
+
+      <Bloco titulo="Passos / diferenciais" mostrar={c.mostrar_passos} onMostrar={(v) => setC({ ...c, mostrar_passos: v })}>
+        {c.passos.map((p, i) => (
+          <div key={i} className="grid items-end gap-2 md:grid-cols-[140px_1fr_2fr_auto]">
+            <Campo rotulo={`Ícone ${i + 1}`}>
+              <select className={inputCls} value={p.icone} onChange={(e) => passo(i, { icone: e.target.value as IconeLanding })}>
+                {Object.entries(ICONES_LANDING).map(([id, { rotulo }]) => <option key={id} value={id}>{rotulo}</option>)}
+              </select>
+            </Campo>
+            <Campo rotulo="Título"><input className={inputCls} required maxLength={60} value={p.titulo} onChange={(e) => passo(i, { titulo: e.target.value })} /></Campo>
+            <Campo rotulo="Texto"><input className={inputCls} required maxLength={200} value={p.texto} onChange={(e) => passo(i, { texto: e.target.value })} /></Campo>
+            <div className="flex gap-1 pb-0.5">
+              <button type="button" title="Subir" aria-label="Subir passo" disabled={i === 0} onClick={() => mover(i, -1)} className="rounded-lg border border-slate-700 p-1.5 text-slate-400 hover:text-white disabled:opacity-30"><ArrowUp size={14} /></button>
+              <button type="button" title="Descer" aria-label="Descer passo" disabled={i === c.passos.length - 1} onClick={() => mover(i, 1)} className="rounded-lg border border-slate-700 p-1.5 text-slate-400 hover:text-white disabled:opacity-30"><ArrowDown size={14} /></button>
+              <button type="button" title="Remover" aria-label="Remover passo" onClick={() => setC({ ...c, passos: c.passos.filter((_, j) => j !== i) })} className="rounded-lg border border-red-500/40 p-1.5 text-red-300"><Trash2 size={14} /></button>
+            </div>
+          </div>
+        ))}
+        {c.passos.length < MAX_PASSOS && (
+          <button type="button" onClick={() => setC({ ...c, passos: [...c.passos, { icone: 'estrela', titulo: '', texto: '' }] })}
+            className="inline-flex items-center gap-2 rounded-xl border border-slate-700 px-3 py-1.5 text-xs font-semibold text-slate-300 hover:text-white">
+            <Plus size={14} /> Adicionar passo
+          </button>
+        )}
+      </Bloco>
+
+      <Bloco titulo="Turmas EAD abertas" mostrar={c.turmas.mostrar} onMostrar={(v) => secao('turmas', { mostrar: v })}>
+        <p className="text-[11px] text-slate-500">As turmas vêm do cadastro de Turmas EAD. Só aparecem com o módulo de vendas EAD ativo.</p>
+        <div className="grid gap-3 md:grid-cols-2">
+          <Campo rotulo="Título"><input className={inputCls} maxLength={80} value={c.turmas.titulo} onChange={(e) => secao('turmas', { titulo: e.target.value })} /></Campo>
+          <Campo rotulo="Subtítulo"><input className={inputCls} maxLength={200} value={c.turmas.subtitulo} onChange={(e) => secao('turmas', { subtitulo: e.target.value })} /></Campo>
+        </div>
+      </Bloco>
+
+      <Bloco titulo="Novidades (posts, fotos e vídeos)" mostrar={c.novidades.mostrar} onMostrar={(v) => secao('novidades', { mostrar: v })}>
+        <p className="text-[11px] text-slate-500">
+          Os conteúdos são publicados pelo <a href="/feed" className="font-semibold text-indigo-300 hover:underline">Feed</a>: no editor, abra as opções de público e escolha
+          “Feed e página inicial” ou “Só na página inicial”. Para editar ou excluir, use o próprio post no Feed. Só aparecem com o módulo Feed ativo.
+        </p>
+        <div className="grid gap-3 md:grid-cols-2">
+          <Campo rotulo="Título"><input className={inputCls} maxLength={80} value={c.novidades.titulo} onChange={(e) => secao('novidades', { titulo: e.target.value })} /></Campo>
+          <Campo rotulo="Subtítulo"><input className={inputCls} maxLength={200} value={c.novidades.subtitulo} onChange={(e) => secao('novidades', { subtitulo: e.target.value })} /></Campo>
+        </div>
+      </Bloco>
+
+      <Bloco titulo="Sobre a instituição" mostrar={c.sobre.mostrar} onMostrar={(v) => secao('sobre', { mostrar: v })}>
+        <Campo rotulo="Título" className="md:w-1/2"><input className={inputCls} maxLength={80} value={c.sobre.titulo} onChange={(e) => secao('sobre', { titulo: e.target.value })} /></Campo>
+        <Campo rotulo="Texto" dica="Linhas em branco separam os parágrafos.">
+          <textarea className={inputCls} rows={6} maxLength={3000} value={c.sobre.texto} onChange={(e) => secao('sobre', { texto: e.target.value })} />
+        </Campo>
+      </Bloco>
+
+      <Bloco titulo="Contato (rodapé)">
+        <p className="text-[11px] text-slate-500">Os campos vazios não aparecem.</p>
+        <div className="grid gap-3 md:grid-cols-2">
+          <Campo rotulo="WhatsApp"><input className={inputCls} maxLength={40} placeholder="(11) 99999-9999" value={c.contato.whatsapp} onChange={(e) => secao('contato', { whatsapp: e.target.value })} /></Campo>
+          <Campo rotulo="Telefone"><input className={inputCls} maxLength={40} value={c.contato.telefone} onChange={(e) => secao('contato', { telefone: e.target.value })} /></Campo>
+          <Campo rotulo="E-mail"><input className={inputCls} type="email" maxLength={120} value={c.contato.email} onChange={(e) => secao('contato', { email: e.target.value })} /></Campo>
+          <Campo rotulo="Endereço"><input className={inputCls} maxLength={200} value={c.contato.endereco} onChange={(e) => secao('contato', { endereco: e.target.value })} /></Campo>
+        </div>
+      </Bloco>
+    </form>
+  );
+};

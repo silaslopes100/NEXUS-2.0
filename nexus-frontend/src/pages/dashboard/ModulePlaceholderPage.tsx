@@ -82,12 +82,6 @@ export const ModulePlaceholderPage: React.FC = () => {
         table: 'pedidos_licenca / pagamentos',
         category: 'Financeiro & Vendas',
       },
-      '/admin/cupons': {
-        title: 'Cupons de Desconto',
-        desc: 'Códigos promocionais com vigência e percentuais para checkout.',
-        table: 'cupons',
-        category: 'Comercial & Marketing',
-      },
       '/admin/pedidos-livros': {
         title: 'Logística & Pedidos de Livros',
         desc: 'Gestão de remessas físicas de material didático para polos e unidades.',

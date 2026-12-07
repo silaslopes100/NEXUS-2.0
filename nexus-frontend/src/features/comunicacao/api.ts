@@ -81,6 +81,7 @@ export interface Post {
   escola_nome?: string | null;
   fixado: boolean;
   permite_comentarios: boolean;
+  destino?: DestinoPost;
   total_curtidas: number;
   total_comentarios: number;
   curtido_por_mim: boolean;
@@ -101,6 +102,28 @@ export interface PostPayload {
   polo_id?: string | null;
   escola_id?: string | null;
   permite_comentarios: boolean;
+  /** Só o Admin escolhe (o backend ignora para os demais perfis). */
+  destino?: DestinoPost;
+}
+
+/** Onde o post aparece: feed interno, página inicial pública ou os dois. */
+export type DestinoPost = 'feed' | 'ambos' | 'pagina_inicial';
+
+export const DESTINOS_POST: { valor: DestinoPost; rotulo: string }[] = [
+  { valor: 'feed', rotulo: 'Só no feed' },
+  { valor: 'ambos', rotulo: 'Feed e página inicial' },
+  { valor: 'pagina_inicial', rotulo: 'Só na página inicial' },
+];
+
+/** Post na página inicial pública (só leitura). */
+export interface PostPublico {
+  id: string;
+  autor_nome: string;
+  conteudo_html: string;
+  midias: Midia[];
+  links: LinkPreview[];
+  fixado: boolean;
+  criado_em: string;
 }
 
 export interface Pagina<T> {
@@ -237,6 +260,8 @@ export const midiaParaArquivo = (m: Midia): ArquivoEnviado => ({
 const F = '/comunicacao/feed';
 
 export const feedApi = {
+  publico: (cursor?: string | null, limite = 6) =>
+    apiClient.get<Pagina<PostPublico>>(`${F}/publico`, { params: { cursor: cursor || undefined, limite } }).then((r) => r.data),
   listar: (cursor?: string | null, limite = 10) =>
     apiClient.get<Pagina<Post>>(F, { params: { cursor: cursor || undefined, limite } }).then((r) => r.data),
   obter: (id: string) => apiClient.get<Post>(`${F}/${id}`).then((r) => r.data),

@@ -443,3 +443,19 @@ export const COR_STATUS_PAGAMENTO: Record<string, string> = {
   estornado: 'text-purple-300',
   falhou: 'text-red-400',
 };
+
+export interface CupomPayload {
+  codigo: string;
+  tipo: 'percentual' | 'valor';
+  valor: number;
+  valido_de: string | null;
+  valido_ate: string | null;
+  limite_usos: number | null;
+  uma_vez_por_aluno: boolean;
+  ativo: boolean;
+}
+
+export interface Cupom extends CupomPayload {
+  id: string;
+  usos: number;
+}
