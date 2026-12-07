@@ -1,6 +1,7 @@
 """Testes automatizados completos do módulo administrativo do NEXUS 2.0."""
 from __future__ import annotations
 
+import re
 from datetime import datetime, timedelta, timezone
 import pytest
 import pytest_asyncio
@@ -977,3 +978,29 @@ async def test_email_config_cifra_senha_mantem_quando_vazia_e_testa_envio(client
     monkeypatch.setattr(admin_router, "enviar_smtp", recusa)
     res = await client.post("/admin/email/teste", headers=h, json={"para": "eu@escola.com"})
     assert res.status_code == 502 and "Connection refused" in res.json()["detail"]
+
+
+@pytest.mark.asyncio
+async def test_criar_usuario_aluno_gera_matricula_uma_vez(client, repos_setup):
+    _, admin_repo = repos_setup
+    h = {"Authorization": f"Bearer {_get_admin_token()}"}
+
+    res = await client.post("/admin/usuarios", headers=h, json={
+        "nome": "Nova", "sobrenome": "Aluna", "email": "nova.aluna@nexus.com.br", "senha": "senha123",
+        "perfil_nome": "aluno",
+    })
+    assert res.status_code in (200, 201), res.text
+    uid = res.json()["id"]
+    alunos = [a for a in admin_repo.alunos.values() if a["usuario_id"] == uid]
+    assert len(alunos) == 1 and alunos[0]["modalidade"] == "ead"
+    assert re.fullmatch(r"[A-Z]{2,4}-\d{4}-\d{7}", alunos[0]["numero_matricula"])
+
+    # Reenviar o perfil aluno não gera segunda matrícula.
+    await client.put(f"/admin/usuarios/{uid}", headers=h, json={"perfil_id": "p-aluno"})
+    assert sum(a["usuario_id"] == uid for a in admin_repo.alunos.values()) == 1
+
+    # Professor não ganha matrícula.
+    res = await client.post("/admin/usuarios", headers=h, json={
+        "nome": "Prof", "email": "prof.novo@nexus.com.br", "senha": "senha123", "perfil_nome": "professor",
+    })
+    assert not any(a["usuario_id"] == res.json()["id"] for a in admin_repo.alunos.values())

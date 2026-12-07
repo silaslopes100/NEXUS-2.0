@@ -6,6 +6,7 @@ import uuid
 from datetime import date, datetime, timezone
 from typing import Any, Dict, List, Optional, Protocol, Tuple
 
+from app.core.codigos import prefixo_codigos, sql_nova_matricula
 from app.core.database import get_db_cursor
 from app.modules.admin.dashboard_repository import InMemoryDashboardMixin, PostgresDashboardMixin
 from app.modules.admin.ficha_repository import InMemoryFichaMixin, PostgresFichaMixin
@@ -63,6 +64,9 @@ class AdminRepositoryInterface(Protocol):
         self, user_id: str, polo_id: Optional[str], escola_id: Optional[str]
     ) -> Optional[str]: ...
     def set_professor_status(self, professor_id: str, status: str) -> None: ...
+    def create_aluno_vinculo(
+        self, user_id: str, polo_id: Optional[str], escola_id: Optional[str]
+    ) -> Optional[str]: ...
     def get_metricas_aluno(self, aluno_id: str) -> Dict[str, Any]: ...
     def get_metricas_professor(self, professor_id: str) -> Dict[str, Any]: ...
     def contagens_unidade(
@@ -427,6 +431,24 @@ class PostgresAdminRepository(PostgresDashboardMixin, PostgresFichaMixin):
             cur.execute("SELECT * FROM professores WHERE usuario_id = %s LIMIT 1", (str(user_id),))
             row = cur.fetchone()
             return dict(row) if row else None
+
+    def create_aluno_vinculo(
+        self, user_id: str, polo_id: Optional[str], escola_id: Optional[str]
+    ) -> Optional[str]:
+        """Cria o registro de aluno com número de matrícula; devolve o número, ou None se já existia."""
+        with get_db_cursor() as cur:
+            cur.execute(
+                f"""
+                INSERT INTO alunos (id, usuario_id, polo_id, escola_id, modalidade, numero_matricula,
+                                    status, ultima_movimentacao_em, criado_em, atualizado_em)
+                VALUES (%s, %s, %s, %s, %s, {sql_nova_matricula()}, 'ativo', now(), now(), now())
+                ON CONFLICT (usuario_id) DO NOTHING
+                RETURNING numero_matricula
+                """,
+                (str(uuid.uuid4()), str(user_id), polo_id, escola_id, "polo" if polo_id else "ead"),
+            )
+            row = cur.fetchone()
+            return row["numero_matricula"] if row else None
 
     def create_professor_vinculo(
         self, user_id: str, polo_id: Optional[str], escola_id: Optional[str]
@@ -997,6 +1019,20 @@ class InMemoryAdminRepository(InMemoryDashboardMixin, InMemoryFichaMixin):
             if str(p.get("usuario_id")) == str(user_id):
                 return p.copy()
         return None
+
+    def create_aluno_vinculo(
+        self, user_id: str, polo_id: Optional[str], escola_id: Optional[str]
+    ) -> Optional[str]:
+        if any(str(a.get("usuario_id")) == str(user_id) for a in self.alunos.values()):
+            return None
+        self._seq_matricula = getattr(self, "_seq_matricula", 0) + 1
+        numero = f"{prefixo_codigos()}-{datetime.now(timezone.utc).year}-{self._seq_matricula:07d}"
+        novo_id = str(uuid.uuid4())
+        self.alunos[novo_id] = {
+            "id": novo_id, "usuario_id": str(user_id), "polo_id": polo_id, "escola_id": escola_id,
+            "modalidade": "polo" if polo_id else "ead", "numero_matricula": numero, "status": "ativo",
+        }
+        return numero
 
     def create_professor_vinculo(
         self, user_id: str, polo_id: Optional[str], escola_id: Optional[str]

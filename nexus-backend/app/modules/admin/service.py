@@ -667,6 +667,7 @@ class AdminService(FichaServiceMixin):
         self._sincronizar_corpo_docente(
             new_id, perfil_id, dados.polo_id, dados.escola_id, actor_user_id, client_ip
         )
+        self._garantir_matricula(new_id, perfil_id, dados.polo_id, dados.escola_id, actor_user_id, client_ip)
         if dados.escolas_extras:
             self._salvar_escolas_extras(new_id, perfil_id, dados.escolas_extras, actor_user_id, client_ip)
         return self.get_usuario(new_id)
@@ -777,6 +778,14 @@ class AdminService(FichaServiceMixin):
                 actor_user_id,
                 client_ip,
             )
+            self._garantir_matricula(
+                user_id,
+                update_dict["perfil_id"],
+                update_dict.get("polo_id", old_user.get("polo_id")),
+                update_dict.get("escola_id", old_user.get("escola_id")),
+                actor_user_id,
+                client_ip,
+            )
         # Escolas extras: regravadas quando enviadas ou quando o perfil muda (deixar de ser Polo as remove).
         if dados.escolas_extras is not None or "perfil_id" in update_dict:
             escolas = dados.escolas_extras
@@ -786,6 +795,32 @@ class AdminService(FichaServiceMixin):
                 user_id, update_dict.get("perfil_id", old_user.get("perfil_id")), escolas, actor_user_id, client_ip
             )
         return self.get_usuario(user_id)
+
+    def _garantir_matricula(
+        self,
+        user_id: str,
+        perfil_id: Optional[str],
+        polo_id: Optional[str],
+        escola_id: Optional[str],
+        actor_user_id: Optional[str],
+        client_ip: Optional[str],
+    ) -> None:
+        """Perfil `aluno` em Usuários ⇒ registro em alunos com número de matrícula (uma vez só)."""
+        perfil = self.repo.get_perfil_by_id(str(perfil_id)) if perfil_id else None
+        if not perfil or str(perfil.get("nome") or "").lower() != "aluno":
+            return
+        numero = self.repo.create_aluno_vinculo(
+            str(user_id), str(polo_id) if polo_id else None, str(escola_id) if escola_id else None
+        )
+        if numero:
+            self.repo.record_audit_log(
+                usuario_id=actor_user_id,
+                acao="matricula_gerada",
+                entidade="alunos",
+                entidade_id=str(user_id),
+                dados_depois={"usuario_id": str(user_id), "numero_matricula": numero, "origem": "usuarios"},
+                ip=client_ip,
+            )
 
     def _sincronizar_corpo_docente(
         self,
