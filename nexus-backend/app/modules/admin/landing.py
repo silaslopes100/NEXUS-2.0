@@ -58,6 +58,13 @@ class SecaoTurmas(BaseModel):
     subtitulo: str = Field("Escolha a turma e garanta sua vaga.", max_length=200)
 
 
+class SecaoNovidades(BaseModel):
+    """Posts do feed que o Admin marcou para a página inicial."""
+    mostrar: bool = True
+    titulo: str = Field("Novidades", max_length=80)
+    subtitulo: str = Field("", max_length=200)
+
+
 class SecaoSobre(BaseModel):
     mostrar: bool = False
     titulo: str = Field("Sobre nós", max_length=80)
@@ -81,6 +88,7 @@ class LandingConteudo(BaseModel):
         Passo(icone="trofeu", titulo="Estude e conquiste", texto="Videoaulas, materiais, avaliações online, XP e ranking."),
     ])
     turmas: SecaoTurmas = Field(default_factory=SecaoTurmas)
+    novidades: SecaoNovidades = Field(default_factory=SecaoNovidades)
     sobre: SecaoSobre = Field(default_factory=SecaoSobre)
     contato: Contato = Field(default_factory=Contato)
 

@@ -73,7 +73,7 @@ export const LandingConfigCard: React.FC<{ onSalvo: (msg: string, erro?: boolean
     }
   };
 
-  const secao = <K extends 'destaque' | 'turmas' | 'sobre' | 'contato'>(k: K, campos: Partial<LandingConteudo[K]>) =>
+  const secao = <K extends 'destaque' | 'turmas' | 'novidades' | 'sobre' | 'contato'>(k: K, campos: Partial<LandingConteudo[K]>) =>
     setC({ ...c, [k]: { ...c[k], ...campos } });
   const passo = (i: number, campos: Partial<PassoLanding>) =>
     setC({ ...c, passos: c.passos.map((p, j) => (j === i ? { ...p, ...campos } : p)) });
@@ -165,6 +165,17 @@ export const LandingConfigCard: React.FC<{ onSalvo: (msg: string, erro?: boolean
         <div className="grid gap-3 md:grid-cols-2">
           <Campo rotulo="Título"><input className={inputCls} maxLength={80} value={c.turmas.titulo} onChange={(e) => secao('turmas', { titulo: e.target.value })} /></Campo>
           <Campo rotulo="Subtítulo"><input className={inputCls} maxLength={200} value={c.turmas.subtitulo} onChange={(e) => secao('turmas', { subtitulo: e.target.value })} /></Campo>
+        </div>
+      </Bloco>
+
+      <Bloco titulo="Novidades (posts, fotos e vídeos)" mostrar={c.novidades.mostrar} onMostrar={(v) => secao('novidades', { mostrar: v })}>
+        <p className="text-[11px] text-slate-500">
+          Os conteúdos são publicados pelo <a href="/feed" className="font-semibold text-indigo-300 hover:underline">Feed</a>: no editor, abra as opções de público e escolha
+          “Feed e página inicial” ou “Só na página inicial”. Para editar ou excluir, use o próprio post no Feed. Só aparecem com o módulo Feed ativo.
+        </p>
+        <div className="grid gap-3 md:grid-cols-2">
+          <Campo rotulo="Título"><input className={inputCls} maxLength={80} value={c.novidades.titulo} onChange={(e) => secao('novidades', { titulo: e.target.value })} /></Campo>
+          <Campo rotulo="Subtítulo"><input className={inputCls} maxLength={200} value={c.novidades.subtitulo} onChange={(e) => secao('novidades', { subtitulo: e.target.value })} /></Campo>
         </div>
       </Bloco>
 

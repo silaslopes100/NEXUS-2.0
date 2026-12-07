@@ -23,6 +23,8 @@ export interface LandingConteudo {
   mostrar_passos: boolean;
   passos: PassoLanding[];
   turmas: { mostrar: boolean; titulo: string; subtitulo: string };
+  /** Posts do feed marcados para a página inicial. */
+  novidades: { mostrar: boolean; titulo: string; subtitulo: string };
   sobre: { mostrar: boolean; titulo: string; texto: string };
   contato: { email: string; telefone: string; whatsapp: string; endereco: string };
 }

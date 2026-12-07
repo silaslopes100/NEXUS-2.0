@@ -11,6 +11,7 @@ const conteudo: LandingConteudo = {
   mostrar_passos: false,
   passos: [{ icone: 'livro', titulo: 'Passo escondido', texto: 'x' }],
   turmas: { mostrar: true, titulo: 'Nossas turmas', subtitulo: '' },
+  novidades: { mostrar: true, titulo: 'Acontece por aqui', subtitulo: '' },
   sobre: { mostrar: true, titulo: 'Quem somos', texto: 'Escola desde 1990.' },
   contato: { email: '', telefone: '', whatsapp: '(11) 98888-7777', endereco: '' },
 };
@@ -20,6 +21,15 @@ vi.mock('@/features/landing/api', () => ({ landingApi: { obter: () => obter() } 
 vi.mock('@/features/ead_vendas/api', async (original) => ({
   ...(await original<typeof import('@/features/ead_vendas/api')>()),
   vitrineApi: { turmas: vi.fn(async () => []) },
+}));
+
+vi.mock('@/features/comunicacao/api', async (original) => ({
+  ...(await original<typeof import('@/features/comunicacao/api')>()),
+  feedApi: { publico: vi.fn(async () => ({
+    itens: [{ id: 'p1', autor_nome: 'Secretaria', conteudo_html: '<p>Formatura 2026!</p>', midias: [], links: [],
+      fixado: true, criado_em: '2026-12-01T12:00:00Z' }],
+    proximo_cursor: null,
+  })) },
 }));
 
 const { LandingPage } = await import('@/features/landing/LandingPage');
@@ -35,6 +45,8 @@ describe('página inicial', () => {
     expect(screen.getByText('Disciplinas a partir de R$ 45,00.')).toBeTruthy();
     expect(screen.getByRole('button', { name: /Entrar na Plataforma/ })).toBeTruthy();
     expect(screen.getByText('Escola desde 1990.')).toBeTruthy();
+    expect(await screen.findByText('Formatura 2026!')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Acontece por aqui' })).toBeTruthy();
     expect(screen.queryByText('Passo escondido')).toBeNull();
     expect(screen.getByRole('link', { name: /98888-7777/ }).getAttribute('href')).toBe('https://wa.me/5511988887777');
   });
