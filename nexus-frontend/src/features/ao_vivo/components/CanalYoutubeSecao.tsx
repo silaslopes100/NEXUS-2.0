@@ -2,11 +2,11 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Loader2, ShieldCheck, Youtube } from 'lucide-react';
 import { erroApi } from '@/features/chat/api';
 import { CanalYoutube, aoVivoApi } from '../api';
-import { CanalYoutubeCard } from '../components/CanalYoutubeCard';
+import { CanalYoutubeCard } from './CanalYoutubeCard';
 import { ResultadoConexao } from '../conexaoYoutube';
 
-/** Painel admin: o canal do YouTube da escola, único destino das aulas ao vivo. */
-export const CanalYoutubeAdminPage: React.FC = () => {
+/** Parâmetros & Configurações: o canal do YouTube da escola, único destino das aulas ao vivo. */
+export const CanalYoutubeSecao: React.FC = () => {
   const [canal, setCanal] = useState<CanalYoutube | null>(null);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState<string | null>(null);
@@ -34,11 +34,11 @@ export const CanalYoutubeAdminPage: React.FC = () => {
   }, []);
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6 p-4 md:p-6">
+    <section id="canal-youtube" className="space-y-4">
       <div>
-        <h1 className="flex items-center gap-2 text-2xl font-bold text-white">
-          <Youtube className="h-6 w-6 text-red-500" /> Canal do YouTube da escola
-        </h1>
+        <h2 className="flex items-center gap-2 text-lg font-bold text-white">
+          <Youtube className="h-5 w-5 text-red-500" /> Canal do YouTube da escola
+        </h2>
         <p className="mt-1 text-sm text-slate-400">
           Todas as aulas ao vivo são agendadas e transmitidas neste canal. O professor não informa chave de transmissão: o
           NEXUS cria a live no canal da escola e envia o vídeo só para ela.
@@ -89,6 +89,6 @@ export const CanalYoutubeAdminPage: React.FC = () => {
           autorização vence em 7 dias. Publique o app para uso contínuo.
         </p>
       </section>
-    </div>
+    </section>
   );
 };

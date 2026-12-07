@@ -38,7 +38,6 @@ import {
   Trophy,
   Radio,
   LucideIcon,
-  Youtube,
 } from 'lucide-react';
 import { UserRole } from '@/types/auth';
 
@@ -204,11 +203,6 @@ export const menuByRole: Record<UserRole, MenuGroup[]> = {
           icon: Scale,
         },
         {
-          title: 'Gateways de Pagamento',
-          path: '/admin/gateways',
-          icon: ShieldCheck,
-        },
-        {
           title: 'Cupons de Desconto',
           path: '/admin/cupons',
           icon: Ticket,
@@ -286,11 +280,6 @@ export const menuByRole: Record<UserRole, MenuGroup[]> = {
           title: 'Avisos (Pop-ups)',
           path: '/admin/avisos',
           icon: Megaphone,
-        },
-        {
-          title: 'Canal do YouTube',
-          path: '/admin/ao-vivo/youtube',
-          icon: Youtube,
         },
       ],
     },

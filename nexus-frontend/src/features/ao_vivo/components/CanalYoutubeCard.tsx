@@ -3,9 +3,7 @@ import { AlertTriangle, CheckCircle2, Loader2, Settings, Youtube } from 'lucide-
 import { Link } from 'react-router-dom';
 import { erroApi } from '@/features/chat/api';
 import { CanalYoutube, aoVivoApi } from '../api';
-import { ROTA_ADMIN_CANAL, ResultadoConexao, abrirPopupConexao, ouvirConexao } from '../conexaoYoutube';
-
-export { ROTA_ADMIN_CANAL };
+import { ROTA_PAINEL_CANAL, ResultadoConexao, abrirPopupConexao, ouvirConexao } from '../conexaoYoutube';
 
 interface Props {
   canal: CanalYoutube | null;
@@ -131,7 +129,7 @@ export const CanalYoutubeCard: React.FC<Props> = ({ canal, ehAdmin, onMudou, onC
         {erro && <p className="mt-1 text-xs text-red-400">{erro}</p>}
       </div>
       {ehAdmin && !gerenciar && (
-        <Link to={ROTA_ADMIN_CANAL} className={botao}>
+        <Link to={ROTA_PAINEL_CANAL} className={botao}>
           <Settings className="h-4 w-4" /> Configurar canal
         </Link>
       )}

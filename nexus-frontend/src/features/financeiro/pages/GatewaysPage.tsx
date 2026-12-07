@@ -306,7 +306,8 @@ const EventosWebhook: React.FC = () => {
 // Página
 // ---------------------------------------------------------------------------
 
-export const GatewaysPage: React.FC = () => {
+/** ``embutido``: dentro de Parâmetros & Configurações, sem o título da página. */
+export const GatewaysPage: React.FC<{ embutido?: boolean }> = ({ embutido = false }) => {
   const { perfil } = useAuthStore();
   const podeEditar = normalizeUserRole(perfil?.nome) === 'admin';
   const [aba, setAba] = useState<'config' | 'eventos'>('config');
@@ -327,9 +328,9 @@ export const GatewaysPage: React.FC = () => {
 
   return (
     <div className="max-w-7xl space-y-6">
-      <header className="glass rounded-2xl border border-slate-800 bg-gradient-to-r from-slate-900 to-blue-950/30 p-6 shadow-xl">
-        <h1 className="text-3xl font-extrabold text-white">Gateways de Pagamento</h1>
-        <p className="mt-1 text-sm text-slate-400">Credenciais por ambiente (criptografadas no banco), URL de webhook e teste de conexão.</p>
+      <header className={embutido ? '' : 'glass rounded-2xl border border-slate-800 bg-gradient-to-r from-slate-900 to-blue-950/30 p-6 shadow-xl'}>
+        {!embutido && <h1 className="text-3xl font-extrabold text-white">Gateways de Pagamento</h1>}
+        <p className={`text-sm text-slate-400 ${embutido ? '' : 'mt-1'}`}>Credenciais por ambiente (criptografadas no banco), URL de webhook e teste de conexão.</p>
         <div className="mt-4 flex flex-wrap items-center gap-3">
           {dados && (
             <span className={`rounded-full px-3 py-1 text-xs font-bold ${dados.ambiente_ativo === 'producao' ? 'bg-red-500/20 text-red-300' : 'bg-amber-500/20 text-amber-300'}`}>

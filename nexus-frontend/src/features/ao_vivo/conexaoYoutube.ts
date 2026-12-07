@@ -14,6 +14,8 @@
  */
 
 export const ROTA_ADMIN_CANAL = '/admin/ao-vivo/youtube';
+/** Onde fica o painel do canal (Parâmetros & Configurações). */
+export const ROTA_PAINEL_CANAL = '/admin/configuracoes?aba=youtube';
 
 const CANAL = 'nexus:youtube-oauth';
 const CHAVE_STORAGE = 'nexus:youtube-oauth-resultado';
@@ -135,7 +137,7 @@ export const entregarResultadoDoPopup = (): boolean => {
     botao.onclick = () => window.close();
     // Fora de um popup o navegador ignora window.close(): o link leva de volta ao NEXUS.
     const link = document.createElement('a');
-    link.href = ROTA_ADMIN_CANAL;
+    link.href = ROTA_PAINEL_CANAL;
     link.textContent = 'Ir para o NEXUS';
     link.style.cssText = 'color:#7dd3fc;text-decoration:underline';
     raiz.replaceChildren(titulo, texto, botao, link);

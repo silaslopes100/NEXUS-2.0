@@ -14,11 +14,32 @@ import { SegurancaSistemaCard } from '@/features/admin/components/SegurancaSiste
 import { PlanoContratadoCard } from '@/features/admin/components/PlanoContratadoCard';
 import { Configuracao } from '@/types/admin';
 import { NomePlataforma } from '@/components/brand/NomeMarca';
+import { CanalYoutubeSecao } from '@/features/ao_vivo/components/CanalYoutubeSecao';
+import { useModuloAtivo } from '@/stores/instalacaoStore';
+import { GatewaysPage } from '@/features/financeiro/pages/GatewaysPage';
+import { Abas } from '@/components/dashboard/DashboardUI';
+import { useSearchParams } from 'react-router-dom';
+
+type Aba = 'plano' | 'remetente' | 'seguranca' | 'youtube' | 'gateways' | 'parametros';
 
 export const ConfiguracoesPage: React.FC = () => {
   const [configuracoes, setConfiguracoes] = useState<Configuracao[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
+  const aoVivo = useModuloAtivo('ao_vivo');
+  const financeiro = useModuloAtivo('financeiro');
+  // A aba fica na URL (?aba=youtube), para links diretos como o "Configurar canal".
+  const [params, setParams] = useSearchParams();
+  const abas: { id: Aba; rotulo: string }[] = [
+    { id: 'plano', rotulo: 'Plano contratado' },
+    { id: 'remetente', rotulo: 'Remetente de etiquetas' },
+    { id: 'seguranca', rotulo: 'Segurança' },
+    ...(aoVivo ? [{ id: 'youtube' as const, rotulo: 'Canal do YouTube' }] : []),
+    ...(financeiro ? [{ id: 'gateways' as const, rotulo: 'Gateways de Pagamento' }] : []),
+    { id: 'parametros', rotulo: 'Parâmetros (chave / valor)' },
+  ];
+  const aba = abas.find((a) => a.id === params.get('aba'))?.id ?? 'plano';
+  const trocarAba = (nova: Aba) => setParams(nova === 'plano' ? {} : { aba: nova }, { replace: true });
 
   // Modal / Edição
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -108,20 +129,22 @@ export const ConfiguracoesPage: React.FC = () => {
       <div className="glass flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-6 sm:p-8 rounded-2xl bg-gradient-to-r from-slate-900 via-slate-900/90 to-blue-950/40 border border-slate-800 shadow-xl relative overflow-hidden">
         <div className="relative z-10">
           <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
-            Configurações Gerais (Chave / Valor JSONB)
+            Parâmetros & Configurações
           </h1>
           <p className="text-sm text-slate-400 mt-1 max-w-xl leading-relaxed">
             Ajuste parâmetros globais do <NomePlataforma />. Todas as alterações gravam automaticamente o estado anterior e posterior em auditoria.
           </p>
         </div>
 
-        <button
-          onClick={handleOpenCreate}
-          className="py-3 px-5 bg-gradient-to-r from-nexus-yellow via-amber-500 to-amber-600 hover:from-nexus-yellow-hover hover:to-amber-500 text-ink font-bold text-sm rounded-xl shadow-lg shadow-nexus-yellow/20 flex items-center justify-center gap-2 transition-all transform active:scale-95 cursor-pointer shrink-0"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Novo Parâmetro</span>
-        </button>
+        {aba === 'parametros' && (
+          <button
+            onClick={handleOpenCreate}
+            className="py-3 px-5 bg-gradient-to-r from-nexus-yellow via-amber-500 to-amber-600 hover:from-nexus-yellow-hover hover:to-amber-500 text-ink font-bold text-sm rounded-xl shadow-lg shadow-nexus-yellow/20 flex items-center justify-center gap-2 transition-all transform active:scale-95 cursor-pointer shrink-0"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Novo Parâmetro</span>
+          </button>
+        )}
       </div>
 
       {/* Feedback Banner */}
@@ -150,89 +173,101 @@ export const ConfiguracoesPage: React.FC = () => {
         </div>
       )}
 
-      <PlanoContratadoCard />
+      <Abas abas={abas} ativa={aba} onChange={trocarAba} />
 
-      <RemetenteEtiquetaCard
-        valorAtual={configuracoes.find((c) => c.chave === CHAVE_REMETENTE)?.valor}
-        onSalvo={(message, erro) => {
-          setFeedback({ type: erro ? 'error' : 'success', message });
-          if (!erro) loadConfiguracoes();
-        }}
-      />
+      {aba === 'plano' && <PlanoContratadoCard />}
 
-      <SegurancaSistemaCard />
+      {aba === 'remetente' && (
+        <RemetenteEtiquetaCard
+          valorAtual={configuracoes.find((c) => c.chave === CHAVE_REMETENTE)?.valor}
+          onSalvo={(message, erro) => {
+            setFeedback({ type: erro ? 'error' : 'success', message });
+            if (!erro) loadConfiguracoes();
+          }}
+        />
+      )}
 
-      {/* Search & Actions */}
-      <div className="glass p-4 rounded-2xl bg-slate-900/80 border border-slate-800 flex items-center justify-between gap-3 shadow-md">
-        <div className="w-full sm:w-96 relative">
-          <input
-            type="text"
-            placeholder="Filtrar por chave de configuração..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full px-4 py-2 bg-slate-950/70 border border-slate-800 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-nexus-yellow"
-          />
+      {aba === 'seguranca' && <SegurancaSistemaCard />}
+
+      {aba === 'youtube' && <CanalYoutubeSecao />}
+
+      {aba === 'gateways' && <GatewaysPage embutido />}
+
+      {aba === 'parametros' && (
+        <>
+        {/* Search & Actions */}
+        <div className="glass p-4 rounded-2xl bg-slate-900/80 border border-slate-800 flex items-center justify-between gap-3 shadow-md">
+          <div className="w-full sm:w-96 relative">
+            <input
+              type="text"
+              placeholder="Filtrar por chave de configuração..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="w-full px-4 py-2 bg-slate-950/70 border border-slate-800 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-nexus-yellow"
+            />
+          </div>
+
+          <button
+            onClick={loadConfiguracoes}
+            className="p-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl transition-colors cursor-pointer"
+            title="Recarregar"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
+          </button>
         </div>
 
-        <button
-          onClick={loadConfiguracoes}
-          className="p-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl transition-colors cursor-pointer"
-          title="Recarregar"
-        >
-          <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
-        </button>
-      </div>
+        {/* Configs Grid */}
+        {isLoading ? (
+          <div className="py-16 text-center text-slate-500">
+            <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2 text-nexus-yellow" />
+            Carregando parâmetros...
+          </div>
+        ) : filteredConfigs.length === 0 ? (
+          <div className="glass p-12 text-center text-slate-500 rounded-2xl bg-slate-900/40 border border-slate-800">
+            Nenhuma configuração cadastrada com este filtro.
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {filteredConfigs.map((cfg) => (
+              <div
+                key={cfg.chave}
+                className="glass p-5 rounded-2xl bg-slate-900/80 border border-slate-800 shadow-md flex flex-col justify-between hover:border-slate-700 transition-all"
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-2 mb-2">
+                    <span className="font-mono text-xs font-bold text-nexus-yellow bg-slate-950 px-2.5 py-1 rounded-lg border border-slate-800 truncate">
+                      {cfg.chave}
+                    </span>
+                    <button
+                      onClick={() => handleOpenEdit(cfg)}
+                      className="p-1.5 rounded-lg bg-slate-950 hover:bg-slate-800 text-slate-400 hover:text-white border border-slate-800 text-xs flex items-center gap-1 transition-colors cursor-pointer"
+                    >
+                      <span>Editar</span>
+                    </button>
+                  </div>
 
-      {/* Configs Grid */}
-      {isLoading ? (
-        <div className="py-16 text-center text-slate-500">
-          <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2 text-nexus-yellow" />
-          Carregando parâmetros...
-        </div>
-      ) : filteredConfigs.length === 0 ? (
-        <div className="glass p-12 text-center text-slate-500 rounded-2xl bg-slate-900/40 border border-slate-800">
-          Nenhuma configuração cadastrada com este filtro.
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {filteredConfigs.map((cfg) => (
-            <div
-              key={cfg.chave}
-              className="glass p-5 rounded-2xl bg-slate-900/80 border border-slate-800 shadow-md flex flex-col justify-between hover:border-slate-700 transition-all"
-            >
-              <div>
-                <div className="flex items-center justify-between gap-2 mb-2">
-                  <span className="font-mono text-xs font-bold text-nexus-yellow bg-slate-950 px-2.5 py-1 rounded-lg border border-slate-800 truncate">
-                    {cfg.chave}
-                  </span>
-                  <button
-                    onClick={() => handleOpenEdit(cfg)}
-                    className="p-1.5 rounded-lg bg-slate-950 hover:bg-slate-800 text-slate-400 hover:text-white border border-slate-800 text-xs flex items-center gap-1 transition-colors cursor-pointer"
-                  >
-                    <span>Editar</span>
-                  </button>
+                  <div className="mt-3">
+                    <pre className="text-[11px] font-mono text-slate-300 bg-slate-950/90 p-3 rounded-xl border border-slate-800 max-h-40 overflow-y-auto whitespace-pre-wrap">
+                      {typeof cfg.valor === 'object'
+                        ? JSON.stringify(cfg.valor, null, 2)
+                        : String(cfg.valor)}
+                    </pre>
+                  </div>
                 </div>
 
-                <div className="mt-3">
-                  <pre className="text-[11px] font-mono text-slate-300 bg-slate-950/90 p-3 rounded-xl border border-slate-800 max-h-40 overflow-y-auto whitespace-pre-wrap">
-                    {typeof cfg.valor === 'object'
-                      ? JSON.stringify(cfg.valor, null, 2)
-                      : String(cfg.valor)}
-                  </pre>
+                <div className="mt-3 pt-2 border-t border-slate-800/60 flex items-center justify-between text-[10px] text-slate-500">
+                  <span>Tipo: {typeof cfg.valor === 'object' ? 'JSONB Object' : typeof cfg.valor}</span>
+                  {cfg.atualizado_em && (
+                    <span>
+                      Atualizado em: {new Date(cfg.atualizado_em).toLocaleDateString('pt-BR')}
+                    </span>
+                  )}
                 </div>
               </div>
-
-              <div className="mt-3 pt-2 border-t border-slate-800/60 flex items-center justify-between text-[10px] text-slate-500">
-                <span>Tipo: {typeof cfg.valor === 'object' ? 'JSONB Object' : typeof cfg.valor}</span>
-                {cfg.atualizado_em && (
-                  <span>
-                    Atualizado em: {new Date(cfg.atualizado_em).toLocaleDateString('pt-BR')}
-                  </span>
-                )}
-              </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
+        </>
       )}
 
       {/* Modal de Criação / Edição de Configuração */}
