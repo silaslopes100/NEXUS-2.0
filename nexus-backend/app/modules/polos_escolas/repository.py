@@ -28,7 +28,8 @@ _POLO_JOIN = "LEFT JOIN polos pl ON pl.id = e.polo_id"
 
 _SECRETARIO_JOIN = """
     LEFT JOIN LATERAL (
-        SELECT u.id, u.nome, u.email, u.cpf
+        SELECT u.id, u.nome, u.email, u.cpf,
+               u.doc_internacional_tipo, u.doc_internacional_numero, u.doc_internacional_pais
         FROM usuarios u JOIN perfis p ON p.id = u.perfil_id
         WHERE u.escola_id = e.id AND lower(p.nome) IN ('secretario_escola', 'escola')
         ORDER BY u.criado_em ASC
