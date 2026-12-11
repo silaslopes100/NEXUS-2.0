@@ -1177,7 +1177,7 @@ async def test_school_indicator_and_license_drilldowns_are_filtered_by_school(cl
 
 
 @pytest.mark.asyncio
-async def test_rn02_fluxo_completo_de_licencas(client: AsyncClient, repos):
+async def test_rn02_fluxo_completo_de_licencas(client: AsyncClient, repos, notificacoes_mem):
     admin_token = _token("admin-1")
 
     polo = (
@@ -1218,6 +1218,8 @@ async def test_rn02_fluxo_completo_de_licencas(client: AsyncClient, repos):
         headers={"Authorization": f"Bearer {admin_token}"},
     )
     assert dist.status_code == 200, dist.text
+    assert notificacoes_mem.itens[-1]["destino_escola_id"] == escola["id"]
+    assert notificacoes_mem.itens[-1]["titulo"] == "30 licença(s) recebida(s) do Polo"
 
     # RN-02: nao permite distribuir mais do que o Polo possui
     excesso = await client.post(
@@ -1293,6 +1295,7 @@ async def test_rn02_fluxo_completo_de_licencas(client: AsyncClient, repos):
         headers={"Authorization": f"Bearer {admin_token}"},
     )
     assert venda.status_code == 200, venda.text
+    assert notificacoes_mem.itens[-1]["destino_usuario_id"] == aluno_res.json()["usuario_id"]
 
     escola_kpis = (
         await client.get(f"/escolas/{escola['id']}/dashboard/kpis", headers={"Authorization": f"Bearer {admin_token}"})

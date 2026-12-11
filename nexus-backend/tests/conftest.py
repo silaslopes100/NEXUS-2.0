@@ -24,6 +24,17 @@ def _instalacao_em_memoria():
     invalidar_cache()
 
 
+@pytest.fixture(autouse=True)
+def notificacoes_mem():
+    """Notificações sempre em memória: nenhum teste grava no sino nem lê preferências do banco do ``.env``."""
+    from app.modules.notificacoes import InMemoryNotificacoesRepository, set_notificacoes_repository
+
+    repo = InMemoryNotificacoesRepository()
+    set_notificacoes_repository(repo)
+    yield repo
+    set_notificacoes_repository(None)
+
+
 @pytest.fixture
 def banco_postgres_vazio():
     """(nome, dsn) de um banco vazio no Postgres de teste; apagado no fim."""

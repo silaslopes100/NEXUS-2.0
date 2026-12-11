@@ -17,6 +17,7 @@ from app.core.marca import nome_plataforma
 from app.core.config import settings
 from app.core.crypto import SecretCryptoError, decrypt_secret, encrypt_secret, mask_secret, validar_chave
 from app.modules.auth.schemas import UserResponse
+from app.modules.notificacoes import notificar_perfil
 from app.modules.financeiro import pedidos as regras
 from app.modules.financeiro.gateways import factory
 from app.modules.financeiro.gateways.base import Encargos, EnderecoPagador, GatewayError, Pagador, PaymentGateway
@@ -535,6 +536,11 @@ class CobrancaService:
         except Exception as exc:  # noqa: BLE001 - devolve 200; o cron reprocessa
             logger.exception("Erro ao processar webhook %s", webhook_id)
             self.repo.finalizar_webhook(webhook_id, "erro", f"{exc.__class__.__name__}: {exc}")
+            if origem == "webhook":  # o reprocessamento do cron não repete o aviso
+                for perfil in ("admin", "financeiro"):
+                    notificar_perfil(perfil, titulo=f"Erro ao processar confirmação de pagamento ({gateway})",
+                                     mensagem=f"{exc.__class__.__name__}: {exc}"[:500], link="/admin/financeiro",
+                                     evento="webhook_erro")
             return {"status": "erro"}
 
     def simular(self, pagamento_id: str, novo: str, user: UserResponse) -> Dict[str, Any]:
