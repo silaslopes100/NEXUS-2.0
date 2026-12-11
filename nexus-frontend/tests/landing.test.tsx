@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { MemoryRouter } from 'react-router-dom';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { LandingConteudo } from '@/features/landing/api';
 
 const conteudo: LandingConteudo = {
   destaque: { selo: 'Matrículas 2027', titulo: 'Aprenda', titulo_destaque: 'com a gente.', subtitulo: 'Disciplinas a partir de {preco}.', botao: 'Quero estudar',
-    imagem: { url: 'https://loja.public.blob.vercel-storage.com/landing/fundo.jpg', pathname: 'landing/fundo.jpg', nome: 'fundo.jpg', mime: 'image/jpeg', tamanho: 10 } },
+    imagens: ['fundo.jpg', 'turma.jpg'].map((nome) => ({ url: `https://loja.public.blob.vercel-storage.com/landing/${nome}`, pathname: `landing/${nome}`, nome, mime: 'image/jpeg', tamanho: 10 })) },
   mostrar_passos: false,
   passos: [{ icone: 'livro', titulo: 'Passo escondido', texto: 'x' }],
   turmas: { mostrar: true, titulo: 'Nossas turmas', subtitulo: '' },
@@ -38,10 +38,13 @@ afterEach(cleanup);
 
 describe('página inicial', () => {
   it('mostra o conteúdo do Admin, o login no topo e esconde as seções desligadas', async () => {
-    render(<MemoryRouter><LandingPage /></MemoryRouter>);
+    render(<MemoryRouter initialEntries={['/#entrar']}><LandingPage /></MemoryRouter>);
     expect(await screen.findByText('Matrículas 2027')).toBeTruthy();
     expect(screen.getByText('com a gente.')).toBeTruthy();
-    expect(document.querySelector('[style*="landing/fundo.jpg"]')).toBeTruthy();
+    expect(document.querySelector('[style*="landing/fundo.jpg"]')?.className).toContain('opacity-100');
+    expect(document.querySelector('[style*="landing/turma.jpg"]')?.className).toContain('opacity-0');
+    fireEvent.click(screen.getByRole('button', { name: 'Foto 2 de 2' }));
+    expect(document.querySelector('[style*="landing/turma.jpg"]')?.className).toContain('opacity-100');
     expect(screen.getByText('Disciplinas a partir de R$ 45,00.')).toBeTruthy();
     expect(screen.getByRole('button', { name: /Entrar na Plataforma/ })).toBeTruthy();
     expect(screen.getByText('Escola desde 1990.')).toBeTruthy();
@@ -53,8 +56,19 @@ describe('página inicial', () => {
 
   it('sem o conteúdo (API fora do ar ou resposta inválida) a página não quebra e o login continua', async () => {
     obter.mockRejectedValueOnce(new Error('Resposta inválida de /landing'));
-    render(<MemoryRouter><LandingPage /></MemoryRouter>);
+    render(<MemoryRouter initialEntries={['/#entrar']}><LandingPage /></MemoryRouter>);
     expect(await screen.findByRole('button', { name: /Entrar na Plataforma/ })).toBeTruthy();
     expect(screen.queryByText('Matrículas 2027')).toBeNull();
+  });
+
+  it('sem #entrar o cartão de login fica escondido; com ele aparece e fecha no X', async () => {
+    render(<MemoryRouter><LandingPage /></MemoryRouter>);
+    await screen.findByText('Matrículas 2027');
+    expect(screen.queryByRole('button', { name: /Entrar na Plataforma/ })).toBeNull();
+    cleanup();
+    render(<MemoryRouter initialEntries={['/#entrar']}><LandingPage /></MemoryRouter>);
+    expect(await screen.findByRole('button', { name: /Entrar na Plataforma/ })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
+    expect(screen.queryByRole('button', { name: /Entrar na Plataforma/ })).toBeNull();
   });
 });

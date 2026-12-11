@@ -2,6 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { LogIn } from 'lucide-react';
 import { NexusLogo } from '@/components/brand/NexusLogo';
+import { ThemeToggle } from '@/components/theme/ThemeToggle';
 import { useAuthStore } from '@/stores/authStore';
 import { useMarca } from '@/stores/instalacaoStore';
 
@@ -29,6 +30,8 @@ export const CabecalhoPublico: React.FC<Props> = ({ links = [], entrarHref }) =>
         <nav className="ml-auto hidden items-center gap-5 text-sm font-semibold text-slate-300 md:flex">
           {links.map((l) => <a key={l.href} href={l.href} className="hover:text-white">{l.rotulo}</a>)}
         </nav>
+        {/* ml-auto no celular: lá o nav some e a chave ficaria solta no meio da barra. */}
+        <ThemeToggle className="ml-auto md:ml-0" />
         {isAuthenticated && user?.aluno_ead ? (
           <Link to="/aluno/compras" className="rounded-xl bg-nexus-yellow px-4 py-2 text-sm font-bold text-ink hover:bg-nexus-yellow-hover">
             Minhas disciplinas

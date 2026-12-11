@@ -49,7 +49,7 @@ export const VideoEmbed: React.FC<{ tipo: string; id: string; miniatura?: string
     >
       {thumb && <img src={thumb} alt="" loading="lazy" className="h-full w-full object-cover" />}
       <span className="absolute inset-0 flex items-center justify-center bg-black/25 transition-colors group-hover:bg-black/40">
-        <span className="flex h-14 w-14 items-center justify-center rounded-full bg-red-600 text-white shadow-lg">
+        <span className="flex h-14 w-14 items-center justify-center rounded-full bg-red-600 text-on-accent shadow-lg">
           <Play size={26} className="ml-1" fill="currentColor" />
         </span>
       </span>
@@ -70,7 +70,7 @@ export const CartaoLink: React.FC<Props> = ({ link, onRemover, carregando }) => 
       type="button"
       onClick={onRemover}
       aria-label="Remover link"
-      className="absolute right-2 top-2 z-10 rounded-full bg-black/70 p-1 text-white hover:bg-black"
+      className="absolute right-2 top-2 z-10 rounded-full bg-black/70 p-1 text-on-accent hover:bg-black"
     >
       <X size={14} />
     </button>

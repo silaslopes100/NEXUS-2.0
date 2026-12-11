@@ -6,11 +6,11 @@ vem dos textos padrão abaixo, que são os da antiga vitrine de matrícula EAD.
 from __future__ import annotations
 
 import logging
-from typing import List, Literal, Optional
+from typing import List, Literal
 
 from fastapi import APIRouter, Depends, File, Request, UploadFile
 from fastapi.responses import FileResponse
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, Field, ValidationError, model_validator
 
 from app.core.blob_upload import MB, EscopoUpload
 from app.modules.admin.dependencies import get_admin_service, require_admin_user
@@ -32,6 +32,8 @@ LANDING_UPLOAD = EscopoUpload(
     nome_item="Imagem",
 )
 
+MAX_IMAGENS = 10
+
 Icone = Literal["usuarios", "calendario", "pagamento", "trofeu", "livro", "online", "certificado", "estrela"]
 
 
@@ -43,7 +45,16 @@ class Destaque(BaseModel):
     subtitulo: str = Field("Matrícula gratuita. Você só paga cada disciplina quando ela for liberada: "
                         "a partir de {preco}, com o livro físico opcional.", max_length=400)
     botao: str = Field("Ver turmas abertas", max_length=40)
-    imagem: Optional[ArquivoIn] = None
+    # Fotos de fundo do topo, em carrossel na ordem da lista.
+    imagens: List[ArquivoIn] = Field(default_factory=list, max_length=MAX_IMAGENS)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _imagem_unica_antiga(cls, dados):
+        """Conteúdo salvo antes do carrossel tinha uma única `imagem`."""
+        if isinstance(dados, dict) and "imagens" not in dados and dados.get("imagem"):
+            dados = {**dados, "imagens": [dados["imagem"]]}
+        return dados
 
 
 class Passo(BaseModel):
@@ -117,23 +128,27 @@ async def salvar(
     admin: UserResponse = Depends(require_admin_user),
     service: AdminService = Depends(get_admin_service),
 ) -> LandingConteudo:
-    anterior = conteudo_atual(service).destaque.imagem
-    nova = dados.destaque.imagem
-    if nova and (not anterior or nova.url != anterior.url):
-        # Só aceita arquivo enviado por /admin/landing/imagens/upload (nada de URL de fora no CSS da página).
-        v = LANDING_UPLOAD.validar_anexo(url=nova.url, pathname=nova.pathname, nome=nova.nome, mime=nova.mime,
-                                         tamanho=nova.tamanho)
-        dados.destaque.imagem = nova.model_copy(update={"url": v.url, "pathname": v.storage_key, "nome": v.nome})
+    anteriores = {i.url for i in conteudo_atual(service).destaque.imagens}
+    imagens = []
+    for img in dados.destaque.imagens:
+        if img.url not in anteriores:
+            # Só aceita arquivo enviado por /admin/landing/imagens/upload (nada de URL de fora no CSS da página).
+            v = LANDING_UPLOAD.validar_anexo(url=img.url, pathname=img.pathname, nome=img.nome, mime=img.mime,
+                                             tamanho=img.tamanho)
+            img = img.model_copy(update={"url": v.url, "pathname": v.storage_key, "nome": v.nome})
+        imagens.append(img)
+    dados.destaque.imagens = imagens
     service.set_configuracao(chave=CHAVE_LANDING, valor=dados.model_dump(), actor_user_id=admin.id,
                              client_ip=get_client_ip(request))
-    if anterior and (not dados.destaque.imagem or dados.destaque.imagem.url != anterior.url):
-        await LANDING_UPLOAD.excluir([anterior.url])
+    removidas = anteriores - {i.url for i in imagens}
+    if removidas:
+        await LANDING_UPLOAD.excluir(sorted(removidas))
     return dados
 
 
 @router.post("/admin/landing/imagens/upload", response_model=UploadOut, dependencies=[Depends(require_admin_user)])
 async def preparar_upload_imagem(payload: UploadIn):
-    """Imagem de fundo do topo (JPEG, PNG ou WebP até 5 MB): devolve o token para envio direto."""
+    """Foto do carrossel do topo (JPEG, PNG ou WebP até 5 MB): devolve o token para envio direto."""
     return LANDING_UPLOAD.emitir_upload(payload.nome, payload.mime, payload.tamanho)
 
 

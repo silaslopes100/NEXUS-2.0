@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowDown, ArrowUp, ExternalLink, Globe, ImagePlus, Loader2, Plus, Save, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ExternalLink, Globe, ImagePlus, Loader2, Plus, Save, Trash2 } from 'lucide-react';
 import { enviarArquivoDireto, urlArquivo } from '@/lib/uploadDireto';
 import { IconeLanding, LandingConteudo, PassoLanding, landingApi } from '@/features/landing/api';
 import { ICONES_LANDING } from '@/features/landing/icones';
 
 const inputCls = 'w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-nexus-yellow';
 const MAX_PASSOS = 8;
+const MAX_IMAGENS = 10; // igual ao backend (admin/landing.py)
 
 const Bloco: React.FC<{ titulo: string; mostrar?: boolean; onMostrar?: (v: boolean) => void; children: React.ReactNode }> = ({
   titulo, mostrar, onMostrar, children,
@@ -57,20 +58,26 @@ export const LandingConfigCard: React.FC<{ onSalvo: (msg: string, erro?: boolean
     }
   };
 
-  const enviarImagem = async (arquivo: File) => {
-    if (!/^image\/(jpeg|png|webp)$/.test(arquivo.type)) return onSalvo('Use uma imagem JPG, PNG ou WebP.', true);
-    if (arquivo.size > 5 * 1024 * 1024) return onSalvo('A imagem passa de 5 MB. Reduza o tamanho e tente de novo.', true);
-    setEnviando(0);
-    try {
-      const imagem = await enviarArquivoDireto(landingApi.rotaUploadImagem, arquivo, arquivo.name, setEnviando);
-      setC((atual) => (atual ? { ...atual, destaque: { ...atual.destaque, imagem } } : atual));
-      onSalvo('Imagem enviada. Clique em Salvar para publicar.');
-    } catch (err: any) {
-      const detalhe = err.response?.data?.detail;
-      onSalvo(typeof detalhe === 'string' ? detalhe : 'Não foi possível enviar a imagem.', true);
-    } finally {
-      setEnviando(null);
+  const enviarImagens = async (arquivos: File[]) => {
+    const vagas = MAX_IMAGENS - c.destaque.imagens.length;
+    if (arquivos.length > vagas) onSalvo(`O carrossel aceita até ${MAX_IMAGENS} fotos: só as primeiras ${vagas} foram enviadas.`, true);
+    let enviadas = 0;
+    for (const arquivo of arquivos.slice(0, vagas)) {
+      if (!/^image\/(jpeg|png|webp)$/.test(arquivo.type)) { onSalvo(`${arquivo.name}: use uma imagem JPG, PNG ou WebP.`, true); continue; }
+      if (arquivo.size > 5 * 1024 * 1024) { onSalvo(`${arquivo.name} passa de 5 MB. Reduza o tamanho e tente de novo.`, true); continue; }
+      setEnviando(0);
+      try {
+        const imagem = await enviarArquivoDireto(landingApi.rotaUploadImagem, arquivo, arquivo.name, setEnviando);
+        setC((atual) => (atual ? { ...atual, destaque: { ...atual.destaque, imagens: [...atual.destaque.imagens, imagem] } } : atual));
+        enviadas += 1;
+      } catch (err: any) {
+        const detalhe = err.response?.data?.detail;
+        onSalvo(typeof detalhe === 'string' ? detalhe : `Não foi possível enviar ${arquivo.name}.`, true);
+      } finally {
+        setEnviando(null);
+      }
     }
+    if (enviadas) onSalvo(`${enviadas === 1 ? 'Foto enviada' : `${enviadas} fotos enviadas`}. Clique em Salvar para publicar.`);
   };
 
   const secao = <K extends 'destaque' | 'turmas' | 'novidades' | 'sobre' | 'contato'>(k: K, campos: Partial<LandingConteudo[K]>) =>
@@ -82,13 +89,19 @@ export const LandingConfigCard: React.FC<{ onSalvo: (msg: string, erro?: boolean
     [passos[i], passos[i + d]] = [passos[i + d], passos[i]];
     setC({ ...c, passos });
   };
+  const imagens = c.destaque.imagens;
+  const moverImagem = (i: number, d: -1 | 1) => {
+    const lista = [...imagens];
+    [lista[i], lista[i + d]] = [lista[i + d], lista[i]];
+    secao('destaque', { imagens: lista });
+  };
 
   return (
     <form onSubmit={salvar} className="glass space-y-4 rounded-2xl border border-indigo-500/30 bg-slate-900/80 p-5 shadow-md">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="flex items-center gap-2 text-sm font-bold text-white"><Globe className="h-4 w-4 text-indigo-300" /> Página inicial</h2>
-          <p className="text-xs text-slate-500">O que o visitante vê ao abrir o site, antes de entrar. O cartão de login fica sempre no topo.</p>
+          <p className="text-xs text-slate-500">O que o visitante vê ao abrir o site, antes de entrar. O cartão de login aparece no topo quando o visitante clica em Entrar.</p>
         </div>
         <div className="flex gap-2">
           <a href="/inicio" target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-xl bg-slate-800 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-700">
@@ -110,25 +123,32 @@ export const LandingConfigCard: React.FC<{ onSalvo: (msg: string, erro?: boolean
           <textarea className={inputCls} rows={3} maxLength={400} value={c.destaque.subtitulo} onChange={(e) => secao('destaque', { subtitulo: e.target.value })} />
         </Campo>
         <div className="space-y-1">
-          <span className="text-[11px] font-semibold text-slate-400">Imagem de fundo</span>
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="flex aspect-video w-48 items-center justify-center overflow-hidden rounded-xl border border-slate-800 bg-slate-950 bg-cover bg-center text-[11px] text-slate-500"
-              style={c.destaque.imagem ? { backgroundImage: `url(${JSON.stringify(urlArquivo(c.destaque.imagem.url))})` } : undefined}>
-              {!c.destaque.imagem && 'Sem imagem'}
-            </div>
-            <label className={`inline-flex cursor-pointer items-center gap-2 rounded-xl bg-slate-800 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-700 ${enviando !== null ? 'pointer-events-none opacity-50' : ''}`}>
-              {enviando !== null ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ImagePlus className="h-3.5 w-3.5" />}
-              {enviando !== null ? `Enviando… ${Math.round(enviando)}%` : c.destaque.imagem ? 'Trocar imagem' : 'Escolher imagem'}
-              <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only"
-                onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void enviarImagem(f); }} />
-            </label>
-            {c.destaque.imagem && (
-              <button type="button" onClick={() => secao('destaque', { imagem: null })} className="inline-flex items-center gap-1.5 text-xs font-semibold text-red-300 hover:text-red-200">
-                <Trash2 className="h-3.5 w-3.5" /> Remover
-              </button>
+          <span className="text-[11px] font-semibold text-slate-400">Fotos de fundo (carrossel)</span>
+          <div className="flex flex-wrap items-start gap-3">
+            {imagens.map((img, i) => (
+              <div key={img.url} className="w-40 space-y-1">
+                <div className="aspect-video w-full overflow-hidden rounded-xl border border-slate-800 bg-slate-950 bg-cover bg-center"
+                  style={{ backgroundImage: `url(${JSON.stringify(urlArquivo(img.url))})` }} role="img" aria-label={`Foto ${i + 1}: ${img.nome}`} />
+                <div className="flex items-center gap-1">
+                  <span className="mr-auto text-[11px] text-slate-500">{i + 1}ª</span>
+                  <button type="button" title="Antes" aria-label={`Mover foto ${i + 1} para antes`} disabled={i === 0} onClick={() => moverImagem(i, -1)} className="rounded-lg border border-slate-700 p-1 text-slate-400 hover:text-white disabled:opacity-30"><ArrowLeft size={12} /></button>
+                  <button type="button" title="Depois" aria-label={`Mover foto ${i + 1} para depois`} disabled={i === imagens.length - 1} onClick={() => moverImagem(i, 1)} className="rounded-lg border border-slate-700 p-1 text-slate-400 hover:text-white disabled:opacity-30"><ArrowRight size={12} /></button>
+                  <button type="button" title="Remover" aria-label={`Remover foto ${i + 1}`} onClick={() => secao('destaque', { imagens: imagens.filter((_, j) => j !== i) })} className="rounded-lg border border-red-500/40 p-1 text-red-300"><Trash2 size={12} /></button>
+                </div>
+              </div>
+            ))}
+            {imagens.length < MAX_IMAGENS && (
+              <label className={`flex aspect-video w-40 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-slate-700 text-xs font-semibold text-slate-300 hover:border-nexus-yellow/60 hover:text-white ${enviando !== null ? 'pointer-events-none opacity-50' : ''}`}>
+                {enviando !== null ? <Loader2 className="h-4 w-4 animate-spin" /> : <ImagePlus className="h-4 w-4" />}
+                {enviando !== null ? `Enviando… ${Math.round(enviando)}%` : 'Adicionar fotos'}
+                <input type="file" multiple accept="image/jpeg,image/png,image/webp" className="sr-only"
+                  onChange={(e) => { const fs = Array.from(e.target.files ?? []); e.target.value = ''; if (fs.length) void enviarImagens(fs); }} />
+              </label>
             )}
           </div>
-          <span className="block text-[11px] text-slate-500">JPG, PNG ou WebP até 5 MB, de preferência horizontal (1920×1080). A foto fica escurecida para o texto continuar legível.</span>
+          <span className="block text-[11px] text-slate-500">
+            Até {MAX_IMAGENS} fotos JPG, PNG ou WebP de até 5 MB, de preferência horizontais (1920×1080). Com mais de uma, elas se alternam a cada 6 segundos, na ordem acima. As fotos ficam escurecidas para o texto continuar legível.
+          </span>
         </div>
         <Campo rotulo="Botão (leva às turmas)" className="md:w-1/3">
           <input className={inputCls} maxLength={40} value={c.destaque.botao} onChange={(e) => secao('destaque', { botao: e.target.value })} />

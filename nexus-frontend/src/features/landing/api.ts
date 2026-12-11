@@ -17,8 +17,8 @@ export interface LandingConteudo {
     titulo_destaque: string;
     subtitulo: string;
     botao: string;
-    /** Imagem de fundo do topo. */
-    imagem?: ArquivoEnviado | null;
+    /** Fotos de fundo do topo, em carrossel (máx. 10). */
+    imagens: ArquivoEnviado[];
   };
   mostrar_passos: boolean;
   passos: PassoLanding[];
