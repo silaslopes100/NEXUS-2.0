@@ -77,7 +77,7 @@ export const EsqueciSenhaPage: React.FC = () => {
               Inserir Código e Redefinir Senha
             </Link>
             <Link
-              to="/auth/login"
+              to="/inicio#entrar"
               className="py-2.5 px-4 bg-slate-800 hover:bg-slate-700 text-slate-200 font-medium text-sm rounded-xl text-center border border-slate-700 transition-colors flex items-center justify-center gap-1.5"
             >
               <ArrowLeft className="w-4 h-4" />
@@ -139,7 +139,7 @@ export const EsqueciSenhaPage: React.FC = () => {
 
           <div className="pt-2 text-center">
             <Link
-              to="/auth/login"
+              to="/inicio#entrar"
               className="inline-flex items-center gap-1.5 text-xs text-slate-400 hover:text-white transition-colors font-medium"
             >
               <ArrowLeft className="w-3.5 h-3.5" />

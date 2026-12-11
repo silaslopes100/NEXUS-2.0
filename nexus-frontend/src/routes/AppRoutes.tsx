@@ -1,6 +1,5 @@
 import React from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
-import { LoginPage } from '@/features/auth/pages/LoginPage';
 import { EsqueciSenhaPage } from '@/features/auth/pages/EsqueciSenhaPage';
 import { RedefinirSenhaPage } from '@/features/auth/pages/RedefinirSenhaPage';
 import { RequireRole } from '@/components/guards/RequireRole';
@@ -130,10 +129,11 @@ export const AppRoutes: React.FC = () => {
     <Routes>
       {/* Rotas Públicas de Autenticação */}
       <Route path="/auth">
-        <Route path="login" element={<LoginPage />} />
+        {/* O login fica no cartão da página inicial; o endereço antigo continua valendo. */}
+        <Route path="login" element={<Navigate to="/inicio#entrar" replace />} />
         <Route path="esqueci-senha" element={<EsqueciSenhaPage />} />
         <Route path="redefinir-senha" element={<RedefinirSenhaPage />} />
-        <Route index element={<Navigate to="/auth/login" replace />} />
+        <Route index element={<Navigate to="/inicio#entrar" replace />} />
       </Route>
 
       {/* Validação pública de certificado (fora do layout logado) */}

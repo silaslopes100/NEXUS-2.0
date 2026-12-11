@@ -59,7 +59,7 @@ export const normalizeUserRole = (role?: string | null): UserRole | null => {
 /** Dashboard inicial de cada perfil (login, raiz e "voltar" do acesso negado). */
 export const dashboardDoPerfil = (role?: string | null): string => {
   const r = normalizeUserRole(role);
-  return r ? `/${r}/dashboard` : '/auth/login';
+  return r ? `/${r}/dashboard` : '/inicio';
 };
 
 /** Ids dos avisos "Todo acesso" já exibidos no login atual (ver AvisosPopupHost). */

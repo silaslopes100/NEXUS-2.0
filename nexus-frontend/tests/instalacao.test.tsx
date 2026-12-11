@@ -8,7 +8,7 @@ import { aplicarCoresDaMarca, contraste, gerarEscala, variaveisDoTema } from '@/
 import { CONFIG_PADRAO, ConfigInstalacao, useInstalacaoStore } from '@/stores/instalacaoStore';
 import { MarcaLogo } from '@/components/brand/NexusLogo';
 import { RequireModulo } from '@/components/guards/RequireModulo';
-import { LoginPage } from '@/features/auth/pages/LoginPage';
+import { FormularioLogin } from '@/features/auth/components/FormularioLogin';
 import {
   marcarIndexHtml,
   marcarManifest,
@@ -131,16 +131,15 @@ describe('marca na interface', () => {
     expect(screen.getByText('Recurso não disponível')).toBeTruthy();
   });
 
-  it('login da edição EAD usa o nome da marca e esconde o acesso por licença', () => {
+  it('login da edição EAD esconde o acesso por licença', () => {
     useInstalacaoStore.setState({ config: configEad(), doServidor: true });
-    render(<MemoryRouter><LoginPage /></MemoryRouter>);
-    expect(screen.getByText(/acessar a plataforma Escola Aurora/)).toBeTruthy();
+    render(<MemoryRouter><FormularioLogin /></MemoryRouter>);
+    expect(screen.getByRole('button', { name: /Entrar na Plataforma/ })).toBeTruthy();
     expect(screen.queryByText('Entrar com número da licença')).toBeNull();
-    expect(screen.getByText('Quero me matricular no EAD')).toBeTruthy();
   });
 
   it('login da instalação original mantém o acesso por licença', () => {
-    render(<MemoryRouter><LoginPage /></MemoryRouter>);
+    render(<MemoryRouter><FormularioLogin /></MemoryRouter>);
     expect(screen.getByText('Entrar com número da licença')).toBeTruthy();
   });
 });

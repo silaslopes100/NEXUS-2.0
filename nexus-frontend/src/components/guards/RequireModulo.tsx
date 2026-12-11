@@ -8,7 +8,7 @@ import { useModuloAtivo } from '@/stores/instalacaoStore';
 /** Tela mostrada ao abrir (por link ou URL digitada) uma área de módulo não contratado. */
 export const RecursoIndisponivel: React.FC = () => {
   const { isAuthenticated, getDashboardPath } = useAuthStore();
-  const destino = isAuthenticated ? getDashboardPath() : '/auth/login';
+  const destino = isAuthenticated ? getDashboardPath() : '/inicio';
   return (
     <div className="flex min-h-[60vh] w-full items-center justify-center p-6">
       <div className="max-w-md rounded-2xl border border-slate-800 bg-slate-900/80 p-8 text-center">

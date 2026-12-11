@@ -16,7 +16,7 @@ export const RequirePermissao: React.FC<RequirePermissaoProps> = ({
   const { isAuthenticated, hasPermission, getDashboardPath } = useAuthStore();
 
   if (!isAuthenticated) {
-    return <Navigate to="/auth/login" state={{ from: location }} replace />;
+    return <Navigate to="/inicio#entrar" state={{ from: location }} replace />;
   }
 
   const isPermitted = hasPermission(permissao);

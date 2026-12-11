@@ -28,9 +28,9 @@ export const RequireRole: React.FC<RequireRoleProps> = ({ roles, children }) => 
     );
   }
 
-  // 1. Não autenticado -> Redireciona para o login com a rota pretendida gravada
+  // 1. Não autenticado -> Página inicial com o login aberto e a rota pretendida gravada
   if (!isAuthenticated) {
-    return <Navigate to="/auth/login" state={{ from: location }} replace />;
+    return <Navigate to="/inicio#entrar" state={{ from: location }} replace />;
   }
 
   // 2. Autenticado mas sem perfil compatível -> Tela de Acesso Negado (403)
