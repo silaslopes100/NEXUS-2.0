@@ -181,6 +181,19 @@ def test_aprovar_troca_move_aluno_e_remove_das_turmas(service, repo):
     assert repo.logs[-1]["acao"] == "transferencia_aprovada"
 
 
+def test_transferencia_notifica_aprovadores_aluno_e_escola_de_origem(service, notificacoes_mem):
+    notificacoes_mem.perfis["admin"] = ["u-admin"]
+    criada = service.criar(ATOR_POLO, _troca(), None)
+    assert notificacoes_mem.itens[-1]["destino_usuario_id"] == "u-admin"
+    assert notificacoes_mem.itens[-1]["titulo"].startswith("Transferência solicitada")
+
+    service.resolver(criada.id, APROVAR, "admin-1", None)
+
+    aluno, escola = notificacoes_mem.itens[-2:]
+    assert aluno["destino_usuario_id"] == "u-aluno" and aluno["titulo"].endswith("aprovada")
+    assert escola["destino_escola_id"] == ESCOLA_A
+
+
 def test_migrar_para_ead_remove_polo_e_escola(service, repo):
     dados = TransferenciaCreateRequest(aluno_id=ALUNO, tipo="polo_para_ead")
     criada = service.criar(ATOR_POLO, dados, None)

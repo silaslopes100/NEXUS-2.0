@@ -18,6 +18,7 @@ from app.core.email import send_student_invite_email
 from app.core.security import generate_secure_token, hash_password, hash_token
 from app.modules.auth.repository import get_auth_repository
 from app.modules.auth.schemas import UserResponse
+from app.modules.notificacoes import notificar_usuarios
 from app.modules.ead_vendas.admin_repository import PostgresGestaoEadRepository
 from app.modules.ead_vendas.admin_schemas import (
     AlunoEadBusca,
@@ -205,6 +206,7 @@ class GestaoEadService:
             raise HTTPException(status.HTTP_409_CONFLICT, detail="A matrícula já está cancelada.")
         for pedido_id in self.repo.cancelar_matricula(m, motivo.strip(), str(user.id)):
             self.vendas._cancelar_pedido(pedido_id, "Matrícula EAD cancelada")
+        _avisar_aluno(m["aluno_id"], f"Matrícula cancelada: {m.get('curso_nome') or 'curso EAD'}", f"Motivo: {motivo.strip()}")
         return MatriculaEadItem(**self._matricula(matricula_id))
 
     def reativar(self, matricula_id: str, user: UserResponse, ip: Optional[str]) -> MatriculaEadItem:
@@ -216,6 +218,7 @@ class GestaoEadService:
         self.repo.reativar_matricula(m)
         self._auditar(user, "ead_matricula_reativada", m["aluno_id"], m.get("turma_nome") or "", ip,
                       {"turma_id": m.get("turma_id")})
+        _avisar_aluno(m["aluno_id"], f"Matrícula reativada: {m.get('curso_nome') or 'curso EAD'}", m.get("turma_nome"))
         return MatriculaEadItem(**self._matricula(matricula_id))
 
     # ------------------------------------------------------------------ liberação manual
@@ -233,6 +236,7 @@ class GestaoEadService:
         self.repo.liberar({"aluno_id": aluno_id, "disciplina_id": disciplina_id, "turma_id": dados.turma_id,
                            "motivo": dados.motivo, "texto": (dados.texto or "").strip() or None,
                            "usuario_id": str(user.id)})
+        _avisar_aluno(aluno_id, "Disciplina liberada para você", "Ela já aparece nas suas disciplinas.")
         return self.ficha(aluno_id)
 
     def revogar(self, compra_id: str, motivo: str, user: UserResponse, ip: Optional[str]) -> FichaEadOut:
@@ -251,7 +255,14 @@ class GestaoEadService:
         rotulo = "Liberação revogada" if c.get("origem") in ("manual", "bolsa") else "Compra pendente cancelada"
         self._auditar(user, "ead_compra_revogada", str(c["aluno_id"]), f"{rotulo}: {motivo.strip()}", ip,
                       {"turma_id": str(c["turma_id"]) if c.get("turma_id") else None, "compra_id": c["id"]})
+        _avisar_aluno(str(c["aluno_id"]), "Liberação de disciplina revogada" if c.get("origem") in ("manual", "bolsa")
+                      else "Compra de disciplina cancelada", f"Motivo: {motivo.strip()}")
         return self.ficha(str(c["aluno_id"]))
+
+
+def _avisar_aluno(aluno_id: str, titulo: str, mensagem: Optional[str]) -> None:
+    notificar_usuarios(aluno_ids=[str(aluno_id)], titulo=titulo, mensagem=mensagem, link="/aluno/disciplinas",
+                       evento="ead_matricula")
 
 
 ROTULO_MOTIVO = _ROTULO_MOTIVO

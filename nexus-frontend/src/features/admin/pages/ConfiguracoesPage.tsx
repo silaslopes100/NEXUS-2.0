@@ -11,6 +11,7 @@ import {
 import { adminApi } from '@/features/admin/api';
 import { CHAVE_REMETENTE, RemetenteEtiquetaCard } from '@/features/admin/components/RemetenteEtiquetaCard';
 import { SegurancaSistemaCard } from '@/features/admin/components/SegurancaSistemaCard';
+import { NotificacoesConfigCard } from '@/features/admin/components/NotificacoesConfigCard';
 import { EmailConfigCard } from '@/features/admin/components/EmailConfigCard';
 import { LandingConfigCard } from '@/features/admin/components/LandingConfigCard';
 import { PlanoContratadoCard } from '@/features/admin/components/PlanoContratadoCard';
@@ -36,7 +37,7 @@ export const ConfiguracoesPage: React.FC = () => {
     { id: 'plano', rotulo: 'Plano contratado' },
     { id: 'pagina', rotulo: 'Página inicial' },
     { id: 'remetente', rotulo: 'Remetente de etiquetas' },
-    { id: 'email', rotulo: 'E-mail' },
+    { id: 'email', rotulo: 'E-mail e notificações' },
     { id: 'seguranca', rotulo: 'Segurança' },
     ...(aoVivo ? [{ id: 'youtube' as const, rotulo: 'Canal do YouTube' }] : []),
     ...(financeiro ? [{ id: 'gateways' as const, rotulo: 'Gateways de Pagamento' }] : []),
@@ -195,7 +196,12 @@ export const ConfiguracoesPage: React.FC = () => {
         />
       )}
 
-      {aba === 'email' && <EmailConfigCard onSalvo={mostrarFeedback} />}
+      {aba === 'email' && (
+        <div className="space-y-6">
+          <EmailConfigCard onSalvo={mostrarFeedback} />
+          <NotificacoesConfigCard onSalvo={mostrarFeedback} />
+        </div>
+      )}
 
       {aba === 'pagina' && <LandingConfigCard onSalvo={mostrarFeedback} />}
 

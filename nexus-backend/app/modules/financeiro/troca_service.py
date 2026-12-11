@@ -123,7 +123,7 @@ class TrocaService:
         destino = ({"destino_escola_id": pedido["escola_id"]} if pedido.get("escola_id")
                    else {"destino_polo_id": pedido.get("polo_id")})
         base = "/escola/livros" if pedido.get("escola_id") else "/polo/livros"
-        self.notificar(titulo=titulo, mensagem=mensagem, link=base, **destino)
+        self.notificar(titulo=titulo, mensagem=mensagem, link=base, evento="troca", **destino)
 
     # ------------------------------------------------------------------
     # Fluxo
@@ -193,7 +193,7 @@ class TrocaService:
         self.notificar_admins(
             titulo=f"Troca de livro solicitada: {pedido['numero']}",
             mensagem=f"{unidade} · {MOTIVO_LABEL.get(payload.motivo, payload.motivo)} · {resumo}",
-            link=f"/admin/logistica/pendentes?pedido={pedido_id}",
+            link=f"/admin/logistica/pendentes?pedido={pedido_id}", evento="troca",
         )
         return pedido_response(self.repo.get_pedido(pedido_id))
 

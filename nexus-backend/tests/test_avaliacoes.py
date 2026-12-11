@@ -102,6 +102,15 @@ def test_tempo_esgotado_vale_o_salvo(svc):
     assert r.nota == 0.0 and svc.repo.tentativas[t.tentativa_id]["status"] == "expirada"
 
 
+def test_ativar_avisa_os_licenciados_uma_vez(svc, notificacoes_mem):
+    av = _salvar(svc, ativo=False)
+    notificacoes_mem.grupos[f"licenca:{DISC}"] = ["u1", "u2"]
+    svc.definir_ativo(av.id, True)
+    svc.definir_ativo(av.id, True)  # já ativa: não avisa de novo
+    assert [n["destino_usuario_id"] for n in notificacoes_mem.itens] == ["u1", "u2"]
+    assert notificacoes_mem.itens[0]["link"] == f"/aluno/avaliacoes/{av.id}"
+
+
 def test_sem_licenca_ead_e_inativa(svc):
     av = _salvar(svc, ativo=False)
     with pytest.raises(HTTPException) as exc:  # avaliação inativa

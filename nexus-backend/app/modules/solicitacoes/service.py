@@ -168,7 +168,7 @@ class SolicitacoesService:
         self.notificar(
             titulo=f"Nova solicitação {s['numero']}",
             mensagem=f"{escola.get('nome') or 'Uma escola'} pediu {total} licença(s)/livro(s) em {len(itens)} disciplina(s).",
-            link="/polo/solicitacoes", destino_polo_id=polo_id,
+            link="/polo/solicitacoes", destino_polo_id=polo_id, evento="solicitacao",
         )
         self._auditar(actor_id, "solicitacao_criada", sid, {"escola_id": escola_id, "itens": itens}, ip)
         return _saida(s)
@@ -223,7 +223,7 @@ class SolicitacoesService:
             titulo=f"Solicitação {s['numero']} {'atendida' if completo else 'atendida em parte'}",
             mensagem=f"As licenças já estão no estoque da Escola. Nota de Prestação de Contas {final.get('nota_numero')} "
                      f"no valor de R$ {valor:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".") + ".",
-            link="/escola/solicitacoes", destino_escola_id=s["escola_id"],
+            link="/escola/solicitacoes", destino_escola_id=s["escola_id"], evento="solicitacao",
         )
         self._auditar(actor_id, "solicitacao_atendida", solicitacao_id,
                       {"status": novo_status, "atendidos": atendidos, "nota_id": nota_id, "valor_total": valor}, ip)
@@ -238,7 +238,7 @@ class SolicitacoesService:
         if not self.repo.resolver(solicitacao_id, status="recusada", resolvido_por=actor_id, motivo_recusa=motivo):
             raise HTTPException(status.HTTP_409_CONFLICT, detail="Esta solicitação já foi resolvida")
         self.notificar(titulo=f"Solicitação {s['numero']} recusada", mensagem=f"Motivo: {motivo}",
-                       link="/escola/solicitacoes", destino_escola_id=s["escola_id"])
+                       link="/escola/solicitacoes", destino_escola_id=s["escola_id"], evento="solicitacao")
         self._auditar(actor_id, "solicitacao_recusada", solicitacao_id, {"motivo": motivo}, ip)
         return _saida(self._obter(solicitacao_id))
 
@@ -251,7 +251,7 @@ class SolicitacoesService:
         s = self._obter(nota["solicitacao_id"])
         self.notificar(titulo=f"Repasse da Nota {nota['numero']} confirmado",
                        mensagem="O Polo confirmou o recebimento do valor.", link="/escola/solicitacoes",
-                       destino_escola_id=nota["escola_id"])
+                       destino_escola_id=nota["escola_id"], evento="solicitacao")
         self._auditar(actor_id, "prestacao_repasse_recebido", nota_id, {"solicitacao_id": s["id"]}, ip)
         return _saida(s)
 

@@ -15,6 +15,7 @@ from typing import Any, Callable, Dict, List, Optional
 from fastapi import HTTPException, status
 
 from app.modules.avaliacoes.repository import AvaliacoesRepositoryInterface
+from app.modules.notificacoes import notificar_usuarios
 from app.modules.avaliacoes.schemas import (
     AlternativaOut,
     AvaliacaoAluno,
@@ -118,6 +119,10 @@ class AvaliacoesService:
         if ativo and not a.get("questoes"):
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Cadastre ao menos uma questão antes de ativar")
         self.repo.set_ativo(avaliacao_id, ativo)
+        if ativo and not a.get("ativo"):
+            notificar_usuarios(licenca_disciplina_id=str(a["disciplina_id"]),
+                               titulo=f"Avaliação liberada: {a.get('disciplina_nome') or a.get('titulo') or 'disciplina'}",
+                               mensagem=a.get("titulo"), link=f"/aluno/avaliacoes/{avaliacao_id}", evento="avaliacao_ativada")
         return _avaliacao_out(self.repo.get_avaliacao(avaliacao_id))
 
     def previa(self, avaliacao_id: str) -> AvaliacaoOut:
