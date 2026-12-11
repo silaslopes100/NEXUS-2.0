@@ -223,7 +223,7 @@ class EstagiosService:
         self._notificar_admins(
             titulo=f"{'Reenvio' if reenvio else 'Nova documentação'} de estágio: {aluno.get('nome') or 'Aluno'}",
             mensagem=f"Estágio de {titulo_etapa} aguardando análise.",
-            link=f"/admin/estagios?submissao={submissao_id}",
+            link=f"/admin/estagios?submissao={submissao_id}", evento="estagio",
         )
         s = self.repo.get_submissao(submissao_id)
         return self._submissao_out(s)
@@ -290,11 +290,11 @@ class EstagiosService:
             if dados.comentario:
                 mensagem += f" Comentário: {dados.comentario}"
             self._notificar(titulo=f"Estágio de {etapa_titulo} aprovado", mensagem=mensagem,
-                            link="/aluno/estagio", destino_usuario_id=destino)
+                            link="/aluno/estagio", destino_usuario_id=destino, evento="estagio")
         else:
             self._notificar(titulo=f"Estágio de {etapa_titulo} negado",
                             mensagem=f"Comentário do Coordenador: {dados.comentario} Corrija e reenvie a documentação.",
-                            link="/aluno/estagio", destino_usuario_id=destino)
+                            link="/aluno/estagio", destino_usuario_id=destino, evento="estagio")
         return self._detalhe_out(self.repo.get_submissao(submissao_id))
 
     # ------------------------------------------------------------------ relatórios

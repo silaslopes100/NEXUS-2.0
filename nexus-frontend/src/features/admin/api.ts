@@ -77,6 +77,13 @@ export interface EmailConfig {
   origem: 'banco' | 'ambiente' | 'nenhum';
 }
 
+export interface EventoNotificacao {
+  evento: string;
+  rotulo: string;
+  sino: boolean;
+  email: boolean;
+}
+
 export const adminApi = {
   // Dashboard
   async getDashboardMetrics(): Promise<AdminDashboardMetrics> {
@@ -274,6 +281,11 @@ export const adminApi = {
 
   async testarEmail(para: string): Promise<{ mensagem: string }> {
     return (await apiClient.post<{ mensagem: string }>('/admin/email/teste', { para })).data;
+  },
+
+  // Tipos de notificação com sino/e-mail em vigor; salvar é setConfiguracao(CHAVE_NOTIFICACOES, ...).
+  async getNotificacoesEventos(): Promise<EventoNotificacao[]> {
+    return (await apiClient.get<EventoNotificacao[]>('/notificacoes/eventos')).data;
   },
 
   // Execuções Batch ETL

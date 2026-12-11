@@ -7,6 +7,7 @@ from fastapi import HTTPException, status
 
 from app.modules.auth.roles import PERFIS_TAMBEM_PROFESSOR, perfil_do_usuario
 from app.modules.auth.schemas import UserResponse
+from app.modules.notificacoes import notificar_usuarios
 from app.modules.professores.repository import (
     ProfessoresRepositoryInterface,
     get_professores_repository,
@@ -347,6 +348,9 @@ class ProfessoresService:
                 status.HTTP_500_INTERNAL_SERVER_ERROR,
                 detail="O vínculo foi salvo, mas não pôde ser recuperado.",
             )
+        notificar_usuarios([str(usuario["id"])], titulo=f"Você foi vinculado a {row.get('disciplina_nome') or 'uma disciplina'}",
+                           mensagem=f"Turma: {turma.get('nome')}" if turma.get("nome") else None,
+                           link="/professor/disciplinas", evento="professor_vinculo")
         return ProfessorTurmaVinculoResumo(**row)
 
     def arquivar_vinculo_turma(
@@ -457,12 +461,16 @@ class ProfessoresService:
         current_user: UserResponse,
         ip: Optional[str] = None,
     ) -> ProfessorResponse:
-        if not self.repo.get_professor(professor_id):
+        professor = self.repo.get_professor(professor_id)
+        if not professor:
             raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Professor não encontrado")
         polo_id, escola_id = self._resolver_unidade(dados)
         self._exigir_unidade_do_gestor(current_user, polo_id, escola_id)
         lotacao, criada = self.repo.add_lotacao(professor_id, polo_id, escola_id, current_user.id)
         if criada:
+            notificar_usuarios([str(professor.get("usuario_id") or "")], titulo="Você foi lotado em uma nova unidade",
+                               mensagem=lotacao.get("escola_nome") or lotacao.get("polo_nome"),
+                               link="/professor/dashboard", evento="professor_vinculo")
             self.repo.record_audit_log(
                 usuario_id=current_user.id,
                 acao="professor_lotacao_incluida",

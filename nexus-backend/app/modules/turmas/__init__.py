@@ -21,6 +21,7 @@ from app.core.database import get_db_cursor
 from app.modules.auth.dependencies import get_client_ip, get_current_user, require_role
 from app.modules.auth.roles import nomes_equivalentes, perfil_canonico, perfil_do_usuario
 from app.modules.auth.schemas import UserResponse
+from app.modules.notificacoes import notificar_usuarios
 from app.modules.polos_escolas.repository import get_polos_escolas_repository
 from app.modules.professores.access import listar_vinculos_academicos_docente, usuario_eh_professor
 from app.modules.turmas import regras
@@ -848,6 +849,8 @@ async def cancelar_turma(
         depois = _buscar_turma(cur, uid)
     _auditar(current_user, "turma_cancelada", "turmas", uid, ip,
              antes={"situacao": turma["situacao"]}, depois={"situacao": "cancelada", "motivo": motivo})
+    notificar_usuarios(turma_id=uid, com_professores=True, titulo=f"Turma cancelada: {turma.get('nome') or 'sem nome'}",
+                       mensagem=f"Motivo: {motivo}", evento="turma_situacao")
     return depois
 
 
@@ -883,6 +886,8 @@ async def reabrir_turma(
     _auditar(current_user, "turma_reaberta", "turmas", uid, ip,
              antes={"situacao": turma["situacao"], "motivo": turma.get("motivo_cancelamento")},
              depois={"situacao": depois["situacao"]})
+    notificar_usuarios(turma_id=uid, com_professores=True, titulo=f"Turma reaberta: {turma.get('nome') or 'sem nome'}",
+                       evento="turma_situacao")
     return depois
 
 
@@ -1083,6 +1088,8 @@ async def matricular_aluno_turma(
         if turma.get("modalidade") == "ead":
             _sincronizar_matricula_ead(cur, turma, str(aluno["id"]), str(current_user.id), ativa=True)
     _auditar(current_user, "turma_aluno_matriculado", "turmas", uid, ip, depois={"aluno_id": aluno_id})
+    if not ja_matriculado:
+        _avisar_matricula([str(aluno["id"])], turma, entrou=True)
     return mensagem
 
 
@@ -1177,6 +1184,7 @@ async def matricular_alunos_turma(
                 _sincronizar_matricula_ead(cur, turma, aluno_id, str(current_user.id), ativa=True)
     if novos:
         _auditar(current_user, "turma_alunos_matriculados", "turmas", uid, ip, depois={"aluno_ids": novos})
+        _avisar_matricula(novos, turma, entrou=True)
     return {"matriculados": len(novos), "ja_matriculados": len(ja)}
 
 
@@ -1220,4 +1228,11 @@ async def remover_aluno_turma(
         if turma.get("modalidade") == "ead":
             _sincronizar_matricula_ead(cur, turma, aluno_id, str(current_user.id), ativa=False)
     _auditar(current_user, "turma_aluno_removido", "turmas", uid, ip, antes={"aluno_id": aluno_id})
+    _avisar_matricula([aluno_id], turma, entrou=False)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+def _avisar_matricula(aluno_ids: List[str], turma: Dict[str, Any], *, entrou: bool) -> None:
+    nome = turma.get("nome") or "turma"
+    notificar_usuarios(aluno_ids=aluno_ids, titulo=f"Você foi matriculado na turma {nome}" if entrou
+                       else f"Você foi removido da turma {nome}", link="/aluno/disciplinas", evento="turma_matricula")

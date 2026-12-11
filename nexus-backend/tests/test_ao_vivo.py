@@ -212,7 +212,8 @@ async def test_professor_de_outra_turma_nao_cria_nem_mexe_na_aula(client):
 
 
 @pytest.mark.asyncio
-async def test_ciclo_de_status(client):
+async def test_ciclo_de_status(client, notificacoes_mem):
+    notificacoes_mem.grupos[f"turma:{TURMA_A}"] = ["u-aluno-a"]
     res = await _criar(client)
     assert res.status_code == 201, res.text
     aula = res.json()
@@ -220,6 +221,8 @@ async def test_ciclo_de_status(client):
 
     no_ar = (await client.post(f"/ao-vivo/{aula['id']}/iniciar", headers=_h("ana"))).json()
     assert no_ar["status"] == "ao_vivo" and no_ar["iniciada_em"]
+    assert notificacoes_mem.itens[-1]["destino_usuario_id"] == "u-aluno-a"
+    assert notificacoes_mem.itens[-1]["titulo"].startswith("Aula ao vivo começando")
     assert (await client.post(f"/ao-vivo/{aula['id']}/iniciar", headers=_h("ana"))).status_code == 409
 
     # Uma segunda aula da mesma turma não pode entrar no ar junto.

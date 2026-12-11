@@ -285,7 +285,8 @@ _NOME_ALUNO_EAD = "('Aluno EAD — ' || TRIM(CONCAT(ua.nome, ' ', ua.sobrenome))
 
 _SELECT_PEDIDO = f"""
     SELECT p.*, COALESCE(po.nome, CASE WHEN p.aluno_id IS NOT NULL THEN {_NOME_ALUNO_EAD} END) AS polo_nome,
-           e.nome AS escola_nome, TRIM(CONCAT(ua.nome, ' ', ua.sobrenome)) AS aluno_nome
+           e.nome AS escola_nome, TRIM(CONCAT(ua.nome, ' ', ua.sobrenome)) AS aluno_nome,
+           al.usuario_id AS aluno_usuario_id
       FROM pedidos p
       LEFT JOIN polos po ON po.id = p.polo_id
       LEFT JOIN escolas e ON e.id = p.escola_id

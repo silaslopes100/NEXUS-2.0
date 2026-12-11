@@ -210,7 +210,8 @@ def test_webhook_pagamento_desconhecido_fica_ignorado(repo, cobranca):
     assert list(repo.webhooks.values())[0]["status"] == "ignorado"
 
 
-def test_webhook_com_erro_responde_e_cron_reprocessa(repo, cobranca, monkeypatch):
+def test_webhook_com_erro_responde_e_cron_reprocessa(repo, cobranca, monkeypatch, notificacoes_mem):
+    notificacoes_mem.perfis["financeiro"] = ["u-fin"]
     pedido = _pedido(repo)
     pg = cobranca.gerar_cobranca(pedido.id, "BOLETO", _user())
     original = cobranca.aplicar_status
@@ -218,6 +219,8 @@ def test_webhook_com_erro_responde_e_cron_reprocessa(repo, cobranca, monkeypatch
     assert _webhook(cobranca, pg.gateway_payment_id, "pago")["status"] == "erro"
     evento = list(repo.webhooks.values())[0]
     assert evento["status"] == "erro" and "banco fora" in evento["erro"]
+    avisos = [n for n in notificacoes_mem.itens if n["titulo"].startswith("Erro ao processar")]
+    assert [n["destino_usuario_id"] for n in avisos] == ["u-fin"]
 
     monkeypatch.setattr(cobranca, "aplicar_status", original)
     resumo = cobranca.reconciliar()
