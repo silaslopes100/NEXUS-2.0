@@ -138,7 +138,7 @@ export const FormularioInscricao: React.FC<Props> = ({ alvo, textoBotao }) => {
       )}
       <p className="flex items-center justify-center gap-1.5 text-[11px] text-slate-500"><ShieldCheck size={12} /> Seus dados ficam protegidos.</p>
       <p className="text-center text-xs text-slate-400">
-        Já tem cadastro? <Link to="/auth/login" className="font-semibold text-nexus-yellow">Entrar</Link>
+        Já tem cadastro? <Link to="/inicio#entrar" className="font-semibold text-nexus-yellow">Entrar</Link>
       </p>
     </form>
   );

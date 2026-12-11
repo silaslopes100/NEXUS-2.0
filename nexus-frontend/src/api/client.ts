@@ -28,6 +28,13 @@ apiClient.interceptors.request.use(
 );
 
 // Fila e controle de concorrência para o Refresh Token
+/** Sessão expirada: volta para a página inicial com o cartão de login aberto. */
+const irParaLanding = () => {
+  // Nas telas públicas não recarrega (evita laço se um pedido público responder 401).
+  const publica = ['/auth/', '/inicio', '/matricula-ead', '/curso-livre/'].some((p) => window.location.pathname.startsWith(p));
+  if (!publica) window.location.href = '/inicio#entrar';
+};
+
 let isRefreshing = false;
 let failedQueue: Array<{
   resolve: (token: string) => void;
@@ -73,9 +80,7 @@ apiClient.interceptors.response.use(
     // Se não há refresh token disponível em memória, desloga imediatamente
     if (!refreshToken) {
       logout();
-      if (!window.location.pathname.startsWith('/auth/')) {
-        window.location.href = '/auth/login';
-      }
+      irParaLanding();
       return Promise.reject(error);
     }
 
@@ -120,9 +125,7 @@ apiClient.interceptors.response.use(
     } catch (refreshError) {
       processQueue(refreshError, null);
       logout();
-      if (!window.location.pathname.startsWith('/auth/')) {
-        window.location.href = '/auth/login';
-      }
+      irParaLanding();
       return Promise.reject(refreshError);
     } finally {
       isRefreshing = false;

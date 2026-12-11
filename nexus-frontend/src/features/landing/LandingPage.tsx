@@ -4,7 +4,7 @@ import {
   AlertCircle, ArrowRight, BookOpen, CalendarDays, GraduationCap, Laptop, Loader2, Mail, MapPin, MessageCircle, Phone, X,
 } from 'lucide-react';
 import { mensagemErro } from '@/features/comunicacao/api';
-import { FormularioLogin } from '@/features/auth/pages/LoginPage';
+import { FormularioLogin } from '@/features/auth/components/FormularioLogin';
 import { CabecalhoPublico } from '@/features/ead_vendas/components/CabecalhoPublico';
 import { CursoLivreVitrine, TurmaVitrine, brl, dataBr, vitrineApi } from '@/features/ead_vendas/api';
 import { useAuthStore } from '@/stores/authStore';

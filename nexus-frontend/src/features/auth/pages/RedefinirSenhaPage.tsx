@@ -87,7 +87,7 @@ export const RedefinirSenhaPage: React.FC = () => {
           </div>
 
           <button
-            onClick={() => navigate('/auth/login')}
+            onClick={() => navigate('/inicio#entrar')}
             className="w-full py-3 px-4 bg-nexus-yellow hover:bg-nexus-yellow-hover text-ink font-bold text-sm rounded-xl shadow-lg flex items-center justify-center gap-2 transition-colors cursor-pointer"
           >
             <span>Ir para o Login</span>
@@ -219,7 +219,7 @@ export const RedefinirSenhaPage: React.FC = () => {
 
           <div className="pt-2 text-center">
             <Link
-              to="/auth/login"
+              to="/inicio#entrar"
               className="inline-flex items-center gap-1.5 text-xs text-slate-400 hover:text-white transition-colors font-medium"
             >
               Voltar para a tela de login

@@ -3,7 +3,6 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { Eye, EyeOff, Lock, Mail, AlertCircle, Loader2, LogIn, ShieldAlert, KeyRound, ArrowLeft } from 'lucide-react';
-import { AuthLayout } from '@/features/auth/components/AuthLayout';
 import { InstalarAppBotao } from '@/features/auth/components/InstalarAppBotao';
 import { loginSchema, LoginFormData } from '@/features/auth/schemas';
 import { authApi } from '@/features/auth/api';
@@ -117,36 +116,20 @@ const LoginLicenca: React.FC<{ onVoltar: () => void }> = ({ onVoltar }) => {
   );
 };
 
-export const LoginPage: React.FC = () => {
-  const [modoLicenca, setModoLicenca] = useState(false);
-  const marca = useMarca();
-  return modoLicenca ? (
-    <AuthLayout title="Sou aluno" subtitle="Entre com o número da licença para fazer sua avaliação.">
-      <LoginLicenca onVoltar={() => setModoLicenca(false)} />
-    </AuthLayout>
-  ) : (
-    <AuthLayout title="Acesse sua conta" subtitle={`Insira suas credenciais para acessar a plataforma ${marca.nome}.`}>
-      <LoginEmailSenha onLicenca={() => setModoLicenca(true)} />
-    </AuthLayout>
-  );
-};
-
-/** Formulário de login sem a moldura da página (usado no cartão de acesso da página inicial). */
+/** Login do sistema (e-mail e senha, ou licença no presencial): fica no cartão de acesso da página inicial. */
 export const FormularioLogin: React.FC = () => {
   const [modoLicenca, setModoLicenca] = useState(false);
   return modoLicenca
     ? <LoginLicenca onVoltar={() => setModoLicenca(false)} />
-    : <LoginEmailSenha onLicenca={() => setModoLicenca(true)} compacto />;
+    : <LoginEmailSenha onLicenca={() => setModoLicenca(true)} />;
 };
 
-/** `compacto`: sem o convite de matrícula, o botão de instalar e a nota de segurança (a página inicial já os tem). */
-const LoginEmailSenha: React.FC<{ onLicenca: () => void; compacto?: boolean }> = ({ onLicenca, compacto }) => {
+const LoginEmailSenha: React.FC<{ onLicenca: () => void }> = ({ onLicenca }) => {
   const navigate = useNavigate();
   const location = useLocation();
   const setSession = useAuthStore((state) => state.setSession);
   const marca = useMarca();
   const presencial = useModuloAtivo('presencial');
-  const vendasEad = useModuloAtivo('ead_vendas');
 
   const [showPassword, setShowPassword] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -206,7 +189,7 @@ const LoginEmailSenha: React.FC<{ onLicenca: () => void; compacto?: boolean }> =
       // Mesma regra do authStore (inclui financeiro e logística).
       // Perfil não mapeado mantém o comportamento anterior (/admin/dashboard, que mostra o acesso negado).
       const destino = dashboardDoPerfil(userRole);
-      navigate(destino === '/auth/login' ? '/admin/dashboard' : destino, { replace: true });
+      navigate(destino === '/inicio' ? '/admin/dashboard' : destino, { replace: true });
     } catch (err: any) {
       if (err.response?.status === 429) {
         setIsBlocked(true);
@@ -352,23 +335,7 @@ const LoginEmailSenha: React.FC<{ onLicenca: () => void; compacto?: boolean }> =
         </button>
       )}
 
-      {vendasEad && !compacto && (
-        <p className="text-center text-sm text-slate-400">
-          Ainda não é aluno?{' '}
-          <Link to="/matricula-ead" className="font-semibold text-nexus-yellow hover:text-nexus-yellow-hover">
-            Quero me matricular no EAD
-          </Link>
-        </p>
-      )}
-
-      {!compacto && (
-        <>
-          <InstalarAppBotao />
-          <div className="pt-2 text-center text-xs text-slate-500">
-            Protegido com tecnologia Argon2id e controle ativo de sessões.
-          </div>
-        </>
-      )}
+      <InstalarAppBotao />
     </form>
   );
 };

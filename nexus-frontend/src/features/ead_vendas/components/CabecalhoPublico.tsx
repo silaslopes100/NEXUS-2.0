@@ -40,7 +40,7 @@ export const CabecalhoPublico: React.FC<Props> = ({ links = [], entrarHref }) =>
           entrarHref ? (
             <a href={entrarHref} className={botaoEntrar}><LogIn size={15} /> Entrar</a>
           ) : (
-            <Link to="/auth/login" className={botaoEntrar}><LogIn size={15} /> Entrar</Link>
+            <Link to="/inicio#entrar" className={botaoEntrar}><LogIn size={15} /> Entrar</Link>
           )
         )}
       </div>
