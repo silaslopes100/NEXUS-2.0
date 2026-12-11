@@ -174,13 +174,28 @@ class PostgresComunicacaoRepository:
             params.update(cf=cursor[0], cc=cursor[1], ci=cursor[2])
         with get_db_cursor() as cur:
             cur.execute(
-                f"""SELECT p.id, p.conteudo_html, p.fixado, p.criado_em, {_NOME.format(a='au')} AS autor_nome
+                f"""SELECT p.id, p.conteudo_html, p.fixado, p.criado_em, {_NOME.format(a='au')} AS autor_nome,
+                           ap.nome AS autor_perfil, au.foto_url AS autor_foto
                       FROM feed_publicacoes p JOIN usuarios au ON au.id = p.autor_id
+                      LEFT JOIN perfis ap ON ap.id = au.perfil_id
                      WHERE p.excluido_em IS NULL AND p.destino <> 'feed' {filtro_cursor}
                      ORDER BY p.fixado DESC, p.criado_em DESC, p.id DESC LIMIT %(lim)s""",
                 params,
             )
             return [_limpar(r) for r in cur.fetchall()]
+
+    def foto_autor_publico(self, post_id: str) -> Optional[str]:
+        """Arquivo da foto do autor, só se o post estiver na página inicial pública."""
+        if not uuid_valido(post_id):
+            return None
+        with get_db_cursor() as cur:
+            cur.execute(
+                """SELECT au.foto_url FROM feed_publicacoes p JOIN usuarios au ON au.id = p.autor_id
+                    WHERE p.id = %s::uuid AND p.excluido_em IS NULL AND p.destino <> 'feed'""",
+                (post_id,),
+            )
+            row = cur.fetchone()
+        return row.get("foto_url") if row else None
 
     def get_post(self, post_id: str, ctx: Contexto) -> Optional[Dict[str, Any]]:
         """Post visível para o contexto (None se não existe, foi excluído ou está fora do público)."""

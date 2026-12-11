@@ -119,6 +119,8 @@ export const DESTINOS_POST: { valor: DestinoPost; rotulo: string }[] = [
 export interface PostPublico {
   id: string;
   autor_nome: string;
+  autor_perfil?: string | null;
+  autor_foto?: string | null;
   conteudo_html: string;
   midias: Midia[];
   links: LinkPreview[];

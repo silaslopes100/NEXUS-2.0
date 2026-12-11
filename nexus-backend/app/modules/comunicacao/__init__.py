@@ -145,6 +145,17 @@ async def feed_publico(cursor: Optional[str] = None, limite: int = Query(6, ge=1
     return service.feed_publico(cursor, limite)
 
 
+@router.get("/feed/publico/{post_id}/foto-autor")
+async def feed_publico_foto_autor(post_id: str, service: ComunicacaoService = Depends(get_service)) -> Response:
+    """Foto do autor de um post da página inicial (sem login). Qualquer outro usuário segue protegido: 404."""
+    from app.modules.alunos import perfil as perfil_aluno
+
+    arquivo = service.repo.foto_autor_publico(post_id)
+    content = await perfil_aluno._read_photo(arquivo)  # 404 sem foto ou post fora da página inicial
+    return Response(content=content, media_type=perfil_aluno._photo_media_type(arquivo),
+                    headers={"Cache-Control": "public, no-cache"})
+
+
 @router.get("/feed", response_model=FeedPage, dependencies=_logado)
 async def feed_listar(cursor: Optional[str] = None, limite: int = Query(10, ge=1, le=30),
                       user: UserResponse = Depends(get_current_user),

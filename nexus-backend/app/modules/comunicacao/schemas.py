@@ -156,6 +156,9 @@ class PostPublicoOut(BaseModel):
     """Post na página inicial pública: só leitura."""
     id: str
     autor_nome: str
+    autor_perfil: Optional[str] = None
+    # Nome do arquivo (versão da foto); a imagem sai de /comunicacao/feed/publico/{id}/foto-autor.
+    autor_foto: Optional[str] = None
     conteudo_html: str
     midias: List[MidiaOut] = Field(default_factory=list)
     links: List[LinkPreviewOut] = Field(default_factory=list)
