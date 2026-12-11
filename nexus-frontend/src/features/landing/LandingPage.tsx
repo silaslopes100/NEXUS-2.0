@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
-  AlertCircle, ArrowRight, BookOpen, CalendarDays, GraduationCap, Laptop, Loader2, Mail, MapPin, MessageCircle, Phone, Sparkles, X,
+  AlertCircle, ArrowRight, BookOpen, CalendarDays, GraduationCap, Laptop, Loader2, Mail, MapPin, MessageCircle, Phone, X,
 } from 'lucide-react';
 import { mensagemErro } from '@/features/comunicacao/api';
 import { FormularioLogin } from '@/features/auth/pages/LoginPage';
@@ -158,12 +158,7 @@ export const LandingPage: React.FC = () => {
           <div className="text-center lg:text-left">
             {c ? (
               <>
-                {c.destaque.selo && (
-                  <p className="inline-flex items-center gap-2 rounded-full border border-nexus-yellow/30 bg-nexus-yellow/10 px-4 py-1.5 text-xs font-bold uppercase tracking-widest text-nexus-yellow">
-                    <Sparkles size={14} /> {c.destaque.selo}
-                  </p>
-                )}
-                <h1 className="mt-6 text-4xl font-extrabold leading-tight text-white sm:text-5xl">
+                <h1 className="text-4xl font-extrabold leading-tight text-white sm:text-5xl">
                   {c.destaque.titulo} <span className="text-nexus-yellow">{c.destaque.titulo_destaque}</span>
                 </h1>
                 {c.destaque.subtitulo && (

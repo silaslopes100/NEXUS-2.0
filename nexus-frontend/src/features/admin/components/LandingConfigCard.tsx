@@ -114,8 +114,7 @@ export const LandingConfigCard: React.FC<{ onSalvo: (msg: string, erro?: boolean
       </div>
 
       <Bloco titulo="Destaque (topo da página)">
-        <div className="grid gap-3 md:grid-cols-3">
-          <Campo rotulo="Selo"><input className={inputCls} maxLength={60} value={c.destaque.selo} onChange={(e) => secao('destaque', { selo: e.target.value })} /></Campo>
+        <div className="grid gap-3 md:grid-cols-2">
           <Campo rotulo="Título"><input className={inputCls} maxLength={120} value={c.destaque.titulo} onChange={(e) => secao('destaque', { titulo: e.target.value })} /></Campo>
           <Campo rotulo="Título em destaque (colorido)"><input className={inputCls} maxLength={80} value={c.destaque.titulo_destaque} onChange={(e) => secao('destaque', { titulo_destaque: e.target.value })} /></Campo>
         </div>

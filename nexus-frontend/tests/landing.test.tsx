@@ -39,8 +39,8 @@ afterEach(cleanup);
 describe('página inicial', () => {
   it('mostra o conteúdo do Admin, o login no topo e esconde as seções desligadas', async () => {
     render(<MemoryRouter initialEntries={['/#entrar']}><LandingPage /></MemoryRouter>);
-    expect(await screen.findByText('Matrículas 2027')).toBeTruthy();
-    expect(screen.getByText('com a gente.')).toBeTruthy();
+    expect(await screen.findByText('com a gente.')).toBeTruthy();
+    expect(screen.queryByText('Matrículas 2027')).toBeNull(); // o selo não aparece mais na página
     expect(document.querySelector('[style*="landing/fundo.jpg"]')?.className).toContain('opacity-100');
     expect(document.querySelector('[style*="landing/turma.jpg"]')?.className).toContain('opacity-0');
     fireEvent.click(screen.getByRole('button', { name: 'Foto 2 de 2' }));
@@ -58,12 +58,12 @@ describe('página inicial', () => {
     obter.mockRejectedValueOnce(new Error('Resposta inválida de /landing'));
     render(<MemoryRouter initialEntries={['/#entrar']}><LandingPage /></MemoryRouter>);
     expect(await screen.findByRole('button', { name: /Entrar na Plataforma/ })).toBeTruthy();
-    expect(screen.queryByText('Matrículas 2027')).toBeNull();
+    expect(screen.queryByText('com a gente.')).toBeNull();
   });
 
   it('sem #entrar o cartão de login fica escondido; com ele aparece e fecha no X', async () => {
     render(<MemoryRouter><LandingPage /></MemoryRouter>);
-    await screen.findByText('Matrículas 2027');
+    await screen.findByText('com a gente.');
     expect(screen.queryByRole('button', { name: /Entrar na Plataforma/ })).toBeNull();
     cleanup();
     render(<MemoryRouter initialEntries={['/#entrar']}><LandingPage /></MemoryRouter>);
