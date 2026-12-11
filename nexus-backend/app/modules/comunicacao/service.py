@@ -203,7 +203,8 @@ class ComunicacaoService:
             proximo = _cod_cursor(int(u["fixado"]), u["criado_em"], u["id"])
         midias, links = self.repo.midias_e_links([r["id"] for r in rows])
         return FeedPublicoPage(proximo_cursor=proximo, itens=[
-            PostPublicoOut(id=r["id"], autor_nome=r.get("autor_nome") or "", conteudo_html=r["conteudo_html"],
+            PostPublicoOut(id=r["id"], autor_nome=r.get("autor_nome") or "", autor_perfil=r.get("autor_perfil"),
+                           autor_foto=r.get("autor_foto"), conteudo_html=r["conteudo_html"],
                            midias=midias[r["id"]], links=links[r["id"]], fixado=r["fixado"], criado_em=r["criado_em"])
             for r in rows
         ])

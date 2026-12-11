@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
-  AlertCircle, ArrowRight, BookOpen, CalendarDays, GraduationCap, Laptop, Loader2, Mail, MapPin, MessageCircle, Phone, Sparkles,
+  AlertCircle, ArrowRight, BookOpen, CalendarDays, GraduationCap, Laptop, Loader2, Mail, MapPin, MessageCircle, Phone, Sparkles, X,
 } from 'lucide-react';
 import { mensagemErro } from '@/features/comunicacao/api';
 import { FormularioLogin } from '@/features/auth/pages/LoginPage';
@@ -86,6 +86,13 @@ export const LandingPage: React.FC = () => {
   const [conteudo, setConteudo] = useState<LandingConteudo | null | undefined>(undefined);
   const [turmas, setTurmas] = useState<TurmaVitrine[] | null>(null);
   const [erro, setErro] = useState<string | null>(null);
+  // O cartão de login só aparece depois do clique em "Entrar" no cabeçalho (link #entrar).
+  const { hash, pathname, search } = useLocation();
+  const navigate = useNavigate();
+  const [mostrarLogin, setMostrarLogin] = useState(hash === '#entrar');
+  useEffect(() => { if (hash === '#entrar') setMostrarLogin(true); }, [hash]);
+  // Tira o #entrar do endereço para que um novo clique em "Entrar" volte a abrir o cartão.
+  const fecharLogin = () => { setMostrarLogin(false); navigate(pathname + search, { replace: true }); };
 
   useEffect(() => {
     document.title = useInstalacaoStore.getState().config.marca.nome_curto;
@@ -126,7 +133,7 @@ export const LandingPage: React.FC = () => {
         )}
         <div className="pointer-events-none absolute -left-40 top-0 h-[28rem] w-[28rem] rounded-full bg-blue-600/20 blur-3xl" />
         <div className="pointer-events-none absolute -right-32 top-20 h-80 w-80 rounded-full bg-nexus-yellow/10 blur-3xl" />
-        <div className="relative mx-auto grid max-w-6xl items-center gap-10 px-4 pb-14 pt-12 sm:pt-16 lg:grid-cols-[minmax(0,1fr)_400px]">
+        <div className={`relative mx-auto grid max-w-6xl items-center gap-10 px-4 pb-14 pt-12 sm:pt-16 ${mostrarLogin ? 'lg:grid-cols-[minmax(0,1fr)_400px]' : ''}`}>
           <div className="text-center lg:text-left">
             {c ? (
               <>
@@ -152,7 +159,11 @@ export const LandingPage: React.FC = () => {
             ) : null}
           </div>
 
-          <div id="entrar" className="auth-glass scroll-mt-24 rounded-2xl p-6 sm:p-8">
+          {mostrarLogin && <div id="entrar" className="auth-glass relative scroll-mt-24 rounded-2xl p-6 sm:p-8">
+            <button type="button" onClick={fecharLogin} aria-label="Fechar"
+              className="absolute right-3 top-3 rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-slate-800 hover:text-white">
+              <X size={18} />
+            </button>
             {usuario ? (
               <>
                 <h2 className="text-xl font-bold text-white">Olá, {usuario.nome.split(' ')[0]}!</h2>
@@ -168,7 +179,7 @@ export const LandingPage: React.FC = () => {
                 <FormularioLogin />
               </>
             )}
-          </div>
+          </div>}
         </div>
       </section>
 
