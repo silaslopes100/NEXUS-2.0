@@ -9,6 +9,7 @@ from fastapi import HTTPException, status
 
 from app.modules.auth.roles import perfil_canonico, perfil_do_usuario
 from app.modules.auth.schemas import UserResponse
+from app.modules.notificacoes import notificar, notificar_perfil
 from app.modules.transferencias.repository import (
     DIAS_CHURN,
     Decisao,
@@ -28,6 +29,9 @@ from app.modules.transferencias.schemas import (
 )
 
 _TIPOS_COM_DESTINO = ("troca_polo", "ead_para_polo", "reingresso")
+_APROVADORES = ("admin", "secretario_geral")  # mesmos perfis que resolvem (router._APROVADORES)
+_ROTULO_TIPO = {"troca_polo": "Troca de Polo", "polo_para_ead": "Migração para EAD",
+                "ead_para_polo": "Migração para Polo", "reingresso": "Reingresso"}
 
 
 @dataclass(frozen=True)
@@ -236,6 +240,10 @@ class TransferenciasService:
             ) from exc
 
         criada = self.repo.get(solicitacao_id)
+        for perfil in _APROVADORES:
+            notificar_perfil(perfil, titulo=f"Transferência solicitada: {criada.get('aluno_nome') or 'aluno'}",
+                             mensagem=_ROTULO_TIPO.get(dados.tipo, dados.tipo), link="/admin/transferencias",
+                             evento="transferencia_solicitada")
         return TransferenciaResponse.model_validate(criada)
 
     # ---------- Aprovação ----------
@@ -320,4 +328,22 @@ class TransferenciasService:
         )
         if resolvida is None:
             raise _erro(status.HTTP_404_NOT_FOUND, "Solicitação não encontrada")
+        self._avisar_resolucao(resolvida)
         return TransferenciaResponse.model_validate(resolvida)
+
+    def _avisar_resolucao(self, st: Dict[str, Any]) -> None:
+        """Avisa o aluno e a unidade de origem (ou a de destino, no reingresso)."""
+        titulo = f"Transferência de {st.get('aluno_nome') or 'aluno'} {'rejeitada' if st['status'] == 'rejeitada' else 'aprovada'}"
+        mensagem = f"Motivo: {st['motivo_rejeicao']}" if st.get("motivo_rejeicao") else _ROTULO_TIPO.get(st["tipo"], st["tipo"])
+        aluno = self.repo.get_aluno(str(st["aluno_id"])) if st.get("aluno_id") else None
+        if aluno and aluno.get("usuario_id"):
+            notificar(titulo=titulo, mensagem=mensagem, link="/aluno/transferencias",
+                      destino_usuario_id=str(aluno["usuario_id"]), evento="transferencia_resolvida")
+        escola = st.get("escola_origem_id") or st.get("escola_destino_id")
+        polo = st.get("polo_origem_id") or st.get("polo_destino_id")
+        if escola:
+            notificar(titulo=titulo, mensagem=mensagem, link="/escola/transferencias",
+                      destino_escola_id=str(escola), evento="transferencia_resolvida")
+        elif polo:
+            notificar(titulo=titulo, mensagem=mensagem, link="/polo/transferencias",
+                      destino_polo_id=str(polo), evento="transferencia_resolvida")

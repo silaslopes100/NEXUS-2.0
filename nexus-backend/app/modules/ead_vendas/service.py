@@ -18,6 +18,7 @@ from app.core.security import hash_password
 from app.modules.auth.repository import get_auth_repository
 from app.modules.auth.schemas import LoginResponse, UserResponse
 from app.modules.auth.service import AuthService
+from app.modules.notificacoes import notificar_perfil
 from app.modules.carga_horaria import cronograma as cr
 from app.modules.cupons.service import aplicar_cupom
 from app.modules.carga_horaria.repository import get_carga_horaria_repository
@@ -167,6 +168,8 @@ class VendasEadService:
         auth_repo.record_audit_log(usuario_id=criado["usuario_id"], acao="inscricao_ead", entidade="alunos",
                                    entidade_id=criado["aluno_id"],
                                    dados_depois={"turma_id": turma["id"], "turma": turma["nome"]}, ip=ip)
+        notificar_perfil("admin", titulo=f"Nova inscrição EAD: {dados.nome.strip()} {dados.sobrenome.strip()}",
+                         mensagem=f"Turma: {turma['nome']}", link="/admin/ead/matriculas", evento="ead_inscricao")
         usuario = auth_repo.get_user_by_email(email)
         if not usuario:  # não deveria acontecer
             raise HTTPException(status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Inscrição feita; entre com o seu e-mail.")

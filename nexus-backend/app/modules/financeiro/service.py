@@ -12,6 +12,7 @@ from app.modules.auth.roles import perfil_do_usuario
 from app.modules.auth.schemas import UserResponse
 from app.modules.financeiro import pedidos as regras
 from app.modules.financeiro.repository import Escopo, FinanceiroRepositoryInterface
+from app.modules.notificacoes import notificar, notificar_perfil
 from app.modules.financeiro.schemas import (
     EnderecoEntrega,
     FiltrosPeriodo,
@@ -60,6 +61,29 @@ def pedido_response(p: Dict[str, Any]) -> PedidoResponse:
     for campo in ("itens", "historico", "envios"):
         dados[campo] = dados.get(campo) or []
     return PedidoResponse(**dados, endereco=endereco)
+
+
+_AVISO_STATUS = {"enviado": "enviado", "entregue": "entregue", "cancelado": "cancelado"}
+
+
+def _avisar_status(p: Dict[str, Any], de: str, para: str) -> None:
+    """Avisa o dono do pedido (Escola, Polo ou aluno EAD) do pagamento e da entrega; a logística, do que há para enviar."""
+    pago = de == "aguardando_pagamento" and para in ("pago_aguardando_envio", "concluido")
+    # A troca avisa por conta própria (troca_service); recusar a troca também cancela o pedido.
+    if not pago and (para not in _AVISO_STATUS or de == "troca_solicitada"):
+        return
+    titulo = f"Pagamento do pedido {p['numero']} confirmado" if pago else f"Pedido {p['numero']} {_AVISO_STATUS[para]}"
+    evento = "pagamento_confirmado" if pago else "pedido_status"
+    if p.get("escola_id"):
+        notificar(titulo=titulo, link="/escola/livros", destino_escola_id=str(p["escola_id"]), evento=evento)
+    elif p.get("polo_id"):
+        notificar(titulo=titulo, link="/polo/livros", destino_polo_id=str(p["polo_id"]), evento=evento)
+    elif p.get("aluno_usuario_id"):
+        notificar(titulo=titulo, link="/aluno/compras", destino_usuario_id=str(p["aluno_usuario_id"]), evento=evento)
+    if para == "pago_aguardando_envio":
+        notificar_perfil("logistica", titulo=f"Pedido {p['numero']} pago: aguardando envio",
+                         mensagem=p.get("escola_nome") or p.get("polo_nome") or p.get("aluno_nome"),
+                         link=f"/admin/logistica/pendentes?pedido={p['id']}", evento="pagamento_confirmado")
 
 
 class FinanceiroService:
@@ -209,7 +233,9 @@ class FinanceiroService:
         if coluna_ts and not extras.get(coluna_ts):
             extras[coluna_ts] = datetime.now(timezone.utc)
         self.repo.alterar_status_pedido(pedido_id, de, para, usuario_id, origem, observacao, extras)
-        return pedido_response(self.repo.get_pedido(pedido_id))
+        atualizado = self.repo.get_pedido(pedido_id)
+        _avisar_status(atualizado, de, para)
+        return pedido_response(atualizado)
 
     def get_pedido(self, pedido_id: str, user: UserResponse) -> PedidoResponse:
         pedido = self.repo.get_pedido(pedido_id)

@@ -23,6 +23,7 @@ from app.modules.auth.dependencies import get_client_ip, get_current_user, requi
 from app.modules.auth.repository import get_auth_repository
 from app.modules.auth.roles import perfil_do_usuario
 from app.modules.auth.schemas import UserResponse
+from app.modules.notificacoes import notificar
 from app.modules.professores.access import (
     aluno_vinculado_a_turma,
     exigir_vinculo_turma_docente,
@@ -637,6 +638,8 @@ async def lancar_nota(
             ip=get_client_ip(request),
             cursor=cur,
         )
+        destino = _destino_aviso_nota(cur, dados.aluno_id, dados.disciplina_id)
+    _avisar_nota(destino, dados.valor, corrigida=False)
     return nota
 
 
@@ -717,7 +720,28 @@ async def corrigir_nota(
             """,
             (nota_id,),
         )
-        return dict(cur.fetchone())
+        corrigida = dict(cur.fetchone())
+        destino = _destino_aviso_nota(cur, str(corrigida["aluno_id"]), str(corrigida["disciplina_id"]))
+    _avisar_nota(destino, dados.valor, corrigida=True)
+    return corrigida
+
+
+def _destino_aviso_nota(cur: Any, aluno_id: str, disciplina_id: str) -> Optional[Dict[str, Any]]:
+    cur.execute(
+        """SELECT a.usuario_id, d.nome AS disciplina_nome FROM alunos a
+             LEFT JOIN disciplinas d ON d.id = %s WHERE a.id = %s""",
+        (disciplina_id, aluno_id),
+    )
+    row = cur.fetchone()
+    return dict(row) if row and row.get("usuario_id") else None
+
+
+def _avisar_nota(destino: Optional[Dict[str, Any]], valor: Any, *, corrigida: bool) -> None:
+    """Avisa o aluno depois do commit (fora do cursor da nota)."""
+    if destino:
+        notificar(titulo=f"Nota {'corrigida' if corrigida else 'lançada'}: {destino.get('disciplina_nome') or 'disciplina'}",
+                  mensagem=f"Nota: {valor}", link="/aluno/historico",
+                  destino_usuario_id=str(destino["usuario_id"]), evento="nota_lancada")
 
 
 def _historico_do_aluno(aluno_id: str) -> List[Dict[str, Any]]:

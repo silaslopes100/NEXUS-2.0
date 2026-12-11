@@ -1008,7 +1008,7 @@ async def test_professor_cadastra_material_apenas_em_vinculo_com_turma(
 
 
 @pytest.mark.asyncio
-async def test_gestao_de_vinculos_turma_arquiva_sem_apagar_materiais(client: AsyncClient, repos):
+async def test_gestao_de_vinculos_turma_arquiva_sem_apagar_materiais(client: AsyncClient, repos, notificacoes_mem):
     _, professores_repo, professor_id, disciplina_id, turma_id = _preparar_vinculo_turma(repos)
     headers = {"Authorization": f"Bearer {_token('admin-1')}"}
     payload = {"professor_id": professor_id, "disciplina_id": disciplina_id}
@@ -1023,6 +1023,8 @@ async def test_gestao_de_vinculos_turma_arquiva_sem_apagar_materiais(client: Asy
     assert vinculo["professor_id"] == professor_id
     assert vinculo["disciplina_id"] == disciplina_id
     assert vinculo["turma_id"] == turma_id
+    assert notificacoes_mem.itens[-1]["titulo"].startswith("Você foi vinculado a")
+    assert notificacoes_mem.itens[-1]["destino_usuario_id"]
 
     professores_repo.professor_materiais.append(
         {

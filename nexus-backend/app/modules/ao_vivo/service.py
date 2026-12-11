@@ -29,6 +29,8 @@ from app.modules.ao_vivo.schemas import ArquivoIn, AulaCreate, AulaUpdate, Inclu
 from app.modules.ao_vivo.youtube import YouTubeApi, YouTubeErro, url_do_video
 from app.modules.auth.roles import perfil_do_usuario
 from app.modules.auth.schemas import UserResponse
+from app.modules.instalacao.licenca import FUSO
+from app.modules.notificacoes import notificar_usuarios
 from app.modules.ava.embed import resolver_embed
 
 logger = logging.getLogger(__name__)
@@ -181,6 +183,13 @@ def _validar_volta(volta: str) -> str:
         return v
     raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Origem não permitida.")
 
+
+def _avisar_turma(aula: Dict[str, Any], titulo: str, mensagem: Optional[str]) -> None:
+    """Alunos da turma da aula. Aula aberta a todos não avisa."""
+    # shortcut: aula "para todos" seria um aviso a cada aluno da instalação; avisar por licença da disciplina se pedirem.
+    if aula.get("turma_id"):
+        notificar_usuarios(turma_id=str(aula["turma_id"]), titulo=titulo, mensagem=mensagem,
+                           link="/aluno/ao-vivo", evento="aula_ao_vivo")
 
 class AoVivoService:
     def __init__(self, repo: Optional[AoVivoRepositoryInterface] = None,
@@ -344,6 +353,9 @@ class AoVivoService:
         except Exception:
             await self._desfazer_no_youtube(youtube)
             raise
+        if agendada:
+            _avisar_turma({**nova, **dono}, f"Aula ao vivo agendada: {nova['titulo']}",
+                          f"{agendada.astimezone(FUSO):%d/%m/%Y às %H:%M}")
         return _saida(self.repo.obter_aula(aula_id))
 
     def _dono_turma(self, user: UserResponse, dados: AulaCreate) -> Dict[str, Any]:
@@ -431,6 +443,8 @@ class AoVivoService:
         else:
             campos["encerrada_em"] = _agora()
         self.repo.atualizar_aula(aula_id, campos)
+        if novo == "ao_vivo":
+            _avisar_turma(aula, f"Aula ao vivo começando: {aula.get('titulo') or ''}".strip(), None)
         if novo == "encerrada" and aula["status"] == "ao_vivo" and aula.get("youtube_broadcast_id"):
             # O YouTube encerra sozinho quando o vídeo para (enableAutoStop); isto só adianta.
             try:

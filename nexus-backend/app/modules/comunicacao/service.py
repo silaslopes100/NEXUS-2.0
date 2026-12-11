@@ -336,11 +336,11 @@ class ComunicacaoService:
         trecho = _trecho(dados.texto)
         if situacao == "pendente":
             self._notificar_admins(titulo="Comentário aguardando moderação",
-                                   mensagem=f"{_nome(user)}: “{trecho}”", link="/admin/feed/moderacao")
+                                   mensagem=f"{_nome(user)}: “{trecho}”", link="/admin/feed/moderacao", evento="feed_comentario")
             if not _autor_eh_admin(post):
                 self._notificar(titulo="Novo comentário para aprovar na sua publicação",
                                 mensagem=f"{_nome(user)}: “{trecho}”", link=f"/feed/{post_id}",
-                                destino_usuario_id=str(post["autor_id"]))
+                                destino_usuario_id=str(post["autor_id"]), evento="feed_comentario")
         else:
             self._avisar_aprovado(post, {"autor_id": ctx["me"], "parent_id": parent_id, "texto": dados.texto},
                                   autor_nome=_nome(user), pai=pai)
@@ -355,13 +355,13 @@ class ComunicacaoService:
         avisados = {str(com["autor_id"])}
         if str(post["autor_id"]) not in avisados:
             self._notificar(titulo=f"{autor_nome} comentou na sua publicação", mensagem=f"“{trecho}”",
-                            link=link, destino_usuario_id=str(post["autor_id"]))
+                            link=link, destino_usuario_id=str(post["autor_id"]), evento="feed_comentario")
             avisados.add(str(post["autor_id"]))
         if pai is None and com.get("parent_id"):
             pai = self.repo.get_comentario(com["parent_id"])
         if pai and str(pai["autor_id"]) not in avisados:
             self._notificar(titulo=f"{autor_nome} respondeu ao seu comentário", mensagem=f"“{trecho}”",
-                            link=link, destino_usuario_id=str(pai["autor_id"]))
+                            link=link, destino_usuario_id=str(pai["autor_id"]), evento="feed_comentario")
 
     def excluir_comentario(self, user: UserResponse, comentario_id: str) -> None:
         ctx = self.contexto(user)

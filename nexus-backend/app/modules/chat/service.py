@@ -221,7 +221,7 @@ class ChatService:
             if criada:
                 self._auditar(user, "chat_criar_individual", conversa["id"], {"com": outro_id}, ip)
                 notificar(titulo=f"Nova conversa de {self._nome(user)}", link=f"/chat?c={conversa['id']}",
-                          destino_usuario_id=str(outro_id))
+                          destino_usuario_id=str(outro_id), evento="chat")
         else:
             # Mesma chave: reaproveita a conversa e todo o histórico.
             self.repo.adicionar_membros(conversa["id"], [(user.id, "membro"), (str(outro_id), "membro")])
@@ -254,7 +254,7 @@ class ChatService:
         self._auditar(user, "chat_criar_grupo", conversa_id, {"titulo": dados.titulo, "membros": list(usuarios)}, ip)
         for uid in usuarios:
             notificar(titulo=f"Você foi adicionado ao grupo {dados.titulo.strip()}", link=f"/chat?c={conversa_id}",
-                      destino_usuario_id=uid)
+                      destino_usuario_id=uid, evento="chat")
         return self.detalhe(conversa_id, user)
 
     def abrir_grupo_turma(self, user: UserResponse, turma_id: str, ip: Optional[str]) -> ConversaDetalheOut:
@@ -328,7 +328,7 @@ class ChatService:
                           {"adicionados": novos, "removidos": dados.remover}, ip)
         for uid in novos:
             notificar(titulo=f"Você foi adicionado ao grupo {conversa.get('titulo') or ''}".strip(),
-                      link=f"/chat?c={conversa_id}", destino_usuario_id=uid)
+                      link=f"/chat?c={conversa_id}", destino_usuario_id=uid, evento="chat")
         return self.detalhe(conversa_id, user)
 
     # ------------------------------------------------------------------

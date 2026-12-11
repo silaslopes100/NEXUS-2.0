@@ -15,6 +15,7 @@ from app.core.email import send_student_invite_email
 from app.core.endereco import MSG_SO_LICENCA, no_brasil
 from app.core.security import generate_secure_token, hash_password, hash_token, verify_password
 from app.modules.auth.roles import nomes_equivalentes, perfil_canonico
+from app.modules.notificacoes import notificar
 from app.modules.polos_escolas import dashboard as dash
 from app.modules.polos_escolas import licencas as lic
 from app.modules.polos_escolas.repository import (
@@ -783,6 +784,8 @@ class PolosEscolasService:
             ip=ip,
         )
         extra = f" Pedido de envio dos livros: {pedido_numero}." if pedido_numero else ""
+        notificar(titulo=f"{total} licença(s) liberada(s) pelo Admin", mensagem=extra.strip() or None,
+                  link="/polo/licencas", destino_polo_id=str(polo_id), evento="licencas_movimentadas")
         return MessageResponse(message=f"{total} licença(s) liberada(s) ao Polo.{extra}")
 
     def checar_escopo_licenca(self, licenca_id: str, user: Any) -> Dict[str, Any]:
@@ -890,6 +893,9 @@ class PolosEscolasService:
                           "disciplina_id": dados.disciplina_id},
             ip=ip,
         )
+        notificar(titulo=f"{dados.quantidade} licença(s) recebida(s) do Polo",
+                  mensagem=self.repo.get_disciplina_nome(dados.disciplina_id), link="/escola/licencas",
+                  destino_escola_id=str(dados.escola_id), evento="licencas_movimentadas")
         return MessageResponse(message=f"{dados.quantidade} licenças distribuídas para a escola")
 
     def vender_licencas(
@@ -908,6 +914,10 @@ class PolosEscolasService:
             dados_depois={"aluno_id": dados.aluno_id},
             ip=ip,
         )
+        usuario = self.repo.get_aluno_usuario(str(dados.aluno_id)) or {}
+        notificar(titulo="Nova licença liberada", mensagem=self.repo.get_disciplina_nome(dados.disciplina_id),
+                  link="/aluno/disciplinas", destino_usuario_id=str(usuario["id"]) if usuario.get("id") else None,
+                  evento="licencas_movimentadas")
         return MessageResponse(message="Licença vendida ao aluno com sucesso")
 
     def devolver_escola(
@@ -926,6 +936,9 @@ class PolosEscolasService:
             dados_depois={"quantidade": dados.quantidade},
             ip=ip,
         )
+        notificar(titulo=f"{dados.quantidade} licença(s) devolvida(s) por {escola.get('nome') or 'uma Escola'}",
+                  mensagem=self.repo.get_disciplina_nome(dados.disciplina_id), link="/polo/licencas",
+                  destino_polo_id=str(escola["polo_id"]), evento="licencas_movimentadas")
         return MessageResponse(message=f"{dados.quantidade} licenças devolvidas ao Polo")
 
     def devolver_aluno(
