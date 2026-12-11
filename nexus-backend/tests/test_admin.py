@@ -1036,24 +1036,35 @@ async def test_landing_imagem_de_fundo_upload_validacao_e_troca(client: AsyncCli
     admin = {"Authorization": f"Bearer {_get_admin_token()}"}
     png = b"\x89PNG\r\n\x1a\n" + b"0" * 100
 
-    prep = (await client.post("/admin/landing/imagens/upload", headers=admin,
-                              json={"nome": "fundo.png", "mime": "image/png", "tamanho": len(png)})).json()
-    assert prep["modo"] == "local"
-    enviado = (await client.post(prep["upload_url"], headers=admin,
-                                 files={"arquivo": ("fundo.png", png, "image/png")})).json()
+    async def enviar(nome: str) -> dict:
+        prep = (await client.post("/admin/landing/imagens/upload", headers=admin,
+                                  json={"nome": nome, "mime": "image/png", "tamanho": len(png)})).json()
+        assert prep["modo"] == "local"
+        enviado = (await client.post(prep["upload_url"], headers=admin,
+                                     files={"arquivo": (nome, png, "image/png")})).json()
+        return {"url": enviado["url"], "pathname": enviado["pathname"], "nome": nome, "mime": "image/png",
+                "tamanho": len(png)}
 
+    a, b = await enviar("a.png"), await enviar("b.png")
     conteudo = (await client.get("/landing")).json()
-    imagem = {"url": enviado["url"], "pathname": enviado["pathname"], "nome": "fundo.png", "mime": "image/png",
-              "tamanho": len(png)}
-    com_imagem = {**conteudo, "destaque": {**conteudo["destaque"], "imagem": imagem}}
-    assert (await client.put("/admin/landing", json=com_imagem, headers=admin)).status_code == 200
-    assert (await client.get("/landing")).json()["destaque"]["imagem"]["url"] == enviado["url"]
-    assert (await client.get(enviado["url"])).status_code == 200  # pública: a página abre sem login
+    com_duas = {**conteudo, "destaque": {**conteudo["destaque"], "imagens": [a, b]}}
+    assert (await client.put("/admin/landing", json=com_duas, headers=admin)).status_code == 200
+    assert [i["url"] for i in (await client.get("/landing")).json()["destaque"]["imagens"]] == [a["url"], b["url"]]
+    assert (await client.get(a["url"])).status_code == 200  # pública: a página abre sem login
 
-    de_fora = {**com_imagem, "destaque": {**com_imagem["destaque"], "imagem": {**imagem, "url": "https://x.com/a.png",
-                                                                                "pathname": "landing/a.png"}}}
+    de_fora = {**com_duas, "destaque": {**com_duas["destaque"], "imagens": [a, {**b, "url": "https://x.com/a.png",
+                                                                                 "pathname": "landing/a.png"}]}}
     assert (await client.put("/admin/landing", json=de_fora, headers=admin)).status_code == 400
 
-    sem_imagem = {**conteudo, "destaque": {**conteudo["destaque"], "imagem": None}}
-    assert (await client.put("/admin/landing", json=sem_imagem, headers=admin)).status_code == 200
-    assert (await client.get(enviado["url"])).status_code == 404  # a imagem trocada sai do armazenamento
+    so_b = {**conteudo, "destaque": {**conteudo["destaque"], "imagens": [b]}}
+    assert (await client.put("/admin/landing", json=so_b, headers=admin)).status_code == 200
+    assert (await client.get(a["url"])).status_code == 404  # a foto removida sai do armazenamento
+    assert (await client.get(b["url"])).status_code == 200
+
+
+def test_landing_conteudo_antigo_com_imagem_unica_vira_carrossel():
+    from app.modules.admin.landing import Destaque
+
+    img = {"url": "u", "pathname": "landing/u.png", "nome": "u.png", "mime": "image/png", "tamanho": 1}
+    assert [i.url for i in Destaque.model_validate({"imagem": img}).imagens] == ["u"]
+    assert Destaque.model_validate({"imagem": None}).imagens == []

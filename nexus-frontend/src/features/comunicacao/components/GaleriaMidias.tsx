@@ -24,24 +24,24 @@ const Lightbox: React.FC<{ imagens: Midia[]; inicial: number; onFechar: () => vo
   const atual = imagens[i];
   return (
     <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/90 p-4" onClick={onFechar}>
-      <button type="button" aria-label="Fechar" className="absolute right-4 top-4 rounded-full bg-white/10 p-2 text-white hover:bg-white/20">
+      <button type="button" aria-label="Fechar" className="absolute right-4 top-4 rounded-full bg-on-accent/10 p-2 text-on-accent hover:bg-on-accent/20">
         <X size={20} />
       </button>
       {total > 1 && (
         <>
           <button type="button" aria-label="Anterior" onClick={(e) => { e.stopPropagation(); setI((v) => (v - 1 + total) % total); }}
-            className="absolute left-4 rounded-full bg-white/10 p-2 text-white hover:bg-white/20">
+            className="absolute left-4 rounded-full bg-on-accent/10 p-2 text-on-accent hover:bg-on-accent/20">
             <ChevronLeft size={22} />
           </button>
           <button type="button" aria-label="Próxima" onClick={(e) => { e.stopPropagation(); setI((v) => (v + 1) % total); }}
-            className="absolute right-4 rounded-full bg-white/10 p-2 text-white hover:bg-white/20">
+            className="absolute right-4 rounded-full bg-on-accent/10 p-2 text-on-accent hover:bg-on-accent/20">
             <ChevronRight size={22} />
           </button>
         </>
       )}
       <img src={urlArquivo(atual.url)} alt={atual.nome ?? ''} onClick={(e) => e.stopPropagation()}
         className="max-h-[88vh] max-w-full rounded-lg object-contain" />
-      {total > 1 && <p className="absolute bottom-4 text-xs text-white/70">{i + 1} / {total}</p>}
+      {total > 1 && <p className="absolute bottom-4 text-xs text-on-accent/70">{i + 1} / {total}</p>}
     </div>
   );
 };
@@ -92,7 +92,7 @@ export const GaleriaMidias: React.FC<{ midias: Midia[] }> = ({ midias }) => {
                 className={`h-full w-full object-cover ${visiveis.length === 1 ? 'max-h-[520px]' : ''}`}
               />
               {extra > 0 && idx === visiveis.length - 1 && (
-                <span className="absolute inset-0 flex items-center justify-center bg-black/60 text-2xl font-bold text-white">
+                <span className="absolute inset-0 flex items-center justify-center bg-black/60 text-2xl font-bold text-on-accent">
                   +{extra}
                 </span>
               )}

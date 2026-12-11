@@ -105,7 +105,15 @@ export const LandingPage: React.FC = () => {
   }, [vendasEad]);
 
   const c = conteudo;
-  const fundo = urlArquivo(c?.destaque.imagem?.url);
+  const fundos = (c?.destaque.imagens ?? []).map((i) => urlArquivo(i.url));
+  const [slide, setSlide] = useState(0);
+  const atual = fundos.length ? slide % fundos.length : 0;
+  // Troca a foto a cada 6 s; o timer recomeça quando o visitante escolhe uma foto pelos pontos.
+  useEffect(() => {
+    if (fundos.length < 2 || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return undefined;
+    const t = window.setTimeout(() => setSlide((atual + 1) % fundos.length), 6000);
+    return () => window.clearTimeout(t);
+  }, [atual, fundos.length]);
   const mostrarTurmas = vendasEad && (c?.turmas.mostrar ?? true);
   const mostrarNovidades = feedAtivo && !!c?.novidades?.mostrar;
   const mostrarSobre = !!c?.sobre.mostrar && !!c.sobre.texto.trim();
@@ -124,11 +132,24 @@ export const LandingPage: React.FC = () => {
       <CabecalhoPublico links={links} entrarHref="#entrar" />
 
       <section className="relative overflow-hidden">
-        {fundo && (
+        {fundos.length > 0 && (
           <>
-            <div className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `url(${JSON.stringify(fundo)})` }} aria-hidden="true" />
+            {fundos.map((url, i) => (
+              <div key={url} aria-hidden="true"
+                className={`absolute inset-0 bg-cover bg-center transition-opacity duration-1000 ${i === atual ? 'opacity-100' : 'opacity-0'}`}
+                style={{ backgroundImage: `url(${JSON.stringify(url)})` }} />
+            ))}
             {/* Escurece a foto para o texto e o cartão de login continuarem legíveis. */}
             <div className="absolute inset-0 bg-gradient-to-r from-slate-950/90 via-slate-950/70 to-slate-950/50" aria-hidden="true" />
+            {fundos.length > 1 && (
+              <div className="absolute inset-x-0 bottom-4 z-10 flex justify-center gap-2">
+                {fundos.map((url, i) => (
+                  <button key={url} type="button" onClick={() => setSlide(i)} aria-label={`Foto ${i + 1} de ${fundos.length}`}
+                    aria-current={i === atual}
+                    className={`h-2 rounded-full transition-all ${i === atual ? 'w-6 bg-nexus-yellow' : 'w-2 bg-slate-400/60 hover:bg-slate-300'}`} />
+                ))}
+              </div>
+            )}
           </>
         )}
         <div className="pointer-events-none absolute -left-40 top-0 h-[28rem] w-[28rem] rounded-full bg-blue-600/20 blur-3xl" />
