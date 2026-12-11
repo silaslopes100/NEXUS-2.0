@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { X, Loader2 } from 'lucide-react';
+import { TelefoneInput } from '@/components/forms/TelefoneInput';
 import { polosEscolasApi } from '@/features/polos_escolas/api';
 import { PaisSelect } from '@/components/forms/PaisSelect';
 import { rotuloCampoEndereco } from '@/lib/paises';
@@ -266,10 +267,10 @@ export const PoloEditModal: React.FC<PoloEditModalProps> = ({ polo, onClose, onS
               </div>
               <div>
                 <label className="mb-1 block text-sm font-medium text-slate-300">Telefone financeiro</label>
-                <input
-                  type="text"
+                <TelefoneInput
+                  formatado
                   value={fiscal.telefone_financeiro}
-                  onChange={(e) => setFiscal({ ...fiscal, telefone_financeiro: e.target.value })}
+                  onChange={(telefone_financeiro) => setFiscal({ ...fiscal, telefone_financeiro })}
                   className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white outline-none focus:border-blue-500"
                 />
               </div>

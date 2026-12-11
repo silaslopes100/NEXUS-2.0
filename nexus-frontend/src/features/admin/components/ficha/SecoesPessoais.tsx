@@ -3,7 +3,8 @@ import {
   CalendarDays, Clock, CreditCard, HeartPulse, Home, IdCard, Loader2, Mail, Phone, Smartphone, UserRound,
 } from 'lucide-react';
 import { PayloadSecao, adminApi } from '@/features/admin/api';
-import { formatCep, formatPhone, onlyDigits } from '@/features/alunos/profileSchema';
+import { formatCep, onlyDigits } from '@/features/alunos/profileSchema';
+import { TelefoneInput } from '@/components/forms/TelefoneInput';
 import { lookupAddressByCep } from '@/features/alunos/viacep';
 import { DocumentoFields } from '@/components/forms/DocumentoFields';
 import { PaisSelect } from '@/components/forms/PaisSelect';
@@ -50,8 +51,8 @@ const SecaoIdentificacao: React.FC<Props> = ({ ficha, aoSalvar, salvarSecao }) =
       aoEditar={() => {
         setF({
           nome: ficha.nome || '', sobrenome: ficha.sobrenome || '', email: ficha.email || '',
-          cpf: mascaraCpf(ficha.cpf || ''), telefone: formatPhone(ficha.telefone || ''),
-          celular: formatPhone(ficha.celular || ''),
+          cpf: mascaraCpf(ficha.cpf || ''), telefone: ficha.telefone || '',
+          celular: ficha.celular || '',
         });
         setDoc({
           doc_internacional_tipo: ficha.doc_internacional_tipo, doc_internacional_numero: ficha.doc_internacional_numero,
@@ -61,7 +62,7 @@ const SecaoIdentificacao: React.FC<Props> = ({ ficha, aoSalvar, salvarSecao }) =
       aoSalvar={aoSalvar && (async () => {
         await (salvarSecao || salvarPadrao(ficha.id))('identificacao', {
           nome: f.nome.trim(), sobrenome: f.sobrenome.trim(), email: f.email.trim(),
-          cpf: ouNull(onlyDigits(f.cpf)), telefone: ouNull(onlyDigits(f.telefone)), celular: ouNull(onlyDigits(f.celular)),
+          cpf: ouNull(onlyDigits(f.cpf)), telefone: ouNull(f.telefone), celular: ouNull(f.celular),
           ...docParaApi(doc),
         });
         aoSalvar('Identificação atualizada.');
@@ -93,12 +94,11 @@ const SecaoIdentificacao: React.FC<Props> = ({ ficha, aoSalvar, salvarSecao }) =
           <DocumentoFields className="sm:col-span-2" inputCls={inputCls} labelCls="block text-xs font-semibold text-slate-300 mb-1"
             cpf={f.cpf} onCpfChange={(cpf) => setF({ ...f, cpf })} doc={doc} onDocChange={setDoc} />
           <Campo label="Telefone">
-            <input className={inputCls} inputMode="tel" placeholder="(00) 0000-0000" value={f.telefone}
-              onChange={(e) => setF({ ...f, telefone: formatPhone(e.target.value) })} />
+            <TelefoneInput className={inputCls} placeholder="(00) 0000-0000" value={f.telefone}
+              onChange={(telefone) => setF({ ...f, telefone })} />
           </Campo>
           <Campo label="Celular">
-            <input className={inputCls} inputMode="tel" placeholder="(00) 00000-0000" value={f.celular}
-              onChange={(e) => setF({ ...f, celular: formatPhone(e.target.value) })} />
+            <TelefoneInput className={inputCls} value={f.celular} onChange={(celular) => setF({ ...f, celular })} />
           </Campo>
         </div>
       }
@@ -309,7 +309,7 @@ const SecaoContatoEmergencia: React.FC<Props> = ({ ficha, aoSalvar, salvarSecao 
   const d = ficha.dados;
   const novo = () => ({
     nome: d.contato_emergencia_nome || '', parentesco: d.contato_emergencia_parentesco || '',
-    telefone: formatPhone(d.contato_emergencia_telefone || ''),
+    telefone: d.contato_emergencia_telefone || '',
   });
   const [f, setF] = useState(novo);
   return (
@@ -320,7 +320,7 @@ const SecaoContatoEmergencia: React.FC<Props> = ({ ficha, aoSalvar, salvarSecao 
       aoSalvar={aoSalvar && (async () => {
         await (salvarSecao || salvarPadrao(ficha.id))('contato-emergencia', {
           contato_emergencia_nome: ouNull(f.nome), contato_emergencia_parentesco: ouNull(f.parentesco),
-          contato_emergencia_telefone: ouNull(onlyDigits(f.telefone)),
+          contato_emergencia_telefone: ouNull(f.telefone),
         });
         aoSalvar('Contato de emergência atualizado.');
       })}
@@ -345,8 +345,7 @@ const SecaoContatoEmergencia: React.FC<Props> = ({ ficha, aoSalvar, salvarSecao 
               onChange={(e) => setF({ ...f, parentesco: e.target.value })} />
           </Campo>
           <Campo label="Telefone">
-            <input className={inputCls} inputMode="tel" placeholder="(00) 00000-0000" value={f.telefone}
-              onChange={(e) => setF({ ...f, telefone: formatPhone(e.target.value) })} />
+            <TelefoneInput className={inputCls} value={f.telefone} onChange={(telefone) => setF({ ...f, telefone })} />
           </Campo>
         </div>
       }

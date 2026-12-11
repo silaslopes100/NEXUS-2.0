@@ -79,6 +79,20 @@ class FichaServiceMixin:
 
     # ---------- Auxiliares ----------
 
+    @staticmethod
+    def _resolver_unidade(polo_id: Optional[str], escola_id: Optional[str]) -> tuple:
+        """Confere se a escola existe e pertence ao polo; sem polo, usa o polo da escola."""
+        if not escola_id:
+            return polo_id, escola_id
+        from app.modules.polos_escolas.repository import get_polos_escolas_repository
+
+        escola = get_polos_escolas_repository().get_escola(escola_id)
+        if not escola:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Escola não encontrada")
+        if polo_id and escola.get("polo_id") and str(escola["polo_id"]) != str(polo_id):
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="A escola não pertence ao polo informado")
+        return polo_id or (str(escola["polo_id"]) if escola.get("polo_id") else None), escola_id
+
     def _auditar_secao(
         self, acao: str, user_id: str, antes: Dict[str, Any], depois: Dict[str, Any],
         actor_user_id: Optional[str], client_ip: Optional[str], entidade: str = "usuarios",
@@ -217,16 +231,7 @@ class FichaServiceMixin:
         self, user_id: str, dados: VinculoProfessorUpdate, actor_user_id: Optional[str], client_ip: Optional[str]
     ) -> UsuarioAdminResponse:
         professor = self._professor_do_usuario(user_id)
-        polo_id, escola_id = dados.polo_id, dados.escola_id
-        if escola_id:
-            from app.modules.polos_escolas.repository import get_polos_escolas_repository
-
-            escola = get_polos_escolas_repository().get_escola(escola_id)
-            if not escola:
-                raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Escola não encontrada")
-            if polo_id and escola.get("polo_id") and str(escola["polo_id"]) != str(polo_id):
-                raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="A escola não pertence ao polo informado")
-            polo_id = polo_id or (str(escola["polo_id"]) if escola.get("polo_id") else None)
+        polo_id, escola_id = self._resolver_unidade(dados.polo_id, dados.escola_id)
         novos = {
             "polo_id": polo_id, "escola_id": escola_id,
             "valor_hora_aula": dados.valor_hora_aula, "chave_pix": dados.chave_pix, "status": dados.status,

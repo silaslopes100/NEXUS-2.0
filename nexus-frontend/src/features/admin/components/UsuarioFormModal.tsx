@@ -17,6 +17,7 @@ import { adminApi } from '@/features/admin/api';
 import { polosEscolasApi } from '@/features/polos_escolas/api';
 import { EscolaExtra, UsuarioAdmin } from '@/types/admin';
 import { EscolasExtrasPicker } from '@/features/admin/components/EscolasExtrasPicker';
+import { TelefoneInput } from '@/components/forms/TelefoneInput';
 import { PoloItem, EscolaItem } from '@/types/polos';
 import { useModuloAtivo, usePerfilAtivoFn } from '@/stores/instalacaoStore';
 
@@ -160,6 +161,23 @@ export const UsuarioFormModal: React.FC<UsuarioFormModalProps> = ({
         if (!ativo) return;
         setFormData((prev) => ({ ...prev, escolas_extras: u.escolas_extras || [] }));
         setExtrasProntos(true);
+      })
+      .catch(() => undefined);
+    return () => {
+      ativo = false;
+    };
+  }, [open, editingUser]);
+
+  // Aluno sem unidade em `usuarios` (importado/criado por outro módulo): parte do vínculo da matrícula,
+  // senão salvar o formulário vazio apagaria o polo/escola do aluno.
+  useEffect(() => {
+    if (!open || !editingUser || editingUser.perfil_nome !== 'aluno' || editingUser.polo_id || editingUser.escola_id) return;
+    let ativo = true;
+    adminApi
+      .getUsuarioFicha(editingUser.id)
+      .then((f) => {
+        if (!ativo || !f.aluno) return;
+        setFormData((prev) => ({ ...prev, polo_id: f.aluno?.polo_id || '', escola_id: f.aluno?.escola_id || '' }));
       })
       .catch(() => undefined);
     return () => {
@@ -370,22 +388,19 @@ export const UsuarioFormModal: React.FC<UsuarioFormModalProps> = ({
                 />
                 <div className="space-y-1">
                   <label className="text-xs font-semibold text-slate-300">Telefone</label>
-                  <input
-                    type="tel"
+                  <TelefoneInput
                     value={formData.telefone}
-                    onChange={(e) => setFormData({ ...formData, telefone: e.target.value })}
+                    onChange={(telefone) => setFormData({ ...formData, telefone })}
                     className={inputCls}
                     placeholder="(00) 0000-0000"
                   />
                 </div>
                 <div className="space-y-1">
                   <label className="text-xs font-semibold text-slate-300">Celular</label>
-                  <input
-                    type="tel"
+                  <TelefoneInput
                     value={formData.celular}
-                    onChange={(e) => setFormData({ ...formData, celular: e.target.value })}
+                    onChange={(celular) => setFormData({ ...formData, celular })}
                     className={inputCls}
-                    placeholder="(00) 00000-0000"
                   />
                 </div>
               </div>

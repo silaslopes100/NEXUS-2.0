@@ -632,6 +632,7 @@ class AdminService(FichaServiceMixin):
                     detail=f"Perfil '{dados.perfil_nome}' não encontrado no sistema",
                 )
         self._exigir_perfil_contratado(perfil_id)
+        dados.polo_id, dados.escola_id = self._resolver_unidade(dados.polo_id or None, dados.escola_id or None)
 
         # 4. Gera hash Argon2id da senha inicial
         senha_hash = hash_password(dados.senha)
@@ -728,6 +729,9 @@ class AdminService(FichaServiceMixin):
         if perfil_id:
             self._exigir_perfil_contratado(perfil_id)
 
+        if dados.escola_id:
+            dados.polo_id, dados.escola_id = self._resolver_unidade(dados.polo_id or None, dados.escola_id)
+
         update_dict: Dict[str, Any] = {}
         if dados.nome is not None:
             update_dict["nome"] = dados.nome.strip()
@@ -789,6 +793,19 @@ class AdminService(FichaServiceMixin):
             ip=client_ip,
         )
 
+        unidade_mudou = any(
+            k in update_dict and str(update_dict[k] or "") != str(old_user.get(k) or "")
+            for k in ("polo_id", "escola_id")
+        )
+        if unidade_mudou:
+            self._sincronizar_vinculo_aluno(
+                user_id,
+                update_dict.get("perfil_id", old_user.get("perfil_id")),
+                update_dict.get("polo_id", old_user.get("polo_id")),
+                update_dict.get("escola_id", old_user.get("escola_id")),
+                actor_user_id,
+                client_ip,
+            )
         if "perfil_id" in update_dict:
             self._sincronizar_corpo_docente(
                 user_id,
@@ -815,6 +832,34 @@ class AdminService(FichaServiceMixin):
                 user_id, update_dict.get("perfil_id", old_user.get("perfil_id")), escolas, actor_user_id, client_ip
             )
         return self.get_usuario(user_id)
+
+    def _sincronizar_vinculo_aluno(
+        self,
+        user_id: str,
+        perfil_id: Optional[str],
+        polo_id: Optional[str],
+        escola_id: Optional[str],
+        actor_user_id: Optional[str],
+        client_ip: Optional[str],
+    ) -> None:
+        """Aluno: a unidade editada em Usuários vale também para o registro em `alunos` (o que a ficha lê)."""
+        perfil = self.repo.get_perfil_by_id(str(perfil_id)) if perfil_id else None
+        if not perfil or str(perfil.get("nome") or "").lower() != "aluno":
+            return
+        aluno = self.repo.get_aluno_by_usuario_id(user_id)
+        if not aluno:
+            self._garantir_matricula(user_id, perfil_id, polo_id, escola_id, actor_user_id, client_ip)
+            return
+        novos = {
+            "polo_id": str(polo_id) if polo_id else None,
+            "escola_id": str(escola_id) if escola_id else None,
+        }
+        antes = {k: (str(aluno.get(k)) if aluno.get(k) else None) for k in novos}
+        if self._auditar_secao(
+            "aluno_vinculo_atualizado", user_id, antes, novos, actor_user_id, client_ip,
+            entidade="alunos", entidade_id=str(aluno["id"]),
+        ):
+            self.repo.update_aluno_campos(str(aluno["id"]), novos)
 
     def _garantir_matricula(
         self,

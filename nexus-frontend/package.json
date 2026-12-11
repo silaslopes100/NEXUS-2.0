@@ -28,6 +28,7 @@
     "@vercel/blob": "2.8.2",
     "axios": "^1.7.9",
     "clsx": "^2.1.1",
+    "libphonenumber-js": "^1.13.18",
     "dompurify": "^3.2.4",
     "lucide-react": "^0.469.0",
     "pdfjs-dist": "4.10.38",

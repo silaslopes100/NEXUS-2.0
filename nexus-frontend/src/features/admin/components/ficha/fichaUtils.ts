@@ -1,3 +1,4 @@
+import { parsePhoneNumberFromString } from 'libphonenumber-js';
 /** Formatação e rótulos da ficha cadastral do usuário. */
 
 export function formatarData(iso?: string | null, comHora = false): string {
@@ -30,6 +31,7 @@ export function mensagemErro(error: unknown, fallback: string): string {
 
 export function formatarTelefone(value?: string | null): string {
   if (!value) return '—';
+  if (value.startsWith('+')) return parsePhoneNumberFromString(value)?.formatInternational() ?? value;
   const digits = value.replace(/\D/g, '');
   if (digits.length === 11) return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7)}`;
   if (digits.length === 10) return `(${digits.slice(0, 2)}) ${digits.slice(2, 6)}-${digits.slice(6)}`;
