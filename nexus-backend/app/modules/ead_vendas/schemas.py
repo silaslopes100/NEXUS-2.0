@@ -4,7 +4,7 @@ from __future__ import annotations
 from datetime import date, datetime
 from typing import List, Literal, Optional
 
-from pydantic import BaseModel, EmailStr, Field, field_validator
+from pydantic import BaseModel, EmailStr, Field, field_validator, model_validator
 
 from app.core.documentos import DocumentoInternacional, documento_valido, normalizar_documento
 
@@ -12,6 +12,15 @@ from app.core.documentos import DocumentoInternacional, documento_valido, normal
 # "bolsa" = bolsista com a disciplina liberada sem custo; "encerrada" = bolsista com o prazo vencido.
 EstadoDisciplina = Literal["disponivel", "aguardando", "em_breve", "pendente", "comprada", "concluida", "recompra",
                            "bolsa", "encerrada"]
+# Estado do curso livre (preço único) na loja: "comprado" libera todas as disciplinas.
+EstadoCurso = Literal["disponivel", "em_breve", "pendente", "comprado"]
+ModoVendaCurso = Literal["curso", "disciplina"]
+
+
+def _um_dos_dois(dados: BaseModel, a: str, b: str) -> BaseModel:
+    if bool(getattr(dados, a)) == bool(getattr(dados, b)):
+        raise ValueError(f"Informe {a} ou {b} (só um dos dois).")
+    return dados
 
 
 # ---------------------------------------------------------------------------
@@ -54,8 +63,38 @@ class TurmaVitrineDetalheOut(TurmaVitrineOut):
     disciplinas: List[DisciplinaVitrineOut] = Field(default_factory=list)
 
 
+class CursoLivreVitrineOut(BaseModel):
+    """Curso livre à venda sem turma.
+
+    curso: o preço único (valor_ead) libera todas as disciplinas;
+    disciplina: cada uma é comprada à parte (a partir de valor_minimo) e abre ao concluir a anterior.
+    """
+    id: str
+    nome: str
+    descricao: Optional[str] = None
+    carga_horaria_total: Optional[int] = None
+    total_disciplinas: int = 0
+    modo_venda: ModoVendaCurso = "curso"
+    valor_ead: Optional[float] = None
+    valor_minimo: Optional[float] = None
+
+
+class DisciplinaCursoLivreOut(BaseModel):
+    id: str
+    nome: str
+    carga_horaria: int = 0
+    total_aulas: int = 0
+    valor_ead: Optional[float] = None  # só no modo disciplina
+
+
+class CursoLivreDetalheOut(CursoLivreVitrineOut):
+    disciplinas: List[DisciplinaCursoLivreOut] = Field(default_factory=list)
+
+
 class InscricaoIn(DocumentoInternacional):
-    turma_id: str
+    # Inscrição numa Turma EAD ou num curso livre (exatamente um dos dois).
+    turma_id: Optional[str] = None
+    curso_id: Optional[str] = None
     nome: str = Field(min_length=2, max_length=120)
     sobrenome: str = Field(min_length=1, max_length=160)
     email: EmailStr
@@ -65,6 +104,10 @@ class InscricaoIn(DocumentoInternacional):
     senha: str = Field(min_length=8, max_length=128)
     aceite_termos: bool
     site: Optional[str] = Field(default=None, max_length=200)  # honeypot: humanos deixam vazio
+
+    @model_validator(mode="after")
+    def _turma_ou_curso(self):
+        return _um_dos_dois(self, "turma_id", "curso_id")
 
 
 # ---------------------------------------------------------------------------
@@ -123,16 +166,26 @@ class TurmaLojaOut(BaseModel):
     disciplinas: List[DisciplinaLojaOut] = Field(default_factory=list)
 
 
+class CursoLivreLojaOut(CursoLivreVitrineOut):
+    estado: EstadoCurso
+    pedido_id: Optional[str] = None  # pagamento em aberto
+    disciplinas: List[DisciplinaLojaOut] = Field(default_factory=list)  # só no modo disciplina
+
+
 class LojaOut(BaseModel):
     nome: str
     turmas: List[TurmaLojaOut] = Field(default_factory=list)
     outras_turmas: List[TurmaVitrineOut] = Field(default_factory=list)
+    cursos_livres: List[CursoLivreLojaOut] = Field(default_factory=list)  # os do aluno
+    outros_cursos_livres: List[CursoLivreVitrineOut] = Field(default_factory=list)  # à venda
     endereco: EnderecoOut = Field(default_factory=EnderecoOut)
     tem_cpf: bool = True  # False: o checkout pede um responsável pelo pagamento
 
 
 class CheckoutIn(BaseModel):
-    disciplina_id: str
+    # Compra de uma disciplina (da turma) ou de um curso livre inteiro (exatamente um dos dois).
+    disciplina_id: Optional[str] = None
+    curso_id: Optional[str] = None
     turma_id: Optional[str] = None
     com_livro: bool = False
     meio: Literal["PIX", "BOLETO"] = "PIX"
@@ -140,6 +193,10 @@ class CheckoutIn(BaseModel):
     # Aluno sem CPF (estrangeiro): quem paga informa CPF/CNPJ. Usado só na cobrança, não é salvo.
     responsavel_pagamento: Optional["ResponsavelPagamentoIn"] = None
     cupom: Optional[str] = Field(default=None, max_length=40)
+
+    @model_validator(mode="after")
+    def _disciplina_ou_curso(self):
+        return _um_dos_dois(self, "disciplina_id", "curso_id")
 
 
 class ResponsavelPagamentoIn(BaseModel):
@@ -161,9 +218,14 @@ CheckoutIn.model_rebuild()
 
 class CupomLojaIn(BaseModel):
     codigo: str = Field(min_length=1, max_length=40)
-    disciplina_id: str
+    disciplina_id: Optional[str] = None
+    curso_id: Optional[str] = None
     turma_id: Optional[str] = None
     com_livro: bool = False
+
+    @model_validator(mode="after")
+    def _disciplina_ou_curso(self):
+        return _um_dos_dois(self, "disciplina_id", "curso_id")
 
 
 class CupomLojaOut(BaseModel):

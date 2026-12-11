@@ -70,7 +70,8 @@ async def test_create_course_updates_multiple_disciplines_in_same_transaction(mo
     assert insert_sql.startswith("\n            INSERT INTO cursos")
     assert "UPDATE disciplinas" in update_sql
     assert update_params == (course["id"], [str(item) for item in discipline_ids])
-    assert len(insert_params) == 8
+    assert len(insert_params) == 10  # inclui o preço e o modo de venda do curso livre
+    assert insert_params[-1] == "curso"
     assert context.committed
     assert not context.rolled_back
 
@@ -375,7 +376,7 @@ async def test_create_course_without_calendar(monkeypatch):
     course = await cursos_disciplinas.create_curso(payload)
 
     assert course["calendario_id"] is None
-    assert cursor.executions[0][1][-1] is None
+    assert cursor.executions[0][1][7] is None  # calendario_id
 
 
 @pytest.mark.asyncio

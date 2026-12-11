@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import logging
 from datetime import date, datetime, timedelta, timezone
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from fastapi import HTTPException, status
 
@@ -28,6 +28,10 @@ from app.modules.ead_vendas.schemas import (
     CheckoutIn,
     CupomLojaIn,
     CupomLojaOut,
+    CursoLivreDetalheOut,
+    CursoLivreLojaOut,
+    CursoLivreVitrineOut,
+    DisciplinaCursoLivreOut,
     ResponsavelPagamentoIn,
     DisciplinaLojaOut,
     DisciplinaVitrineOut,
@@ -86,6 +90,48 @@ def _turma_vitrine(t: Dict[str, Any]) -> TurmaVitrineOut:
     return TurmaVitrineOut(**dados)
 
 
+def _curso_vitrine(c: Dict[str, Any]) -> CursoLivreVitrineOut:
+    por_curso = c.get("modo_venda_ead", "curso") == "curso"
+    return CursoLivreVitrineOut(
+        id=c["id"], nome=c["nome"], descricao=c.get("descricao"), carga_horaria_total=c.get("carga_horaria_total"),
+        total_disciplinas=int(c.get("total_disciplinas") or 0), modo_venda="curso" if por_curso else "disciplina",
+        valor_ead=float(c["valor_ead"]) if por_curso else None,
+        valor_minimo=None if por_curso or c.get("valor_minimo") is None else float(c["valor_minimo"]),
+    )
+
+
+def linhas_por_conclusao(disciplinas: List[Dict[str, Any]], conclusoes: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
+    """Curso livre vendido por disciplina: sem calendário nem prazo; cada uma abre quando a anterior é concluída."""
+    linhas: Dict[str, Dict[str, Any]] = {}
+    anterior_concluida = True
+    for d in disciplinas:
+        concluida = d["id"] in conclusoes
+        linhas[d["id"]] = {"situacao": "concluida" if concluida else "liberada" if anterior_concluida else "aguardando"}
+        anterior_concluida = concluida
+    return linhas
+
+
+def _paga(compra: Optional[Dict[str, Any]]) -> bool:
+    return bool(compra and (compra.get("liberada_em") or (compra.get("status_pagamento") or "").strip().lower() in _PAGOS))
+
+
+def estado_curso(disciplinas: List[Dict[str, Any]], compras: Dict[str, Dict[str, Any]]) -> Tuple[str, Optional[str]]:
+    """(estado, pedido em aberto) do curso livre pelas compras das disciplinas.
+
+    shortcut: "comprado" = alguma disciplina paga; disciplina incluída no curso depois da compra não abre
+    sozinha (o admin libera pela ficha do aluno). Upgrade: liberar no AVA por compra do curso.
+    """
+    das_disciplinas = [compras.get(d["id"]) for d in disciplinas]
+    if any(_paga(c) for c in das_disciplinas):
+        return "comprado", None
+    for c in das_disciplinas:
+        if c and c.get("status_pagamento") == "pendente" and c.get("pagamento_status") == "pendente":
+            return "pendente", c.get("pedido_id")
+    if not any(d.get("publicado") and int(d.get("total_aulas") or 0) for d in disciplinas):
+        return "em_breve", None
+    return "disponivel", None
+
+
 class VendasEadService:
     def __init__(self, repo: PostgresVendasEadRepository) -> None:
         self.repo = repo
@@ -130,6 +176,24 @@ class VendasEadService:
         base = _turma_vitrine(t)
         return TurmaVitrineDetalheOut(**base.model_dump(), liberacao=regras.ead_liberacao, disciplinas=disciplinas)
 
+    def cursos_livres(self) -> List[CursoLivreVitrineOut]:
+        return [_curso_vitrine(c) for c in self.repo.cursos_livres_abertos()]
+
+    def _curso_aberto(self, curso_id: str) -> Dict[str, Any]:
+        c = self.repo.curso_livre(curso_id)
+        if not c:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Curso livre não encontrado ou fora de venda.")
+        return c
+
+    def curso_livre(self, curso_id: str) -> CursoLivreDetalheOut:
+        c = self._curso_aberto(curso_id)
+        por_disciplina = c.get("modo_venda_ead") == "disciplina"
+        disciplinas = [DisciplinaCursoLivreOut(id=d["id"], nome=d["nome"], carga_horaria=int(d.get("carga_horaria") or 0),
+                                               total_aulas=int(d.get("total_aulas") or 0),
+                                               valor_ead=float(d["valor_ead"]) if por_disciplina else None)
+                       for d in self.repo.disciplinas_venda(c["id"])]
+        return CursoLivreDetalheOut(**_curso_vitrine(c).model_dump(), disciplinas=disciplinas)
+
     # ------------------------------------------------------------------ inscrição pública
 
     def inscrever(self, dados: InscricaoIn, ip: Optional[str]) -> LoginResponse:
@@ -147,9 +211,16 @@ class VendasEadService:
         if self.repo.email_em_uso(email) or (cpf and self.repo.cpf_em_uso(cpf)):
             raise HTTPException(status.HTTP_409_CONFLICT,
                                 detail=f"Você já tem cadastro no {marca().nome_curto}. Entre com o seu e-mail e senha para se matricular.")
-        turma = self._turma_aberta(dados.turma_id)
-        if _vagas_restantes(turma) == 0:
-            raise HTTPException(status.HTTP_409_CONFLICT, detail="As vagas desta turma esgotaram.")
+        if dados.curso_id:  # curso livre: matrícula no curso, sem turma nem vagas
+            alvo = self._curso_aberto(dados.curso_id)
+            destino = {"curso_id": alvo["id"]}
+            rotulo = f"Curso livre: {alvo['nome']}"
+        else:
+            alvo = self._turma_aberta(dados.turma_id)
+            if _vagas_restantes(alvo) == 0:
+                raise HTTPException(status.HTTP_409_CONFLICT, detail="As vagas desta turma esgotaram.")
+            destino = {"turma_id": alvo["id"]}
+            rotulo = f"Turma: {alvo['nome']}"
         perfil_id = self.repo.perfil_aluno_id()
         if not perfil_id:
             raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, detail="Inscrições indisponíveis no momento.")
@@ -159,7 +230,7 @@ class VendasEadService:
                 **dados.campos_doc(),
                 "celular": limpar_telefone(dados.celular), "data_nascimento": dados.data_nascimento,
                 "senha_hash": hash_password(dados.senha), "perfil_id": perfil_id,
-            }, turma["id"])
+            }, **destino)
         except TurmaLotada:
             raise HTTPException(status.HTTP_409_CONFLICT, detail="As vagas desta turma esgotaram.")
         except LookupError as exc:
@@ -167,9 +238,9 @@ class VendasEadService:
         auth_repo = get_auth_repository()
         auth_repo.record_audit_log(usuario_id=criado["usuario_id"], acao="inscricao_ead", entidade="alunos",
                                    entidade_id=criado["aluno_id"],
-                                   dados_depois={"turma_id": turma["id"], "turma": turma["nome"]}, ip=ip)
+                                   dados_depois={**destino, "destino": rotulo}, ip=ip)
         notificar_perfil("admin", titulo=f"Nova inscrição EAD: {dados.nome.strip()} {dados.sobrenome.strip()}",
-                         mensagem=f"Turma: {turma['nome']}", link="/admin/ead/matriculas", evento="ead_inscricao")
+                         mensagem=rotulo, link="/admin/ead/matriculas", evento="ead_inscricao")
         usuario = auth_repo.get_user_by_email(email)
         if not usuario:  # não deveria acontecer
             raise HTTPException(status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Inscrição feita; entre com o seu e-mail.")
@@ -184,6 +255,17 @@ class VendasEadService:
             raise HTTPException(status.HTTP_409_CONFLICT, detail="Você já está nesta turma.")
         except TurmaLotada:
             raise HTTPException(status.HTTP_409_CONFLICT, detail="As vagas desta turma esgotaram.")
+        except LookupError as exc:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, detail=str(exc))
+        return self.loja(ctx)
+
+    def entrar_no_curso(self, ctx: Dict[str, Any], curso_id: str) -> LojaOut:
+        """Aluno já cadastrado entra num curso livre (no preço único, a compra também matricula)."""
+        curso = self._curso_aberto(curso_id)
+        try:
+            self.repo.inscrever_no_curso(ctx["aluno"]["id"], curso["id"])
+        except JaInscrito:
+            pass  # já está no curso: só devolve a loja
         except LookupError as exc:
             raise HTTPException(status.HTTP_404_NOT_FOUND, detail=str(exc))
         return self.loja(ctx)
@@ -228,14 +310,46 @@ class VendasEadService:
             return {**saida, "estado": "em_breve"}
         return {**saida, "estado": "disponivel"}
 
+    def _compras(self, aluno_id: str) -> Dict[str, Dict[str, Any]]:
+        """Compra que vale para cada disciplina do aluno."""
+        compras: Dict[str, Dict[str, Any]] = {}
+        for c in self.repo.compras_do_aluno(aluno_id):  # já vem da mais relevante para a menos
+            compras.setdefault(c["disciplina_id"], c)
+        return compras
+
+    @staticmethod
+    def _disciplina_loja(d: Dict[str, Any], estado: Dict[str, Any]) -> DisciplinaLojaOut:
+        return DisciplinaLojaOut(
+            id=d["id"], nome=d["nome"], semestre=d.get("semestre"), carga_horaria=int(d.get("carga_horaria") or 0),
+            capa_url=d.get("capa_url"), descricao=d.get("descricao_ava"), total_aulas=int(d.get("total_aulas") or 0),
+            valor_ead=float(d["valor_ead"]), livro_disponivel=bool(d["livro_disponivel"]),
+            valor_livro_ead=float(d["valor_livro_ead"]), **estado,
+        )
+
+    def _cursos_loja(self, aluno_id: str) -> List[CursoLivreLojaOut]:
+        compras = self._compras(aluno_id)
+        hoje = _hoje()
+        saida = []
+        for c in self.repo.cursos_livres_do_aluno(aluno_id):
+            disciplinas = self.repo.disciplinas_venda(c["id"])
+            estado, pedido_id = estado_curso(disciplinas, compras)
+            itens = []
+            if c.get("modo_venda_ead") == "disciplina":
+                conclusoes = {d_id: dt for (_, d_id), dt in
+                              self.carga.conclusoes_ava([aluno_id], [d["id"] for d in disciplinas]).items()}
+                linhas = linhas_por_conclusao(disciplinas, conclusoes)
+                itens = [self._disciplina_loja(d, self._estado(d, linhas[d["id"]], compras.get(d["id"]), "alertar", hoje))
+                         for d in disciplinas]
+            saida.append(CursoLivreLojaOut(**_curso_vitrine(c).model_dump(), estado=estado, pedido_id=pedido_id,
+                                           disciplinas=itens))
+        return saida
+
     def _turmas_loja(self, aluno_id: str) -> List[TurmaLojaOut]:
         hoje = _hoje()
         turmas = self.repo.turmas_do_aluno(aluno_id)
         if not turmas:
             return []
-        compras: Dict[str, Dict[str, Any]] = {}
-        for c in self.repo.compras_do_aluno(aluno_id):  # já vem da mais relevante para a menos
-            compras.setdefault(c["disciplina_id"], c)
+        compras = self._compras(aluno_id)
         saida = []
         for t in turmas:
             disciplinas = self.repo.disciplinas_venda(t["curso_id"])
@@ -243,16 +357,9 @@ class VendasEadService:
                           self.carga.conclusoes_ava([aluno_id], [d["id"] for d in disciplinas]).items()}
             inicio = CargaHorariaService._inicio_aluno(t.get("data_inicio"), t.get("data_matricula"))
             crono, regras = self._cronograma(t["id"], t["curso_id"], inicio, conclusoes, hoje)
-            itens = []
-            for d in disciplinas:
-                estado = self._estado(d, crono.get(d["id"], {}), compras.get(d["id"]), regras.ead_ao_vencer, hoje,
-                                      bolsista=bool(t.get("bolsista")))
-                itens.append(DisciplinaLojaOut(
-                    id=d["id"], nome=d["nome"], semestre=d.get("semestre"), carga_horaria=int(d.get("carga_horaria") or 0),
-                    capa_url=d.get("capa_url"), descricao=d.get("descricao_ava"), total_aulas=int(d.get("total_aulas") or 0),
-                    valor_ead=float(d["valor_ead"]), livro_disponivel=bool(d["livro_disponivel"]),
-                    valor_livro_ead=float(d["valor_livro_ead"]), **estado,
-                ))
+            itens = [self._disciplina_loja(d, self._estado(d, crono.get(d["id"], {}), compras.get(d["id"]),
+                                                           regras.ead_ao_vencer, hoje, bolsista=bool(t.get("bolsista"))))
+                     for d in disciplinas]
             saida.append(TurmaLojaOut(id=t["id"], bolsista=bool(t.get("bolsista")), nome=t["nome"], codigo=t.get("codigo"), curso_id=t["curso_id"],
                                       curso_nome=t["curso_nome"], data_inicio=t.get("data_inicio"),
                                       data_fim=t.get("data_fim"), disciplinas=itens))
@@ -262,24 +369,35 @@ class VendasEadService:
         aluno_id = ctx["aluno"]["id"]
         turmas = self._turmas_loja(aluno_id)
         minhas = {t.id for t in turmas}
+        cursos = self._cursos_loja(aluno_id)
+        meus_cursos = {c.id for c in cursos}
         dados = self.repo.dados_aluno(aluno_id) or {}
         return LojaOut(
             nome=ctx["user"].nome,
             turmas=turmas,
             outras_turmas=[t for t in self.vitrine() if t.id not in minhas],
+            cursos_livres=cursos,
+            outros_cursos_livres=[c for c in self.cursos_livres() if c.id not in meus_cursos],
             endereco=EnderecoOut(**{c: dados.get(c) for c in _CAMPOS_ENDERECO}, pais=dados.get("pais") or "BR"),
             tem_cpf=cpf_valido(normalizar_cpf(dados.get("cpf") or "")),
         )
 
     # ------------------------------------------------------------------ checkout
 
-    def _localizar(self, aluno_id: str, disciplina_id: str, turma_id: Optional[str]) -> tuple[TurmaLojaOut, DisciplinaLojaOut]:
+    def _localizar(self, aluno_id: str, disciplina_id: str,
+                   turma_id: Optional[str]) -> Tuple[str, Optional[str], DisciplinaLojaOut]:
+        """(rótulo, turma_id, disciplina): da turma do aluno ou, sem turma_id, de um curso livre por disciplina."""
         for t in self._turmas_loja(aluno_id):
             if turma_id and t.id != turma_id:
                 continue
             for d in t.disciplinas:
                 if d.id == disciplina_id:
-                    return t, d
+                    return t.nome, t.id, d
+        if not turma_id:
+            for c in self._cursos_loja(aluno_id):
+                for d in c.disciplinas:
+                    if d.id == disciplina_id:
+                        return f"Curso livre {c.nome}", None, d
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Disciplina não encontrada nas suas turmas EAD.")
 
     def _pagador(self, dados: Dict[str, Any], endereco: Dict[str, Any],
@@ -337,22 +455,98 @@ class VendasEadService:
         cupom_id, desconto = aplicar_cupom(codigo, aluno_id, bruto, hoje_local())
         return bruto, cupom_id, desconto
 
+    @staticmethod
+    def _itens_curso(curso: Dict[str, Any]) -> List[Dict[str, Any]]:
+        valor = regras_pedido.arredondar(curso["valor_ead"])
+        return [{"produto_id": None, "disciplina_id": None, "descricao": f"Curso livre — {curso['nome']}",
+                 "quantidade": 1, "valor_unitario": valor, "valor_total": valor}]
+
+    def _curso_preco_unico(self, curso_id: str) -> Dict[str, Any]:
+        curso = self._curso_aberto(curso_id)
+        if curso.get("modo_venda_ead") != "curso":
+            raise HTTPException(status.HTTP_409_CONFLICT, detail="Este curso é vendido por disciplina.")
+        return curso
+
     def simular_cupom(self, ctx: Dict[str, Any], dados: CupomLojaIn) -> CupomLojaOut:
         """Prévia do desconto no checkout (nada é gravado)."""
-        _, d = self._localizar(ctx["aluno"]["id"], dados.disciplina_id, dados.turma_id)
-        bruto, _, desconto = self._cupom(dados.codigo, ctx["aluno"]["id"], self._itens(d, dados.com_livro))
+        if dados.curso_id:
+            itens = self._itens_curso(self._curso_preco_unico(dados.curso_id))
+        else:
+            _, _, d = self._localizar(ctx["aluno"]["id"], dados.disciplina_id, dados.turma_id)
+            itens = self._itens(d, dados.com_livro)
+        bruto, _, desconto = self._cupom(dados.codigo, ctx["aluno"]["id"], itens)
         return CupomLojaOut(codigo=dados.codigo.strip().upper(), valor_bruto=float(bruto), desconto=float(desconto),
                             valor_total=float(bruto - desconto))
 
-    def checkout(self, ctx: Dict[str, Any], dados: CheckoutIn) -> PedidoAlunoOut:
+    def _gerar_pedido(self, ctx: Dict[str, Any], dados: CheckoutIn, pagador: Pagador, itens: List[Dict[str, Any]],
+                      tipo: str, observacao: str, entrega: Dict[str, Any],
+                      criar_compras: Callable[[str, float], None]) -> PedidoAlunoOut:
+        """Cupom, pedido, compras e cobrança; se a cobrança falha, o pedido é cancelado."""
         user: UserResponse = ctx["user"]
         aluno_id = ctx["aluno"]["id"]
-        turma, d = self._localizar(aluno_id, dados.disciplina_id, dados.turma_id)
+        bruto, cupom_id, desconto = self._cupom(dados.cupom, aluno_id, itens)
+        bruto, desconto, total = regras_pedido.calcular_totais([(i["valor_unitario"], i["quantidade"]) for i in itens],
+                                                               desconto)
+        pedido_id = self.fin_repo.create_pedido({
+            "tipo": tipo, "polo_id": None, "escola_id": None, "aluno_id": aluno_id, "solicitante_id": user.id,
+            "status": "aguardando_pagamento", "valor_bruto": bruto, "desconto": desconto, "valor_total": total,
+            "cupom_id": cupom_id, "observacao": observacao, **entrega,
+        }, itens, user.id)
+        criar_compras(pedido_id, float(total))
+        try:
+            CobrancaService(self.fin_repo).gerar_cobranca_aluno(pedido_id, dados.meio, pagador, aluno_id)
+        except HTTPException:
+            self._cancelar_pedido(pedido_id, "Falha ao gerar a cobrança")
+            raise
+        return self.pedido(ctx, pedido_id)
+
+    def _checkout_curso(self, ctx: Dict[str, Any], dados: CheckoutIn) -> PedidoAlunoOut:
+        """Curso livre: preço único, uma compra por disciplina no mesmo pedido, sem livro físico."""
+        aluno_id = ctx["aluno"]["id"]
+        if dados.com_livro:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Curso livre não tem livro físico.")
+        curso = self._curso_preco_unico(dados.curso_id)
+        try:
+            self.repo.inscrever_no_curso(aluno_id, curso["id"])
+        except JaInscrito:
+            pass  # já matriculado: segue para a compra
+        except LookupError as exc:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, detail=str(exc))
+        disciplinas = self.repo.disciplinas_venda(curso["id"])
+        estado, _ = estado_curso(disciplinas, self._compras(aluno_id))
+        mensagens = {
+            "pendente": "Já existe um pagamento em aberto para este curso.",
+            "comprado": "Você já comprou este curso.",
+            "em_breve": "O conteúdo deste curso ainda não foi publicado. Ele fica à venda assim que for.",
+        }
+        if estado != "disponivel":
+            raise HTTPException(status.HTTP_409_CONFLICT, detail=mensagens.get(estado, "Curso indisponível."))
+
+        cadastro = self.repo.dados_aluno(aluno_id) or {}
+        endereco = {c: cadastro.get(c) for c in (*_CAMPOS_ENDERECO, "pais")}
+        pagador = self._pagador(cadastro, endereco, dados.responsavel_pagamento)
+        # Cobranças antigas vencidas/canceladas das disciplinas do curso saem do caminho.
+        antigos = {p for d in disciplinas for p in self.repo.cancelar_compras_abertas(aluno_id, d["id"])}
+        for antigo in antigos:
+            self._cancelar_pedido(antigo, "Substituído por nova compra")
+
+        ids = [d["id"] for d in disciplinas]
+        return self._gerar_pedido(
+            ctx, dados, pagador, self._itens_curso(curso), "ead", f"Aluno EAD · Curso livre {curso['nome']}", {},
+            lambda pedido_id, total: self.repo.criar_compras_curso(aluno_id, pedido_id, ids, total),
+        )
+
+    def checkout(self, ctx: Dict[str, Any], dados: CheckoutIn) -> PedidoAlunoOut:
+        if dados.curso_id:
+            return self._checkout_curso(ctx, dados)
+        aluno_id = ctx["aluno"]["id"]
+        rotulo, turma_id, d = self._localizar(aluno_id, dados.disciplina_id, dados.turma_id)
         mensagens = {
             "pendente": "Já existe um pagamento em aberto para esta disciplina.",
             "comprada": "Você já comprou esta disciplina.",
             "concluida": "Você já concluiu esta disciplina.",
-            "aguardando": "Esta disciplina ainda não foi liberada pelo calendário da sua turma.",
+            "aguardando": "Esta disciplina ainda não foi liberada pelo calendário da sua turma." if turma_id
+                          else "Conclua a disciplina anterior para liberar esta.",
             "em_breve": "O conteúdo desta disciplina ainda não foi publicado. Ela fica à venda assim que for.",
             "bolsa": "Você é bolsista: esta disciplina já está liberada sem custo.",
             "encerrada": "O prazo desta disciplina terminou. Fale com a secretaria para reabrir.",
@@ -379,28 +573,17 @@ class VendasEadService:
         for antigo in self.repo.cancelar_compras_abertas(aluno_id, d.id):
             self._cancelar_pedido(antigo, "Substituído por nova compra")
 
-        tipo = "ead_livro" if dados.com_livro else "ead"
-        itens = self._itens(d, dados.com_livro)
-        bruto, cupom_id, desconto = self._cupom(dados.cupom, aluno_id, itens)
-        bruto, desconto, total = regras_pedido.calcular_totais([(i["valor_unitario"], i["quantidade"]) for i in itens],
-                                                               desconto)
         entrega = {f"entrega_{c}": endereco.get(c) for c in _CAMPOS_ENDERECO} if dados.com_livro else {}
         if dados.com_livro:
             entrega["entrega_nome"] = pagador.nome
             entrega["entrega_telefone"] = pagador.telefone
-        pedido_id = self.fin_repo.create_pedido({
-            "tipo": tipo, "polo_id": None, "escola_id": None, "aluno_id": aluno_id, "solicitante_id": user.id,
-            "status": "aguardando_pagamento", "valor_bruto": bruto, "desconto": desconto, "valor_total": total,
-            "cupom_id": cupom_id, "observacao": f"Aluno EAD · {turma.nome}", **entrega,
-        }, itens, user.id)
-        self.repo.criar_compra({"aluno_id": aluno_id, "disciplina_id": d.id, "valor": float(total),
-                                "pedido_id": pedido_id, "turma_id": turma.id, "com_livro": dados.com_livro})
-        try:
-            CobrancaService(self.fin_repo).gerar_cobranca_aluno(pedido_id, dados.meio, pagador, aluno_id)
-        except HTTPException:
-            self._cancelar_pedido(pedido_id, "Falha ao gerar a cobrança")
-            raise
-        return self.pedido(ctx, pedido_id)
+        return self._gerar_pedido(
+            ctx, dados, pagador, self._itens(d, dados.com_livro), "ead_livro" if dados.com_livro else "ead",
+            f"Aluno EAD · {rotulo}", entrega,
+            lambda pedido_id, total: self.repo.criar_compra({
+                "aluno_id": aluno_id, "disciplina_id": d.id, "valor": total, "pedido_id": pedido_id,
+                "turma_id": turma_id, "com_livro": dados.com_livro}),
+        )
 
     # ------------------------------------------------------------------ pedidos
 

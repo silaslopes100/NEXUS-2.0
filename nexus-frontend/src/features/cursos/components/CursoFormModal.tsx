@@ -8,8 +8,11 @@ import {
   cursosApi,
   cursosApiErrorMessage,
   Disciplina,
+  AJUDA_MODO_VENDA,
   ModalidadeCurso,
+  ModoVendaEad,
   NivelAcademico,
+  ROTULO_MODO_VENDA,
   ROTULO_NIVEL,
   StatusCurso,
 } from '@/features/cursos/api';
@@ -18,7 +21,10 @@ const inputClass =
   'w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-white outline-none placeholder:text-slate-500 focus:border-blue-500';
 
 // Cursos do legado podem não ter nível; o campo vazio obriga a escolha ao editar.
-type CursoForm = Omit<CursoCreate, 'nivel_academico'> & { nivel_academico: NivelAcademico | '' };
+type CursoForm = Omit<CursoCreate, 'nivel_academico' | 'modo_venda_ead'> & {
+  nivel_academico: NivelAcademico | '';
+  modo_venda_ead: ModoVendaEad;
+};
 
 const formVazio: CursoForm = {
   nome: '',
@@ -29,6 +35,8 @@ const formVazio: CursoForm = {
   status: 'ativo',
   calendario_id: '',
   disciplina_ids: [],
+  valor_ead: null,
+  modo_venda_ead: 'curso',
 };
 
 const formDoCurso = (curso: Curso): CursoForm => ({
@@ -40,6 +48,8 @@ const formDoCurso = (curso: Curso): CursoForm => ({
   calendario_id: curso.calendario_id ?? '',
   status: curso.status ?? 'ativo',
   disciplina_ids: [],
+  valor_ead: curso.valor_ead ?? null,
+  modo_venda_ead: curso.modo_venda_ead ?? 'curso',
 });
 
 interface CursoFormModalProps {
@@ -125,6 +135,9 @@ export const CursoFormModal: React.FC<CursoFormModalProps> = ({ curso: editing, 
       descricao: form.descricao.trim(),
       nivel_academico: form.nivel_academico as NivelAcademico,
       calendario_id: form.calendario_id || null,
+      // Só curso livre por preço único usa o preço do curso; nos demais casos ele não se aplica.
+      valor_ead: form.nivel_academico === 'curso_livre' && form.modo_venda_ead === 'curso' ? form.valor_ead ?? null : null,
+      modo_venda_ead: form.modo_venda_ead,
     };
     try {
       if (editing) {
@@ -219,6 +232,41 @@ export const CursoFormModal: React.FC<CursoFormModalProps> = ({ curso: editing, 
               ))}
             </select>
           </label>
+
+          {form.nivel_academico === 'curso_livre' && (
+            <label className="space-y-1.5 text-sm text-slate-300 sm:col-span-2">
+              <span>Forma de venda</span>
+              <select
+                className={inputClass}
+                value={form.modo_venda_ead}
+                onChange={(event) => setForm({ ...form, modo_venda_ead: event.target.value as ModoVendaEad })}
+              >
+                {Object.entries(ROTULO_MODO_VENDA).map(([value, label]) => (
+                  <option key={value} value={value}>{label}</option>
+                ))}
+              </select>
+              <span className="block text-xs text-slate-500">{AJUDA_MODO_VENDA[form.modo_venda_ead]}</span>
+            </label>
+          )}
+
+          {form.nivel_academico === 'curso_livre' && form.modo_venda_ead === 'curso' && (
+            <label className="space-y-1.5 text-sm text-slate-300 sm:col-span-2">
+              <span>Preço do curso (R$)</span>
+              <input
+                type="number"
+                min={0.01}
+                max={999999.99}
+                step={0.01}
+                className={inputClass}
+                placeholder="Ex.: 199,90"
+                value={form.valor_ead ?? ''}
+                onChange={(event) => setForm({ ...form, valor_ead: event.target.value === '' ? null : Number(event.target.value) })}
+              />
+              <span className="block text-xs text-slate-500">
+                Uma compra libera todas as disciplinas. Vazio: o curso não fica à venda.
+              </span>
+            </label>
+          )}
 
           <label className="space-y-1.5 text-sm text-slate-300">
             <span>Modalidade *</span>

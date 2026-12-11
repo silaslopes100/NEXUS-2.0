@@ -69,6 +69,7 @@ import { HistoricoAlunoPage } from '@/features/notas_historico/pages/HistoricoAl
 import { LojaEadPage } from '@/features/ead_vendas/pages/LojaEadPage';
 import { GestaoMatriculasEadPage } from '@/features/ead_vendas/pages/admin/GestaoMatriculasEadPage';
 import { TurmaEadPage } from '@/features/ead_vendas/pages/TurmaEadPage';
+import { CursoLivrePage } from '@/features/ead_vendas/pages/CursoLivrePage';
 import { LandingPage } from '@/features/landing/LandingPage';
 import { GatewaysPage } from '@/features/financeiro/pages/GatewaysPage';
 import { PagamentosPage } from '@/features/financeiro/pages/PagamentosPage';
@@ -143,6 +144,7 @@ export const AppRoutes: React.FC = () => {
       <Route path="/inicio" element={<LandingPage />} />
       <Route path="/matricula-ead" element={<RequireModulo modulo="ead_vendas"><LandingPage /></RequireModulo>} />
       <Route path="/matricula-ead/:turmaId" element={<RequireModulo modulo="ead_vendas"><TurmaEadPage /></RequireModulo>} />
+      <Route path="/curso-livre/:cursoId" element={<RequireModulo modulo="ead_vendas"><CursoLivrePage /></RequireModulo>} />
 
       {/* Estúdio ao vivo: tela cheia, fora do layout (o AppLayout é que confere os módulos, então confere aqui).
           O Admin usa o mesmo estúdio pelo painel Admin. */}

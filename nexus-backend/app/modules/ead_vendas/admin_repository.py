@@ -14,6 +14,18 @@ _PAGA = """(c.origem NOT IN ('manual', 'bolsa')
                  OR lower(COALESCE(c.status_pagamento, '')) IN ('pago', 'paga', 'aprovado', 'confirmado', 'paid', 'received')))"""
 _CANCELADA = "lower(COALESCE(c.status_pagamento, '')) IN ('cancelado', 'cancelada')"
 
+# Uma linha por pedido: a compra de curso livre tem uma compra por disciplina no mesmo pedido.
+_COMPRAS_POR_PEDIDO = """(
+    SELECT DISTINCT ON (COALESCE(x.pedido_id, x.id)) x.*,
+           COUNT(*) OVER (PARTITION BY COALESCE(x.pedido_id, x.id)) AS n,
+           SUM(x.valor_pago) OVER (PARTITION BY COALESCE(x.pedido_id, x.id)) AS valor_pedido
+      FROM compras_disciplina_ead x WHERE {filtro}
+     ORDER BY COALESCE(x.pedido_id, x.id), x.criado_em, x.id
+) c"""
+_DETALHE_COMPRA = """CASE WHEN c.n > 1 THEN (SELECT 'Curso livre — ' || cu.nome FROM disciplinas dd
+                                           JOIN cursos cu ON cu.id = dd.curso_id WHERE dd.id = c.disciplina_id)
+                          WHEN c.com_livro THEN 'Com livro físico' END"""
+
 _SELECT_MATRICULA = f"""
     SELECT m.id, m.aluno_id, m.curso_id, cu.nome AS curso_nome, t.id AS turma_id, t.nome AS turma_nome,
            m.tipo, m.origem, m.status, m.data_matricula, m.observacao,
@@ -59,13 +71,14 @@ _EVENTOS = f"""
                NULL, m.cancelada_por
           FROM matriculas_ead m WHERE m.cancelada_em IS NOT NULL
         UNION ALL
-        SELECT 'compra_criada', c.criado_em, c.aluno_id, c.turma_id, c.disciplina_id, p.valor_total,
-               CASE WHEN c.com_livro THEN 'Com livro físico' END, c.pedido_id, NULL
-          FROM compras_disciplina_ead c LEFT JOIN pedidos p ON p.id = c.pedido_id WHERE c.origem = 'loja'
+        SELECT 'compra_criada', c.criado_em, c.aluno_id, c.turma_id,
+               CASE WHEN c.n > 1 THEN NULL ELSE c.disciplina_id END, p.valor_total, {_DETALHE_COMPRA}, c.pedido_id, NULL
+          FROM {_COMPRAS_POR_PEDIDO.format(filtro="x.origem = 'loja'")}
+          LEFT JOIN pedidos p ON p.id = c.pedido_id
         UNION ALL
-        SELECT 'pagamento_confirmado', c.liberada_em, c.aluno_id, c.turma_id, c.disciplina_id, c.valor_pago,
-               CASE WHEN c.com_livro THEN 'Com livro físico' END, c.pedido_id, NULL
-          FROM compras_disciplina_ead c WHERE c.origem <> 'manual' AND c.origem <> 'bolsa' AND c.liberada_em IS NOT NULL
+        SELECT 'pagamento_confirmado', c.liberada_em, c.aluno_id, c.turma_id,
+               CASE WHEN c.n > 1 THEN NULL ELSE c.disciplina_id END, c.valor_pedido, {_DETALHE_COMPRA}, c.pedido_id, NULL
+          FROM {_COMPRAS_POR_PEDIDO.format(filtro="x.origem <> 'manual' AND x.origem <> 'bolsa' AND x.liberada_em IS NOT NULL")}
         UNION ALL
         SELECT 'liberacao_manual', COALESCE(c.liberada_em, c.criado_em), c.aluno_id, c.turma_id, c.disciplina_id, 0,
                CONCAT_WS(' — ', c.motivo, c.motivo_texto), NULL, c.liberada_por

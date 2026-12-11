@@ -40,8 +40,38 @@ export interface TurmaVitrineDetalhe extends TurmaVitrine {
   disciplinas: DisciplinaVitrine[];
 }
 
-export interface InscricaoPayload extends DocInternacional {
-  turma_id: string;
+/** Curso livre à venda sem turma: preço único libera todas as disciplinas. */
+export interface CursoLivreVitrine {
+  id: string;
+  nome: string;
+  descricao?: string | null;
+  carga_horaria_total?: number | null;
+  total_disciplinas: number;
+  /** curso: preço único (valor_ead); disciplina: uma a uma (a partir de valor_minimo), abre ao concluir a anterior. */
+  modo_venda: 'curso' | 'disciplina';
+  valor_ead: number | null;
+  valor_minimo: number | null;
+}
+
+export interface CursoLivreDetalhe extends CursoLivreVitrine {
+  disciplinas: { id: string; nome: string; carga_horaria: number; total_aulas: number; valor_ead: number | null }[];
+}
+
+export type EstadoCurso = 'disponivel' | 'em_breve' | 'pendente' | 'comprado';
+
+export interface CursoLivreLoja extends CursoLivreVitrine {
+  estado: EstadoCurso;
+  pedido_id?: string | null;
+  /** Só no modo disciplina. */
+  disciplinas: DisciplinaLoja[];
+}
+
+/** Destino da inscrição/compra: Turma EAD ou curso livre. */
+export type AlvoInscricao = { turma_id: string } | { curso_id: string };
+
+export type InscricaoPayload = AlvoInscricao & InscricaoDados;
+
+interface InscricaoDados extends DocInternacional {
   nome: string;
   sobrenome: string;
   email: string;
@@ -112,14 +142,20 @@ export interface Loja {
   nome: string;
   turmas: TurmaLoja[];
   outras_turmas: TurmaVitrine[];
+  /** Cursos livres do aluno e os que ainda pode comprar. */
+  cursos_livres: CursoLivreLoja[];
+  outros_cursos_livres: CursoLivreVitrine[];
   endereco: Endereco;
   /** false: aluno sem CPF (estrangeiro); o checkout pede um responsável pelo pagamento. */
   tem_cpf: boolean;
 }
 
-export interface CheckoutPayload {
-  disciplina_id: string;
-  turma_id?: string | null;
+/** O que está sendo comprado: uma disciplina da turma ou um curso livre inteiro. */
+export type AlvoCompra = { disciplina_id: string; turma_id?: string | null } | { curso_id: string };
+
+export type CheckoutPayload = AlvoCompra & CheckoutDados;
+
+interface CheckoutDados {
   com_livro: boolean;
   meio: 'PIX' | 'BOLETO';
   endereco?: Endereco | null;
@@ -163,6 +199,8 @@ export interface PedidoAluno {
 export const vitrineApi = {
   turmas: () => apiClient.get<TurmaVitrine[]>('/ead/vitrine/turmas').then((r) => r.data),
   turma: (id: string) => apiClient.get<TurmaVitrineDetalhe>(`/ead/vitrine/turmas/${id}`).then((r) => r.data),
+  cursos: () => apiClient.get<CursoLivreVitrine[]>('/ead/vitrine/cursos').then((r) => r.data),
+  curso: (id: string) => apiClient.get<CursoLivreDetalhe>(`/ead/vitrine/cursos/${id}`).then((r) => r.data),
   inscrever: (payload: InscricaoPayload) =>
     apiClient.post<LoginResponse>('/ead/vitrine/inscricao', payload).then((r) => r.data),
 };
@@ -170,7 +208,8 @@ export const vitrineApi = {
 export const lojaApi = {
   loja: () => apiClient.get<Loja>('/ead/loja').then((r) => r.data),
   entrarNaTurma: (turmaId: string) => apiClient.post<Loja>(`/ead/loja/turmas/${turmaId}/inscrever`).then((r) => r.data),
-  simularCupom: (payload: { codigo: string; disciplina_id: string; turma_id?: string | null; com_livro: boolean }) =>
+  entrarNoCurso: (cursoId: string) => apiClient.post<Loja>(`/ead/loja/cursos/${cursoId}/inscrever`).then((r) => r.data),
+  simularCupom: (payload: AlvoCompra & { codigo: string; com_livro: boolean }) =>
     apiClient.post<CupomAplicado>('/ead/loja/cupom', payload).then((r) => r.data),
   checkout: (payload: CheckoutPayload) => apiClient.post<PedidoAluno>('/ead/loja/checkout', payload).then((r) => r.data),
   pedidos: () => apiClient.get<PedidoAluno[]>('/ead/loja/pedidos').then((r) => r.data),

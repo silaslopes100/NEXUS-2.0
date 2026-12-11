@@ -5,16 +5,53 @@ import { urlArquivo } from '@/lib/uploadDireto';
 import { lookupAddressByCep } from '@/features/alunos/viacep';
 import { useModuloAtivo } from '@/stores/instalacaoStore';
 import { noBrasil } from '@/lib/paises';
-import { CupomAplicado, DisciplinaLoja, Endereco, PedidoAluno, TurmaLoja, brl, lojaApi } from '../api';
+import { AlvoCompra, CursoLivreVitrine, CupomAplicado, DisciplinaLoja, Endereco, PedidoAluno, TurmaLoja, brl, lojaApi } from '../api';
 import { PagamentoPainel } from './PagamentoPainel';
 
 const campo =
   'w-full rounded-xl border border-slate-700 bg-slate-950/70 px-3 py-2.5 text-sm text-white placeholder-slate-500 focus:border-nexus-yellow focus:outline-none';
 const rotulo = 'mb-1 block text-[11px] font-semibold uppercase tracking-wider text-slate-400';
 
+/** O que está sendo comprado: uma disciplina da turma ou um curso livre inteiro. */
+export interface ItemCompra {
+  alvo: AlvoCompra;
+  /** "Disciplina" ou "Curso livre": título do drawer e linha do resumo. */
+  rotulo: string;
+  titulo: string;
+  subtitulo: string;
+  detalhe: string;
+  valor: number;
+  capa_url?: string | null;
+  /** Valor do livro físico opcional; null = sem livro. */
+  livro: number | null;
+  recompra?: boolean;
+}
+
+/** Disciplina de uma turma, ou de um curso livre vendido por disciplina (sem turma). */
+export const itemDisciplina = (d: DisciplinaLoja, origem: Pick<TurmaLoja, 'nome' | 'curso_nome'> & { id?: string }): ItemCompra => ({
+  alvo: { disciplina_id: d.id, turma_id: origem.id },
+  rotulo: 'Disciplina',
+  titulo: d.nome,
+  subtitulo: `${origem.nome} · ${origem.curso_nome}`,
+  detalhe: `${d.total_aulas} aulas${d.prazo_dias ? ` · ${d.prazo_dias} dias para concluir` : ''}`,
+  valor: d.valor_ead,
+  capa_url: d.capa_url,
+  livro: d.livro_disponivel ? d.valor_livro_ead : null,
+  recompra: d.estado === 'recompra',
+});
+
+export const itemCurso = (c: CursoLivreVitrine): ItemCompra => ({
+  alvo: { curso_id: c.id },
+  rotulo: 'Curso livre',
+  titulo: c.nome,
+  subtitulo: 'Curso livre · acesso a todas as disciplinas',
+  detalhe: `${c.total_disciplinas} disciplina(s)${c.carga_horaria_total ? ` · ${c.carga_horaria_total}h` : ''}`,
+  valor: c.valor_ead ?? 0,
+  livro: null,
+});
+
 interface Props {
-  turma: TurmaLoja;
-  disciplina: DisciplinaLoja;
+  item: ItemCompra;
   endereco: Endereco;
   /** false: aluno sem CPF; pede um responsável pelo pagamento (CPF/CNPJ). */
   temCpf?: boolean;
@@ -24,15 +61,15 @@ interface Props {
   onMudou: () => void;
 }
 
-/** Checkout de uma disciplina EAD: upsell do livro, endereço, Pix ou boleto e o pagamento. */
-export const CheckoutDrawer: React.FC<Props> = ({ turma, disciplina: d, endereco, temCpf = true, pedidoInicial, onFechar, onMudou }) => {
+/** Checkout de uma disciplina EAD ou de um curso livre: upsell do livro, endereço, Pix ou boleto e o pagamento. */
+export const CheckoutDrawer: React.FC<Props> = ({ item, endereco, temCpf = true, pedidoInicial, onFechar, onMudou }) => {
   const [comLivro, setComLivro] = useState(false);
   const [meio, setMeio] = useState<'PIX' | 'BOLETO'>('PIX');
   const [end, setEnd] = useState<Endereco>({ ...endereco });
   const [resp, setResp] = useState({ nome: '', documento: '', email: '' });
   const [respEnd, setRespEnd] = useState<Endereco>({});
   // Fora do Brasil o material é feito por gráfica local: só a licença é vendida.
-  const livroPermitido = d.livro_disponivel && noBrasil(endereco.pais);
+  const livroPermitido = item.livro != null && noBrasil(endereco.pais);
   const [buscandoCep, setBuscandoCep] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
@@ -44,21 +81,22 @@ export const CheckoutDrawer: React.FC<Props> = ({ turma, disciplina: d, endereco
   const [aplicando, setAplicando] = useState(false);
   const [erroCupom, setErroCupom] = useState<string | null>(null);
 
-  const bruto = d.valor_ead + (comLivro ? d.valor_livro_ead : 0);
+  const bruto = item.valor + (comLivro ? item.livro ?? 0 : 0);
   const total = cupom ? cupom.valor_total : bruto;
+  const { alvo } = item;
 
   const aplicarCupom = useCallback(async (codigo: string) => {
     setAplicando(true);
     setErroCupom(null);
     try {
-      setCupom(await lojaApi.simularCupom({ codigo, disciplina_id: d.id, turma_id: turma.id, com_livro: comLivro }));
+      setCupom(await lojaApi.simularCupom({ ...alvo, codigo, com_livro: comLivro }));
     } catch (e) {
       setCupom(null);
       setErroCupom(mensagemErro(e, 'Não foi possível aplicar o cupom.'));
     } finally {
       setAplicando(false);
     }
-  }, [d.id, turma.id, comLivro]);
+  }, [alvo, comLivro]);
 
   // O desconto depende do total: recalcula quando o livro entra ou sai.
   const codigoAplicado = cupom?.codigo;
@@ -91,7 +129,7 @@ export const CheckoutDrawer: React.FC<Props> = ({ turma, disciplina: d, endereco
     setErro(null);
     try {
       const p = await lojaApi.checkout({
-        disciplina_id: d.id, turma_id: turma.id, com_livro: comLivro, meio,
+        ...alvo, com_livro: comLivro, meio,
         endereco: comLivro ? end : null, cupom: cupom?.codigo ?? null,
         responsavel_pagamento: temCpf ? null : { ...resp, documento: respDoc, endereco: respEnd },
       });
@@ -130,7 +168,7 @@ export const CheckoutDrawer: React.FC<Props> = ({ turma, disciplina: d, endereco
     <div className="fixed inset-0 z-50 flex justify-end bg-black/60" onMouseDown={onFechar}>
       <aside className="flex h-full w-full max-w-lg flex-col border-l border-slate-700 bg-slate-900 shadow-2xl" onMouseDown={(e) => e.stopPropagation()}>
         <header className="flex items-center justify-between border-b border-slate-800 px-4 py-4 sm:px-6">
-          <h2 className="text-lg font-bold text-white">{pedido ? 'Pagamento' : 'Comprar disciplina'}</h2>
+          <h2 className="text-lg font-bold text-white">{pedido ? 'Pagamento' : `Comprar ${item.rotulo.toLowerCase()}`}</h2>
           <button type="button" onClick={onFechar} aria-label="Fechar" className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white"><X size={18} /></button>
         </header>
 
@@ -141,19 +179,17 @@ export const CheckoutDrawer: React.FC<Props> = ({ turma, disciplina: d, endereco
             <>
               <div className="flex gap-4 rounded-2xl border border-slate-800 bg-slate-950/60 p-4">
                 <div className="h-16 w-24 shrink-0 overflow-hidden rounded-xl bg-gradient-to-br from-blue-800 to-slate-950">
-                  {d.capa_url && <img src={urlArquivo(d.capa_url)} alt="" className="h-full w-full object-cover" />}
+                  {item.capa_url && <img src={urlArquivo(item.capa_url)} alt="" className="h-full w-full object-cover" />}
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="text-[11px] text-slate-400">{turma.nome} · {turma.curso_nome}</p>
-                  <p className="font-bold text-white">{d.nome}</p>
-                  <p className="text-xs text-slate-400">
-                    {d.total_aulas} aulas{d.prazo_dias ? ` · ${d.prazo_dias} dias para concluir` : ''}
-                  </p>
+                  <p className="text-[11px] text-slate-400">{item.subtitulo}</p>
+                  <p className="font-bold text-white">{item.titulo}</p>
+                  <p className="text-xs text-slate-400">{item.detalhe}</p>
                 </div>
-                <p className="shrink-0 font-bold text-white">{brl(d.valor_ead)}</p>
+                <p className="shrink-0 font-bold text-white">{brl(item.valor)}</p>
               </div>
 
-              {d.estado === 'recompra' && (
+              {item.recompra && (
                 <p className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-200">
                   O prazo anterior terminou. Com o novo pagamento, a disciplina reabre com um prazo novo.
                 </p>
@@ -201,7 +237,7 @@ export const CheckoutDrawer: React.FC<Props> = ({ turma, disciplina: d, endereco
 
         {!pedido && (
           <footer className="space-y-3 border-t border-slate-800 px-4 pt-4 pb-safe-4 sm:px-6">
-            {d.livro_disponivel && !livroPermitido && (
+            {item.livro != null && !livroPermitido && (
               <p className="rounded-xl border border-slate-800 p-3 text-[11px] text-slate-400">
                 Fora do Brasil o material é produzido por gráfica local; só a licença é enviada.
               </p>
@@ -218,7 +254,7 @@ export const CheckoutDrawer: React.FC<Props> = ({ turma, disciplina: d, endereco
                     {comLivro ? 'Preencha o endereço de entrega acima.' : 'Material impresso da disciplina, entregue no seu endereço.'}
                   </span>
                 </span>
-                <span className="shrink-0 font-extrabold text-nexus-yellow">+ {brl(d.valor_livro_ead)}</span>
+                <span className="shrink-0 font-extrabold text-nexus-yellow">+ {brl(item.livro)}</span>
               </button>
             )}
             {temCupons && (
@@ -242,8 +278,8 @@ export const CheckoutDrawer: React.FC<Props> = ({ turma, disciplina: d, endereco
               </div>
             )}
             <div className="space-y-1 text-sm">
-              <div className="flex justify-between text-slate-300"><span>Disciplina</span><span>{brl(d.valor_ead)}</span></div>
-              {comLivro && <div className="flex justify-between text-slate-300"><span>Livro físico</span><span>{brl(d.valor_livro_ead)}</span></div>}
+              <div className="flex justify-between text-slate-300"><span>{item.rotulo}</span><span>{brl(item.valor)}</span></div>
+              {comLivro && <div className="flex justify-between text-slate-300"><span>Livro físico</span><span>{brl(item.livro)}</span></div>}
               {cupom && (
                 <div className="flex justify-between text-emerald-300">
                   <span>Cupom {cupom.codigo}</span><span>− {brl(cupom.desconto)}</span>

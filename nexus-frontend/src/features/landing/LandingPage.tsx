@@ -6,7 +6,7 @@ import {
 import { mensagemErro } from '@/features/comunicacao/api';
 import { FormularioLogin } from '@/features/auth/pages/LoginPage';
 import { CabecalhoPublico } from '@/features/ead_vendas/components/CabecalhoPublico';
-import { TurmaVitrine, brl, dataBr, vitrineApi } from '@/features/ead_vendas/api';
+import { CursoLivreVitrine, TurmaVitrine, brl, dataBr, vitrineApi } from '@/features/ead_vendas/api';
 import { useAuthStore } from '@/stores/authStore';
 import { urlArquivo } from '@/lib/uploadDireto';
 import { useInstalacaoStore, useMarca, useModuloAtivo } from '@/stores/instalacaoStore';
@@ -63,6 +63,37 @@ const CardTurma: React.FC<{ t: TurmaVitrine }> = ({ t }) => {
   );
 };
 
+const CardCursoLivre: React.FC<{ c: CursoLivreVitrine }> = ({ c }) => {
+  const porDisciplina = c.modo_venda === 'disciplina';
+  return (
+    <article className="group flex flex-col overflow-hidden rounded-3xl border border-slate-800 bg-slate-900/70 shadow-xl transition hover:-translate-y-1 hover:border-nexus-yellow/50 hover:shadow-nexus-glow">
+      <div className="relative bg-gradient-to-br from-emerald-900 via-teal-950 to-slate-950 p-6">
+        <span className="rounded-full bg-white/10 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-nexus-yellow">Curso livre</span>
+        <h3 className="mt-4 text-2xl font-extrabold text-white">{c.nome}</h3>
+      </div>
+      <div className="flex flex-1 flex-col gap-4 p-6">
+        {c.descricao && <p className="line-clamp-3 text-sm text-slate-400">{c.descricao}</p>}
+        <ul className="grid grid-cols-2 gap-3 text-xs text-slate-300">
+          <li className="flex items-center gap-2"><BookOpen size={14} className="text-nexus-yellow" /> {c.total_disciplinas} disciplinas</li>
+          {c.carga_horaria_total ? <li className="flex items-center gap-2"><CalendarDays size={14} className="text-nexus-yellow" /> {c.carga_horaria_total}h</li> : null}
+          <li className="flex items-center gap-2"><Laptop size={14} className="text-nexus-yellow" /> 100% online, sem turma</li>
+        </ul>
+        <div className="mt-auto border-t border-slate-800 pt-4">
+          <p className="text-[11px] uppercase tracking-wider text-slate-500">{porDisciplina ? 'Por disciplina' : 'Pagamento único'}</p>
+          <p className="text-sm text-slate-300">
+            <span className="text-2xl font-extrabold text-white">{brl((porDisciplina ? c.valor_minimo : c.valor_ead) ?? 0)}</span>
+            {porDisciplina && ' / disciplina'}
+          </p>
+        </div>
+        <Link to={`/curso-livre/${c.id}`}
+          className="inline-flex items-center justify-center gap-2 rounded-2xl bg-nexus-yellow px-4 py-3.5 text-sm font-extrabold text-ink transition hover:bg-nexus-yellow-hover group-hover:gap-3">
+          Conheça o curso <ArrowRight size={16} />
+        </Link>
+      </div>
+    </article>
+  );
+};
+
 /** "NEXUS 2.0 · ETADEMP — Educação a Distância" (sem a instituição, se não houver). */
 const RodapeMarca: React.FC = () => {
   const marca = useMarca();
@@ -85,6 +116,7 @@ export const LandingPage: React.FC = () => {
   // undefined = carregando; null = falhou (a página segue com login e turmas, sem os textos).
   const [conteudo, setConteudo] = useState<LandingConteudo | null | undefined>(undefined);
   const [turmas, setTurmas] = useState<TurmaVitrine[] | null>(null);
+  const [cursosLivres, setCursosLivres] = useState<CursoLivreVitrine[]>([]);
   const [erro, setErro] = useState<string | null>(null);
   // O cartão de login só aparece depois do clique em "Entrar" no cabeçalho (link #entrar).
   const { hash, pathname, search } = useLocation();
@@ -102,6 +134,7 @@ export const LandingPage: React.FC = () => {
   useEffect(() => {
     if (!vendasEad) return;
     vitrineApi.turmas().then(setTurmas).catch((e) => setErro(mensagemErro(e, 'Não foi possível carregar as turmas agora.')));
+    vitrineApi.cursos().then(setCursosLivres).catch(() => setCursosLivres([]));  // sem cursos livres, a seção some
   }, [vendasEad]);
 
   const c = conteudo;
@@ -123,6 +156,7 @@ export const LandingPage: React.FC = () => {
 
   const links = [
     ...(mostrarTurmas ? [{ href: '#turmas', rotulo: 'Turmas' }] : []),
+    ...(vendasEad && cursosLivres.length ? [{ href: '#cursos-livres', rotulo: 'Cursos livres' }] : []),
     ...(mostrarSobre ? [{ href: '#sobre', rotulo: c!.sobre.titulo || 'Sobre' }] : []),
     ...(temContato ? [{ href: '#contato', rotulo: 'Contato' }] : []),
   ];
@@ -236,6 +270,16 @@ export const LandingPage: React.FC = () => {
                 {turmas.map((t) => <CardTurma key={t.id} t={t} />)}
               </div>
             )}
+          </div>
+        </section>
+      )}
+
+      {vendasEad && cursosLivres.length > 0 && (
+        <section id="cursos-livres" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-16">
+          <h2 className="text-3xl font-extrabold text-white">Cursos livres</h2>
+          <p className="mt-1 text-slate-400">Comece quando quiser, sem turma e no seu ritmo.</p>
+          <div className="mt-8 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+            {cursosLivres.map((cl) => <CardCursoLivre key={cl.id} c={cl} />)}
           </div>
         </section>
       )}

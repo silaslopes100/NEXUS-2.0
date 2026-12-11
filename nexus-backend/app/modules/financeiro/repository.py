@@ -434,10 +434,14 @@ class PostgresFinanceiroRepository:
             if pedido.get("tipo") in ("ead", "ead_livro"):
                 cur.execute(
                     """
-                    SELECT d.nome AS disciplina_nome, c.disciplina_id, t.nome AS turma_nome, c.status_pagamento,
+                    -- Pedido de curso livre tem uma compra por disciplina: mostra o curso.
+                    SELECT CASE WHEN (SELECT COUNT(*) FROM compras_disciplina_ead y WHERE y.pedido_id = c.pedido_id) > 1
+                                THEN 'Curso livre — ' || cu.nome ELSE d.nome END AS disciplina_nome,
+                           c.disciplina_id, t.nome AS turma_nome, c.status_pagamento,
                            c.liberada_em, a.numero_matricula, u.email AS aluno_email
                       FROM compras_disciplina_ead c
                       LEFT JOIN disciplinas d ON d.id = c.disciplina_id
+                      LEFT JOIN cursos cu ON cu.id = d.curso_id
                       LEFT JOIN turmas t ON t.id = c.turma_id
                       LEFT JOIN alunos a ON a.id = c.aluno_id
                       LEFT JOIN usuarios u ON u.id = a.usuario_id

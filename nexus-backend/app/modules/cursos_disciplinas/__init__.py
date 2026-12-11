@@ -28,6 +28,7 @@ StatusCurso = Literal["ativo", "cancelado"]
 # "polo" e "inativo" só existem em cursos importados do legado; a edição precisa preservá-los.
 ModalidadeCursoEdicao = Literal["hibrido", "presencial", "ead", "polo"]
 StatusCursoEdicao = Literal["ativo", "cancelado", "inativo"]
+ModoVendaEad = Literal["curso", "disciplina", "turma"]
 
 
 class CursoSchema(BaseModel):
@@ -44,6 +45,14 @@ class CursoSchema(BaseModel):
     nivel_academico: Optional[NivelAcademico] = None
     calendario_id: Optional[str] = None
     calendario_nome: Optional[str] = None  # só preenchido no detalhe (GET /cursos/{id})
+    # Curso livre: preço único do curso inteiro na vitrine EAD (vazio = não está à venda).
+    valor_ead: Optional[float] = None
+    # Curso livre: curso (preço único), disciplina (uma a uma, sem turma) ou turma (calendário da Turma EAD).
+    modo_venda_ead: ModoVendaEad = "curso"
+
+
+def _arredondar_valor(valor: Optional[float]) -> Optional[float]:
+    return None if valor is None else round(valor, 2)
 
 
 class CursoCreateSchema(CursoSchema):
@@ -57,6 +66,13 @@ class CursoCreateSchema(CursoSchema):
     # Com calendário vinculado, o curso segue as regras dele. Sem calendário (None), não é possível criar turmas.
     calendario_id: Optional[uuid.UUID] = None
     disciplina_ids: List[uuid.UUID] = Field(default_factory=list)
+    valor_ead: Optional[float] = Field(default=None, gt=0, le=999_999.99)
+    modo_venda_ead: ModoVendaEad = "curso"
+
+    @field_validator("valor_ead")
+    @classmethod
+    def _arredondar(cls, valor: Optional[float]) -> Optional[float]:
+        return _arredondar_valor(valor)
 
 
 class CursoUpdateSchema(BaseModel):
@@ -71,6 +87,13 @@ class CursoUpdateSchema(BaseModel):
     calendario_id: Optional[uuid.UUID] = None
     # None mantém os vínculos atuais; uma lista substitui todos os vínculos do curso.
     disciplina_ids: Optional[List[uuid.UUID]] = None
+    valor_ead: Optional[float] = Field(default=None, gt=0, le=999_999.99)
+    modo_venda_ead: ModoVendaEad = "curso"
+
+    @field_validator("valor_ead")
+    @classmethod
+    def _arredondar(cls, valor: Optional[float]) -> Optional[float]:
+        return _arredondar_valor(valor)
 
 
 class CursosPaginaSchema(BaseModel):
@@ -213,7 +236,7 @@ async def list_cursos():
             cur.execute(
                 """
                 SELECT id, nome, descricao, modalidade, carga_horaria_total, aulas_previstas_total,
-                       semestres, status, nivel_academico, calendario_id::text AS calendario_id
+                       semestres, status, nivel_academico, calendario_id::text AS calendario_id, valor_ead, modo_venda_ead
                 FROM cursos
                 ORDER BY nome
                 """
@@ -272,7 +295,7 @@ async def list_cursos_paginados(
         cur.execute(
             f"""
             SELECT id, nome, descricao, modalidade, carga_horaria_total, aulas_previstas_total,
-                   semestres, status, nivel_academico, calendario_id::text AS calendario_id
+                   semestres, status, nivel_academico, calendario_id::text AS calendario_id, valor_ead, modo_venda_ead
             FROM cursos
             {conditions}
             ORDER BY nome, id
@@ -306,7 +329,7 @@ async def get_curso(curso_id: uuid.UUID):
             """
             SELECT c.id, c.nome, c.descricao, c.modalidade, c.carga_horaria_total, c.aulas_previstas_total,
                    c.semestres, c.status, c.nivel_academico, c.calendario_id::text AS calendario_id,
-                   ca.nome AS calendario_nome
+                   c.valor_ead, c.modo_venda_ead, ca.nome AS calendario_nome
               FROM cursos c
               LEFT JOIN calendarios_academicos ca ON ca.id = c.calendario_id
              WHERE c.id = %s
@@ -345,9 +368,9 @@ async def create_curso(dados: CursoCreateSchema):
                 """
             INSERT INTO cursos (
                 id, nome, descricao, modalidade, carga_horaria_total, semestres,
-                status, nivel_academico, calendario_id, criado_em, atualizado_em
+                status, nivel_academico, calendario_id, valor_ead, modo_venda_ead, criado_em, atualizado_em
             )
-            VALUES (%s, %s, %s, %s, 0, %s, %s, %s, %s, now(), now())
+            VALUES (%s, %s, %s, %s, 0, %s, %s, %s, %s, %s, %s, now(), now())
             """,
                 (
                     new_id,
@@ -358,6 +381,8 @@ async def create_curso(dados: CursoCreateSchema):
                     dados.status,
                     dados.nivel_academico,
                     _calendario_str(dados.calendario_id),
+                    dados.valor_ead,
+                    dados.modo_venda_ead,
                 ),
             )
             vinculadas = _vincular_disciplinas(cur, new_id, disciplina_ids) if disciplina_ids else []
@@ -405,10 +430,10 @@ async def update_curso(curso_id: uuid.UUID, dados: CursoUpdateSchema):
                 """
             UPDATE cursos
             SET nome = %s, descricao = %s, modalidade = %s, calendario_id = %s,
-                semestres = %s, status = %s, nivel_academico = %s, atualizado_em = now()
+                semestres = %s, status = %s, nivel_academico = %s, valor_ead = %s, modo_venda_ead = %s, atualizado_em = now()
             WHERE id = %s
             RETURNING id, nome, descricao, modalidade, carga_horaria_total, aulas_previstas_total,
-                      semestres, status, nivel_academico, calendario_id::text AS calendario_id
+                      semestres, status, nivel_academico, calendario_id::text AS calendario_id, valor_ead, modo_venda_ead
             """,
                 (
                     dados.nome,
@@ -418,6 +443,8 @@ async def update_curso(curso_id: uuid.UUID, dados: CursoUpdateSchema):
                     dados.semestres,
                     dados.status,
                     dados.nivel_academico,
+                    dados.valor_ead,
+                    dados.modo_venda_ead,
                     uid,
                 ),
             )
