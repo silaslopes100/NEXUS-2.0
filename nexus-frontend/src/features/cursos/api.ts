@@ -21,6 +21,21 @@ export const ROTULO_NIVEL: Record<NivelAcademico, string> = {
   mestrado: 'Mestrado',
 };
 
+/** Como o curso livre é vendido no EAD. */
+export type ModoVendaEad = 'curso' | 'disciplina' | 'turma';
+
+export const ROTULO_MODO_VENDA: Record<ModoVendaEad, string> = {
+  curso: 'Preço único do curso',
+  disciplina: 'Por disciplina, sem turma',
+  turma: 'Por turma e calendário',
+};
+
+export const AJUDA_MODO_VENDA: Record<ModoVendaEad, string> = {
+  curso: 'Aparece à venda na página inicial, sem turma: uma compra libera todas as disciplinas.',
+  disciplina: 'Aparece à venda na página inicial, sem turma: cada disciplina é comprada à parte (preço da disciplina no AVA) e abre quando o aluno conclui a anterior.',
+  turma: 'Vendido pelas Turmas EAD do curso, seguindo o calendário de cada turma.',
+};
+
 export const ROTULO_MODALIDADE_CURSO: Record<ModalidadeCurso, string> = {
   hibrido: 'Híbrido',
   presencial: 'Presencial',
@@ -49,6 +64,9 @@ export interface Curso {
   calendario_id?: string | null;
   /** Só vem no detalhe (cursosApi.obter). */
   calendario_nome?: string | null;
+  /** Curso livre: preço único na vitrine EAD (vazio = não está à venda). */
+  valor_ead?: number | null;
+  modo_venda_ead?: ModoVendaEad;
 }
 
 export interface CursosPagina {
@@ -67,6 +85,9 @@ export interface CursoCreate {
   status: StatusCurso;
   calendario_id: string | null; // null: curso sem Calendário Acadêmico
   disciplina_ids: string[];
+  /** Só para curso livre: preço único da compra do curso inteiro. */
+  valor_ead?: number | null;
+  modo_venda_ead?: ModoVendaEad;
 }
 
 // Sem disciplina_ids, a API mantém os vínculos atuais do curso.

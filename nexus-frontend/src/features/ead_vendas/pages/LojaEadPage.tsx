@@ -8,9 +8,9 @@ import { mensagemErro } from '@/features/comunicacao/api';
 import { RegularizacaoEadModal } from '@/features/alunos/components/RegularizacaoEadModal';
 import { urlArquivo } from '@/lib/uploadDireto';
 import { useAuthStore } from '@/stores/authStore';
-import { CheckoutDrawer } from '../components/CheckoutDrawer';
+import { CheckoutDrawer, ItemCompra, itemCurso, itemDisciplina } from '../components/CheckoutDrawer';
 import {
-  DisciplinaLoja, ESTADO, Loja, PedidoAluno, STATUS_PEDIDO, TurmaLoja, brl, dataBr, lojaApi,
+  CursoLivreLoja, CursoLivreVitrine, DisciplinaLoja, ESTADO, EstadoCurso, Loja, PedidoAluno, STATUS_PEDIDO, brl, dataBr, lojaApi,
 } from '../api';
 
 type Aba = 'disciplinas' | 'pedidos';
@@ -81,6 +81,16 @@ const CardDisciplina: React.FC<{ d: DisciplinaLoja; onComprar: () => void; onPag
   );
 };
 
+const ESTADO_CURSO: Record<EstadoCurso, { rotulo: string; classe: string }> = {
+  disponivel: { rotulo: 'Para comprar', classe: 'bg-nexus-yellow/15 text-nexus-yellow' },
+  em_breve: { rotulo: 'Em breve', classe: 'bg-slate-800 text-slate-300' },
+  pendente: { rotulo: 'Aguardando pagamento', classe: 'bg-amber-500/15 text-amber-300' },
+  comprado: { rotulo: 'Comprado', classe: 'bg-emerald-500/15 text-emerald-300' },
+};
+
+/** Curso livre sem turma vira "Curso livre · Nome" no lugar de "Turma · Curso". */
+const origemCurso = (c: CursoLivreVitrine) => ({ nome: 'Curso livre', curso_nome: c.nome });
+
 const ListaPedidos: React.FC<{ pedidos: PedidoAluno[] | null; onAbrir: (p: PedidoAluno) => void }> = ({ pedidos, onAbrir }) => {
   if (!pedidos) return <div className="flex justify-center py-12 text-blue-400"><Loader2 className="animate-spin" /></div>;
   if (!pedidos.length) {
@@ -126,6 +136,56 @@ const ListaPedidos: React.FC<{ pedidos: PedidoAluno[] | null; onAbrir: (p: Pedid
   );
 };
 
+/** Curso livre do aluno: preço único (um botão) ou as disciplinas, uma a uma. */
+const CursoLivreMeu: React.FC<{
+  c: CursoLivreLoja;
+  onComprar: (item: ItemCompra) => void;
+  onPagamento: (item: ItemCompra, pedidoId?: string | null) => void;
+}> = ({ c, onComprar, onPagamento }) => {
+  const estado = ESTADO_CURSO[c.estado];
+  if (c.modo_venda === 'disciplina') {
+    return (
+      <div className="space-y-3">
+        <p className="font-semibold text-white">{c.nome}
+          <span className="ml-2 text-xs font-normal text-slate-400">cada disciplina abre quando você conclui a anterior</span>
+        </p>
+        <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+          {c.disciplinas.map((d) => {
+            const item = itemDisciplina(d, origemCurso(c));
+            return <CardDisciplina key={d.id} d={d} onComprar={() => onComprar(item)} onPagamento={() => onPagamento(item, d.pedido_id)} />;
+          })}
+        </div>
+      </div>
+    );
+  }
+  return (
+    <article className="flex flex-col gap-3 rounded-2xl border border-slate-800 bg-slate-900/70 p-5 sm:flex-row sm:items-center">
+      <div className="min-w-0 flex-1">
+        <p className="font-bold text-white">{c.nome}</p>
+        <p className="text-xs text-slate-400">{c.total_disciplinas} disciplinas · {brl(c.valor_ead ?? 0)} o curso todo</p>
+      </div>
+      <span className={`self-start rounded-full px-2.5 py-0.5 text-[11px] font-bold sm:self-center ${estado.classe}`}>{estado.rotulo}</span>
+      {c.estado === 'disponivel' && (
+        <button type="button" onClick={() => onComprar(itemCurso(c))}
+          className="flex items-center justify-center gap-2 rounded-xl bg-nexus-yellow px-4 py-2.5 text-sm font-extrabold text-ink hover:bg-nexus-yellow-hover">
+          <ShoppingBag size={16} /> Comprar {brl(c.valor_ead ?? 0)}
+        </button>
+      )}
+      {c.estado === 'pendente' && (
+        <button type="button" onClick={() => onPagamento(itemCurso(c), c.pedido_id)}
+          className="flex items-center justify-center gap-2 rounded-xl border border-amber-500/50 px-4 py-2.5 text-sm font-bold text-amber-200 hover:bg-amber-500/10">
+          <Receipt size={16} /> Ver pagamento
+        </button>
+      )}
+      {c.estado === 'comprado' && (
+        <Link to="/aluno/ava" className="flex items-center justify-center gap-2 rounded-xl bg-emerald-500 px-4 py-2.5 text-sm font-bold text-white hover:bg-emerald-400">
+          <PlayCircle size={16} /> Ir para a Sala de Aula
+        </Link>
+      )}
+    </article>
+  );
+};
+
 /** Loja do aluno EAD: compra progressiva das disciplinas da Turma EAD e os pedidos. */
 export const LojaEadPage: React.FC = () => {
   const { user } = useAuthStore();
@@ -135,7 +195,7 @@ export const LojaEadPage: React.FC = () => {
   const [aba, setAba] = useState<Aba>('disciplinas');
   const [turmaId, setTurmaId] = useState<string | null>(null);
   const [pedidos, setPedidos] = useState<PedidoAluno[] | null>(null);
-  const [checkout, setCheckout] = useState<{ turma: TurmaLoja; disciplina: DisciplinaLoja; pedido?: PedidoAluno | null } | null>(null);
+  const [checkout, setCheckout] = useState<{ item: ItemCompra; pedido?: PedidoAluno | null } | null>(null);
   const [entrando, setEntrando] = useState<string | null>(null);
   const [regularizar, setRegularizar] = useState(!!user?.aluno_desistente);
   const bemvindo = params.get('bemvindo') === '1';
@@ -163,30 +223,49 @@ export const LojaEadPage: React.FC = () => {
     if (aba === 'pedidos') carregarPedidos();
   }, [aba, carregarPedidos]);
 
+  const abrirPagamento = useCallback(async (item: ItemCompra, pedidoId?: string | null) => {
+    if (!pedidoId) return;
+    try {
+      setCheckout({ item, pedido: await lojaApi.pedido(pedidoId) });
+    } catch (e) {
+      setErro(mensagemErro(e));
+    }
+  }, []);
+
+  // Disciplinas à venda: das turmas e dos cursos livres vendidos por disciplina.
+  const ofertas = useMemo(() => [
+    ...(loja?.turmas ?? []).flatMap((t) => t.disciplinas.map((d) => ({ d, turmaId: t.id, item: itemDisciplina(d, t) }))),
+    ...(loja?.cursos_livres ?? []).flatMap((c) => c.disciplinas.map((d) => ({ d, turmaId: null, item: itemDisciplina(d, origemCurso(c)) }))),
+  ], [loja]);
+
   // "Liberar disciplina" no AVA: /aluno/compras?disciplina=:id abre o checkout direto.
   useEffect(() => {
     const alvo = params.get('disciplina');
     if (!alvo || !loja) return;
-    for (const t of loja.turmas) {
-      const d = t.disciplinas.find((x) => x.id === alvo);
-      if (d && (d.estado === 'disponivel' || d.estado === 'recompra')) {
-        setTurmaId(t.id);
-        setCheckout({ turma: t, disciplina: d });
-        break;
-      }
-      if (d && d.estado === 'pendente' && d.pedido_id) {
-        setTurmaId(t.id);
-        lojaApi.pedido(d.pedido_id).then((p) => setCheckout({ turma: t, disciplina: d, pedido: p })).catch(() => undefined);
-        break;
-      }
-      if (d) {
-        setTurmaId(t.id);
-        break;
-      }
+    const oferta = ofertas.find((o) => o.d.id === alvo);
+    if (oferta) {
+      if (oferta.turmaId) setTurmaId(oferta.turmaId);
+      if (oferta.d.estado === 'disponivel' || oferta.d.estado === 'recompra') setCheckout({ item: oferta.item });
+      else if (oferta.d.estado === 'pendente') void abrirPagamento(oferta.item, oferta.d.pedido_id);
     }
     params.delete('disciplina');
     setParams(params, { replace: true });
-  }, [loja, params, setParams]);
+  }, [loja, ofertas, params, setParams, abrirPagamento]);
+
+  // Página do curso livre: /aluno/compras?curso=:id compra (preço único) ou entra no curso (por disciplina).
+  useEffect(() => {
+    const alvo = params.get('curso');
+    if (!alvo || !loja) return;
+    params.delete('curso');
+    setParams(params, { replace: true });
+    const meu = loja.cursos_livres.find((c) => c.id === alvo);
+    const outro = loja.outros_cursos_livres.find((c) => c.id === alvo);
+    if (meu?.modo_venda === 'curso' && meu.estado === 'disponivel') setCheckout({ item: itemCurso(meu) });
+    else if (meu?.estado === 'pendente') void abrirPagamento(itemCurso(meu), meu.pedido_id);
+    else if (outro?.modo_venda === 'curso') setCheckout({ item: itemCurso(outro) });
+    else if (outro) void entrarNoCurso(outro.id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- entrarNoCurso só usa setters estáveis
+  }, [loja, params, setParams, abrirPagamento]);
 
   const turma = loja?.turmas.find((t) => t.id === turmaId) ?? null;
 
@@ -205,22 +284,22 @@ export const LojaEadPage: React.FC = () => {
     };
   }, [turma]);
 
-  const abrirPagamento = async (t: TurmaLoja, d: DisciplinaLoja) => {
-    if (!d.pedido_id) return;
-    try {
-      setCheckout({ turma: t, disciplina: d, pedido: await lojaApi.pedido(d.pedido_id) });
-    } catch (e) {
-      setErro(mensagemErro(e));
-    }
+  const abrirPedido = (p: PedidoAluno) => {
+    const oferta = ofertas.find((o) => o.d.id === p.disciplina_id);
+    const curso = loja?.cursos_livres.find((c) => c.pedido_id === p.id);
+    if (oferta) setCheckout({ item: oferta.item, pedido: p });
+    else if (curso) setCheckout({ item: itemCurso(curso), pedido: p });
   };
 
-  const abrirPedido = (p: PedidoAluno) => {
-    for (const t of loja?.turmas ?? []) {
-      const d = t.disciplinas.find((x) => x.id === p.disciplina_id);
-      if (d) {
-        setCheckout({ turma: t, disciplina: d, pedido: p });
-        return;
-      }
+  const entrarNoCurso = async (id: string) => {
+    setEntrando(id);
+    setErro(null);
+    try {
+      setLoja(await lojaApi.entrarNoCurso(id));
+    } catch (e) {
+      setErro(mensagemErro(e, 'Não foi possível entrar no curso.'));
+    } finally {
+      setEntrando(null);
     }
   };
 
@@ -330,7 +409,7 @@ export const LojaEadPage: React.FC = () => {
       {aba === 'pedidos' ? (
         <ListaPedidos pedidos={pedidos} onAbrir={abrirPedido} />
       ) : !turma ? (
-        <div className="rounded-2xl border border-dashed border-slate-700 p-10 text-center">
+        !loja.cursos_livres.length && <div className="rounded-2xl border border-dashed border-slate-700 p-10 text-center">
           <GraduationCap className="mx-auto mb-3 text-slate-600" size={36} />
           <p className="text-slate-300">Você ainda não está em nenhuma Turma EAD aberta. Escolha uma turma abaixo para começar.</p>
         </div>
@@ -342,8 +421,8 @@ export const LojaEadPage: React.FC = () => {
               <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
                 {lista.map((d) => (
                   <CardDisciplina key={d.id} d={d}
-                    onComprar={() => setCheckout({ turma, disciplina: d })}
-                    onPagamento={() => void abrirPagamento(turma, d)} />
+                    onComprar={() => setCheckout({ item: itemDisciplina(d, turma) })}
+                    onPagamento={() => void abrirPagamento(itemDisciplina(d, turma), d.pedido_id)} />
                 ))}
               </div>
             </section>
@@ -353,6 +432,48 @@ export const LojaEadPage: React.FC = () => {
             As disciplinas abrem para compra conforme o calendário da turma. Depois de liberada, cada uma tem um prazo para ser concluída.
           </p>
         </div>
+      )}
+
+      {aba === 'disciplinas' && loja.cursos_livres.length > 0 && (
+        <section className="space-y-4">
+          <h2 className="text-lg font-bold text-white">Meus cursos livres</h2>
+          {loja.cursos_livres.map((c) => (
+            <CursoLivreMeu key={c.id} c={c}
+              onComprar={(item) => setCheckout({ item })}
+              onPagamento={(item, pedidoId) => void abrirPagamento(item, pedidoId)} />
+          ))}
+        </section>
+      )}
+
+      {aba === 'disciplinas' && loja.outros_cursos_livres.length > 0 && (
+        <section className="space-y-3">
+          <h2 className="text-lg font-bold text-white">Cursos livres disponíveis</h2>
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {loja.outros_cursos_livres.map((c) => {
+              const porDisciplina = c.modo_venda === 'disciplina';
+              return (
+                <article key={c.id} className="flex flex-col gap-3 rounded-2xl border border-slate-800 bg-slate-900/70 p-5">
+                  <div>
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-nexus-yellow">Curso livre</p>
+                    <p className="font-bold text-white">{c.nome}</p>
+                  </div>
+                  <p className="text-xs text-slate-400">
+                    {c.total_disciplinas} disciplinas · {porDisciplina ? `a partir de ${brl(c.valor_minimo ?? 0)} por disciplina` : `${brl(c.valor_ead ?? 0)} o curso todo`}
+                  </p>
+                  <div className="mt-auto flex gap-2">
+                    <Link to={`/curso-livre/${c.id}`} className="rounded-xl border border-slate-700 px-3 py-2.5 text-xs font-semibold text-slate-300 hover:bg-slate-800">Detalhes</Link>
+                    <button type="button" disabled={entrando === c.id}
+                      onClick={() => (porDisciplina ? void entrarNoCurso(c.id) : setCheckout({ item: itemCurso(c) }))}
+                      className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-nexus-yellow py-2.5 text-xs font-bold text-ink hover:bg-nexus-yellow-hover disabled:opacity-50">
+                      {entrando === c.id ? <Loader2 size={14} className="animate-spin" /> : porDisciplina ? <ArrowRight size={14} /> : <ShoppingBag size={14} />}
+                      {porDisciplina ? 'Começar o curso' : 'Comprar'}
+                    </button>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </section>
       )}
 
       {aba === 'disciplinas' && loja.outras_turmas.length > 0 && (
@@ -385,9 +506,8 @@ export const LojaEadPage: React.FC = () => {
 
       {checkout && (
         <CheckoutDrawer
-          key={`${checkout.disciplina.id}-${checkout.pedido?.id ?? 'novo'}`}
-          turma={checkout.turma}
-          disciplina={checkout.disciplina}
+          key={`${JSON.stringify(checkout.item.alvo)}-${checkout.pedido?.id ?? 'novo'}`}
+          item={checkout.item}
           endereco={loja.endereco}
           temCpf={loja.tem_cpf}
           pedidoInicial={checkout.pedido}

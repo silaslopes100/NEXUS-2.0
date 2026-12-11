@@ -13,6 +13,8 @@ from app.modules.ead_vendas.schemas import (
     CheckoutIn,
     CupomLojaIn,
     CupomLojaOut,
+    CursoLivreDetalheOut,
+    CursoLivreVitrineOut,
     InscricaoIn,
     LojaOut,
     PedidoAlunoOut,
@@ -41,6 +43,17 @@ async def turma(turma_id: str, service: VendasEadService = Depends(get_service))
     return service.turma(turma_id)
 
 
+@vitrine_router.get("/cursos", response_model=List[CursoLivreVitrineOut])
+async def cursos_livres(service: VendasEadService = Depends(get_service)):
+    """Cursos livres à venda sem turma (preço único)."""
+    return service.cursos_livres()
+
+
+@vitrine_router.get("/cursos/{curso_id}", response_model=CursoLivreDetalheOut)
+async def curso_livre(curso_id: str, service: VendasEadService = Depends(get_service)):
+    return service.curso_livre(curso_id)
+
+
 @vitrine_router.post("/inscricao", response_model=LoginResponse, status_code=status.HTTP_201_CREATED)
 async def inscricao(payload: InscricaoIn, ip: Optional[str] = Depends(get_client_ip),
                     service: VendasEadService = Depends(get_service)):
@@ -58,6 +71,12 @@ async def loja(ctx: Dict[str, Any] = Depends(require_aluno_ead), service: Vendas
 async def entrar_na_turma(turma_id: str, ctx: Dict[str, Any] = Depends(require_aluno_ead),
                           service: VendasEadService = Depends(get_service)):
     return service.inscrever_aluno(ctx, turma_id)
+
+
+@loja_router.post("/cursos/{curso_id}/inscrever", response_model=LojaOut)
+async def entrar_no_curso(curso_id: str, ctx: Dict[str, Any] = Depends(require_aluno_ead),
+                          service: VendasEadService = Depends(get_service)):
+    return service.entrar_no_curso(ctx, curso_id)
 
 
 @loja_router.post("/checkout", response_model=PedidoAlunoOut, status_code=status.HTTP_201_CREATED)

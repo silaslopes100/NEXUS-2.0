@@ -20,7 +20,11 @@ const obter = vi.fn(async (): Promise<LandingConteudo> => conteudo);
 vi.mock('@/features/landing/api', () => ({ landingApi: { obter: () => obter() } }));
 vi.mock('@/features/ead_vendas/api', async (original) => ({
   ...(await original<typeof import('@/features/ead_vendas/api')>()),
-  vitrineApi: { turmas: vi.fn(async () => []) },
+  vitrineApi: {
+    turmas: vi.fn(async () => []),
+    cursos: vi.fn(async () => [{ id: 'c1', nome: 'Libras básico', descricao: null, carga_horaria_total: 40, total_disciplinas: 3,
+      modo_venda: 'disciplina', valor_ead: null, valor_minimo: 39.9 }]),
+  },
 }));
 
 vi.mock('@/features/comunicacao/api', async (original) => ({
@@ -52,6 +56,14 @@ describe('página inicial', () => {
     expect(screen.getByRole('heading', { name: 'Acontece por aqui' })).toBeTruthy();
     expect(screen.queryByText('Passo escondido')).toBeNull();
     expect(screen.getByRole('link', { name: /98888-7777/ }).getAttribute('href')).toBe('https://wa.me/5511988887777');
+  });
+
+  it('lista os cursos livres à venda, sem turma, com link para a página do curso', async () => {
+    render(<MemoryRouter><LandingPage /></MemoryRouter>);
+    expect(await screen.findByRole('heading', { name: 'Cursos livres' })).toBeTruthy();
+    expect(screen.getByText('Libras básico')).toBeTruthy();
+    expect(screen.getByText('R$ 39,90')).toBeTruthy();
+    expect(screen.getByRole('link', { name: /Conheça o curso/ }).getAttribute('href')).toBe('/curso-livre/c1');
   });
 
   it('sem o conteúdo (API fora do ar ou resposta inválida) a página não quebra e o login continua', async () => {

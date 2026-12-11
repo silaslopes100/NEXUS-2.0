@@ -38,8 +38,44 @@ _SELECT_TURMA = """
 """
 
 
+# Cursos livres à venda sem turma: nível "curso_livre", ativos, vendidos por preço único (com preço
+# preenchido) ou por disciplina. O modo "turma" segue o fluxo da Turma EAD e fica fora daqui.
+_SELECT_CURSO_LIVRE = """
+    SELECT cu.id, cu.nome, cu.descricao, cu.carga_horaria_total, cu.valor_ead, cu.modo_venda_ead,
+           (SELECT COUNT(*) FROM disciplinas d
+             WHERE d.curso_id = cu.id AND COALESCE(d.ativo, true)
+               AND NOT COALESCE(d.eh_extra_grade, false)) AS total_disciplinas,
+           (SELECT MIN(COALESCE(cfg.valor_ead, %(valor_padrao)s)) FROM disciplinas d
+              LEFT JOIN ava_disciplina_config cfg ON cfg.disciplina_id = d.id
+             WHERE d.curso_id = cu.id AND COALESCE(d.ativo, true)
+               AND NOT COALESCE(d.eh_extra_grade, false)) AS valor_minimo
+      FROM cursos cu
+     WHERE cu.nivel_academico = 'curso_livre' AND COALESCE(cu.status, 'ativo') = 'ativo'
+       AND ((cu.modo_venda_ead = 'curso' AND cu.valor_ead > 0) OR cu.modo_venda_ead = 'disciplina')
+"""
+
+
+def dividir_valor(total: float, partes: int) -> List[float]:
+    """Divide em centavos; o resto vai para a primeira parte, para a soma bater com o total."""
+    centavos = int(round(total * 100))
+    base, resto = divmod(centavos, partes)
+    return [(base + (resto if i == 0 else 0)) / 100 for i in range(partes)]
+
+
 class PostgresVendasEadRepository:
     # ------------------------------------------------------------------ vitrine
+
+    def cursos_livres_abertos(self) -> List[Dict[str, Any]]:
+        with get_db_cursor() as cur:
+            cur.execute(_SELECT_CURSO_LIVRE + " ORDER BY cu.nome", {"valor_padrao": VALOR_EAD_PADRAO})
+            return [_limpar(r) for r in cur.fetchall()]
+
+    def curso_livre(self, curso_id: str) -> Optional[Dict[str, Any]]:
+        if not uuid_valido(curso_id):
+            return None
+        with get_db_cursor() as cur:
+            cur.execute(_SELECT_CURSO_LIVRE + " AND cu.id = %(c)s", {"valor_padrao": VALOR_EAD_PADRAO, "c": curso_id})
+            return _limpar(cur.fetchone())
 
     def turmas_abertas(self) -> List[Dict[str, Any]]:
         with get_db_cursor() as cur:
@@ -161,8 +197,42 @@ class PostgresVendasEadRepository:
         )
         return matricula_id
 
-    def criar_aluno_inscrito(self, dados: Dict[str, Any], turma_id: str, **matricula: Any) -> Dict[str, str]:
-        """Cria usuário + aluno EAD (sem Polo) e já o matricula na turma, numa transação."""
+    @staticmethod
+    def _vincular_curso(cur, aluno_id: str, curso_id: str, *, origem: str = "site") -> str:
+        """Matrícula num curso livre, sem turma. Matrícula cancelada no curso é reativada."""
+        cur.execute(
+            """SELECT id FROM cursos WHERE id = %s AND nivel_academico = 'curso_livre'
+                  AND COALESCE(status, 'ativo') = 'ativo' AND valor_ead > 0""",
+            (curso_id,),
+        )
+        if not cur.fetchone():
+            raise LookupError("Curso livre não encontrado ou fora de venda.")
+        cur.execute("""SELECT id, status FROM matriculas_ead WHERE aluno_id = %s AND curso_id = %s
+                        ORDER BY data_matricula DESC NULLS LAST LIMIT 1""", (aluno_id, curso_id))
+        existente = cur.fetchone()
+        if existente and existente["status"] == "ativa":
+            raise JaInscrito()
+        if existente:
+            cur.execute(
+                """UPDATE matriculas_ead
+                      SET status = 'ativa', cancelada_em = NULL, cancelada_por = NULL, motivo_cancelamento = NULL,
+                          atualizado_em = now()
+                    WHERE id = %s""",
+                (existente["id"],),
+            )
+            return str(existente["id"])
+        matricula_id = str(uuid.uuid4())
+        cur.execute(
+            """INSERT INTO matriculas_ead (id, aluno_id, curso_id, ativa_automaticamente, data_matricula, tipo, origem,
+                                            status, turma_id, criado_em, atualizado_em)
+               VALUES (%s, %s, %s, true, now(), 'regular', %s, 'ativa', NULL, now(), now())""",
+            (matricula_id, aluno_id, curso_id, origem),
+        )
+        return matricula_id
+
+    def criar_aluno_inscrito(self, dados: Dict[str, Any], turma_id: Optional[str] = None, *,
+                             curso_id: Optional[str] = None, **matricula: Any) -> Dict[str, str]:
+        """Cria usuário + aluno EAD (sem Polo) e já o matricula na turma (ou no curso livre), numa transação."""
         usuario_id, aluno_id = str(uuid.uuid4()), str(uuid.uuid4())
         with get_db_cursor() as cur:
             cur.execute(
@@ -183,12 +253,42 @@ class PostgresVendasEadRepository:
                            %s, 'ativo', now(), now(), now())""",
                 (aluno_id, usuario_id, dados["data_nascimento"]),
             )
-            matricula_id = self._vincular_turma(cur, aluno_id, turma_id, **matricula)
+            if curso_id:
+                matricula_id = self._vincular_curso(cur, aluno_id, curso_id)
+            else:
+                matricula_id = self._vincular_turma(cur, aluno_id, turma_id, **matricula)
         return {"usuario_id": usuario_id, "aluno_id": aluno_id, "matricula_id": matricula_id}
 
     def inscrever_aluno(self, aluno_id: str, turma_id: str, **matricula: Any) -> str:
         with get_db_cursor() as cur:
             return self._vincular_turma(cur, aluno_id, turma_id, **matricula)
+
+    def inscrever_no_curso(self, aluno_id: str, curso_id: str) -> str:
+        with get_db_cursor() as cur:
+            return self._vincular_curso(cur, aluno_id, curso_id)
+
+    def cursos_livres_do_aluno(self, aluno_id: str) -> List[Dict[str, Any]]:
+        """Cursos livres em que o aluno tem matrícula ativa (com ou sem compra)."""
+        with get_db_cursor() as cur:
+            cur.execute(
+                _SELECT_CURSO_LIVRE + """ AND EXISTS (SELECT 1 FROM matriculas_ead m WHERE m.aluno_id = %(a)s
+                                                         AND m.curso_id = cu.id AND m.status = 'ativa')
+                                          ORDER BY cu.nome""",
+                {"valor_padrao": VALOR_EAD_PADRAO, "a": aluno_id},
+            )
+            return [_limpar(r) for r in cur.fetchall()]
+
+    def criar_compras_curso(self, aluno_id: str, pedido_id: str, disciplina_ids: List[str], total: float) -> None:
+        """Curso livre: uma compra por disciplina no mesmo pedido; o pagamento libera todas juntas."""
+        with get_db_cursor() as cur:
+            for disciplina_id, valor in zip(disciplina_ids, dividir_valor(total, len(disciplina_ids))):
+                cur.execute(
+                    """INSERT INTO compras_disciplina_ead (id, aluno_id, disciplina_id, valor_pago, status_pagamento,
+                                                          pedido_id, turma_id, com_livro, reprovado_por_prazo, origem,
+                                                          criado_em, atualizado_em)
+                       VALUES (%s, %s, %s, %s, 'pendente', %s, NULL, false, false, 'loja', now(), now())""",
+                    (str(uuid.uuid4()), aluno_id, disciplina_id, valor, pedido_id),
+                )
 
     # ------------------------------------------------------------------ loja
 
@@ -289,12 +389,15 @@ class PostgresVendasEadRepository:
         """Pagamento confirmado: a compra vira paga e a disciplina abre no AVA. Idempotente."""
         with get_db_cursor() as cur:
             cur.execute(
+                # Pedido de curso livre tem várias compras: cada uma já guarda a sua parte do valor.
                 """UPDATE compras_disciplina_ead
-                      SET status_pagamento = 'pago', valor_pago = COALESCE(%s, valor_pago),
+                      SET status_pagamento = 'pago',
+                          valor_pago = CASE WHEN (SELECT COUNT(*) FROM compras_disciplina_ead x WHERE x.pedido_id = %s) = 1
+                                            THEN COALESCE(%s, valor_pago) ELSE valor_pago END,
                           liberada_em = COALESCE(liberada_em, now()), reprovado_por_prazo = false, atualizado_em = now()
                     WHERE pedido_id = %s AND COALESCE(status_pagamento, '') <> 'pago'
                 RETURNING id""",
-                (valor, pedido_id),
+                (pedido_id, valor, pedido_id),
             )
             ids = [str(r["id"]) for r in cur.fetchall()]
             if ids and pagamento_id:
@@ -305,14 +408,22 @@ class PostgresVendasEadRepository:
         filtro = " AND p.id = %s" if pedido_id else ""
         with get_db_cursor() as cur:
             cur.execute(
+                # Pedido de curso livre tem uma compra por disciplina: uma linha só, com o nome do curso.
                 f"""SELECT p.id, p.numero, p.tipo, p.status, p.valor_total, p.criado_em, p.pago_em, p.enviado_em,
-                           p.entregue_em, c.disciplina_id, d.nome AS disciplina_nome, c.com_livro,
+                           p.entregue_em,
+                           CASE WHEN c.n > 1 THEN NULL ELSE c.disciplina_id END AS disciplina_id,
+                           CASE WHEN c.n > 1 THEN 'Curso livre — ' || cu.nome ELSE d.nome END AS disciplina_nome,
+                           c.com_livro,
                            pg.id AS pagamento_id, pg.status AS pagamento_status, pg.billing_type, pg.valor AS pagamento_valor,
                            pg.vencimento_em, pg.pix_copia_cola, pg.pix_qrcode_base64, pg.boleto_url, pg.invoice_url,
                            pg.linha_digitavel, en.transportadora, en.codigo_rastreio
                       FROM pedidos p
-                      LEFT JOIN compras_disciplina_ead c ON c.pedido_id = p.id
+                      LEFT JOIN LATERAL (
+                          SELECT x.disciplina_id, x.com_livro, COUNT(*) OVER () AS n FROM compras_disciplina_ead x
+                           WHERE x.pedido_id = p.id ORDER BY x.criado_em, x.id LIMIT 1
+                      ) c ON true
                       LEFT JOIN disciplinas d ON d.id = c.disciplina_id
+                      LEFT JOIN cursos cu ON cu.id = d.curso_id
                       LEFT JOIN LATERAL (
                           SELECT x.* FROM pagamentos x WHERE x.pedido_id = p.id ORDER BY x.criado_em DESC LIMIT 1
                       ) pg ON true

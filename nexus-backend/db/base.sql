@@ -866,6 +866,10 @@ CREATE TABLE public.cursos (
     nivel_academico character varying(32),
     calendario_id uuid,
     aulas_previstas_total integer DEFAULT 0 NOT NULL,
+    valor_ead numeric(10,2),
+    modo_venda_ead character varying(20) DEFAULT 'curso'::character varying NOT NULL,
+    CONSTRAINT ck_cursos_valor_ead CHECK (((valor_ead IS NULL) OR (valor_ead > (0)::numeric))),
+    CONSTRAINT ck_cursos_modo_venda_ead CHECK (((modo_venda_ead)::text = ANY ((ARRAY['curso'::character varying, 'disciplina'::character varying, 'turma'::character varying])::text[]))),
     CONSTRAINT ck_cursos_nivel_academico CHECK (((nivel_academico IS NULL) OR ((nivel_academico)::text = ANY ((ARRAY['bacharelado'::character varying, 'licenciatura'::character varying, 'tecnologo'::character varying, 'pos_graduacao'::character varying, 'mestrado'::character varying, 'curso_livre'::character varying])::text[]))))
 );
 
