@@ -7,7 +7,7 @@ from typing import Any, Dict, List, Literal, Optional
 
 from pydantic import BaseModel, EmailStr, Field, field_validator, model_validator
 
-from app.core.documentos import DocumentoInternacional, validar_identificacao
+from app.core.documentos import DocumentoInternacional, normalizar_telefone, validar_identificacao
 from app.core.endereco import UFS, validar_endereco
 Sexo = Literal["feminino", "masculino", "outro", "nao_informado"]
 EstadoCivil = Literal["solteiro", "casado", "divorciado", "viuvo", "uniao_estavel", "separado"]
@@ -37,10 +37,7 @@ def _uf(valor: Optional[str]) -> Optional[str]:
 
 
 def _telefone(valor: Optional[str]) -> Optional[str]:
-    digitos = _digitos(valor)
-    if digitos is not None and len(digitos) not in (10, 11):
-        raise ValueError("Telefone deve ter DDD + 8 ou 9 dígitos")
-    return digitos
+    return normalizar_telefone(valor)
 
 
 # ---------- Seções editáveis ----------

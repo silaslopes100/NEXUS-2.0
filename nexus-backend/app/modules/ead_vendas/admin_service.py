@@ -14,6 +14,7 @@ from typing import Any, Dict, Optional
 
 from fastapi import HTTPException, status
 
+from app.core.documentos import limpar_telefone
 from app.core.email import send_student_invite_email
 from app.core.security import generate_secure_token, hash_password, hash_token
 from app.modules.auth.repository import get_auth_repository
@@ -143,7 +144,7 @@ class GestaoEadService:
                 criado = self.vendas_repo.criar_aluno_inscrito({
                     "nome": novo.nome.strip(), "sobrenome": novo.sobrenome.strip(), "email": email, "cpf": cpf,
                     **novo.campos_doc(),
-                    "celular": "".join(filter(str.isdigit, novo.celular or "")) or None,
+                    "celular": limpar_telefone(novo.celular) or None,
                     "data_nascimento": novo.data_nascimento,
                     "senha_hash": hash_password(secrets.token_urlsafe(24)), "perfil_id": perfil_id,
                 }, turma["id"], **extras)

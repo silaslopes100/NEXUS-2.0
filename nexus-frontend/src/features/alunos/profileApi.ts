@@ -34,8 +34,6 @@ export const perfilAlunoApi = {
   async update(payload: PerfilAlunoForm): Promise<PerfilAluno> {
     const { data } = await apiClient.put<PerfilAluno>('/alunos/meu-perfil', {
       ...payload,
-      telefone: onlyDigits(payload.telefone),
-      celular: onlyDigits(payload.celular),
       cep: payload.pais === 'BR' ? onlyDigits(payload.cep) : payload.cep.trim(),
     });
     return data;

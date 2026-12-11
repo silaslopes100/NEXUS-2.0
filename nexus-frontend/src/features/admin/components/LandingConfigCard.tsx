@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { TelefoneInput } from '@/components/forms/TelefoneInput';
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ExternalLink, Globe, ImagePlus, Loader2, Plus, Save, Trash2 } from 'lucide-react';
 import { enviarArquivoDireto, urlArquivo } from '@/lib/uploadDireto';
 import { IconeLanding, LandingConteudo, PassoLanding, landingApi } from '@/features/landing/api';
@@ -208,8 +209,8 @@ export const LandingConfigCard: React.FC<{ onSalvo: (msg: string, erro?: boolean
       <Bloco titulo="Contato (rodapé)">
         <p className="text-[11px] text-slate-500">Os campos vazios não aparecem.</p>
         <div className="grid gap-3 md:grid-cols-2">
-          <Campo rotulo="WhatsApp"><input className={inputCls} maxLength={40} placeholder="(11) 99999-9999" value={c.contato.whatsapp} onChange={(e) => secao('contato', { whatsapp: e.target.value })} /></Campo>
-          <Campo rotulo="Telefone"><input className={inputCls} maxLength={40} value={c.contato.telefone} onChange={(e) => secao('contato', { telefone: e.target.value })} /></Campo>
+          <Campo rotulo="WhatsApp"><TelefoneInput formatado className={inputCls} value={c.contato.whatsapp} onChange={(whatsapp) => secao('contato', { whatsapp })} /></Campo>
+          <Campo rotulo="Telefone"><TelefoneInput formatado className={inputCls} value={c.contato.telefone} onChange={(telefone) => secao('contato', { telefone })} /></Campo>
           <Campo rotulo="E-mail"><input className={inputCls} type="email" maxLength={120} value={c.contato.email} onChange={(e) => secao('contato', { email: e.target.value })} /></Campo>
           <Campo rotulo="Endereço"><input className={inputCls} maxLength={200} value={c.contato.endereco} onChange={(e) => secao('contato', { endereco: e.target.value })} /></Campo>
         </div>

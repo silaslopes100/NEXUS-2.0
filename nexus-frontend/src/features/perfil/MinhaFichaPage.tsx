@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { CheckCircle2, ImagePlus, KeyRound, Loader2, Save, UserRound } from 'lucide-react';
 import { apiClient } from '@/api/client';
 import { apiErrorMessage } from '@/features/alunos/api';
-import { formatPhone, onlyDigits } from '@/features/alunos/profileSchema';
+import { TelefoneInput } from '@/components/forms/TelefoneInput';
 import { UsuarioAvatarProprio } from '@/components/layout/UsuarioAvatarProprio';
 import { useAuthStore } from '@/stores/authStore';
 
@@ -43,8 +43,8 @@ export const MinhaFichaPage: React.FC = () => {
 
   const aplicar = (p: Perfil) => {
     setPerfil(p);
-    setTelefone(formatPhone(p.telefone || ''));
-    setCelular(formatPhone(p.celular || ''));
+    setTelefone(p.telefone || '');
+    setCelular(p.celular || '');
   };
 
   useEffect(() => {
@@ -59,7 +59,7 @@ export const MinhaFichaPage: React.FC = () => {
     setSalvando(true);
     setMsg(null);
     try {
-      const r = await apiClient.put<Perfil>('/perfil', { telefone: onlyDigits(telefone), celular: onlyDigits(celular) });
+      const r = await apiClient.put<Perfil>('/perfil', { telefone, celular });
       aplicar(r.data);
       setMsg({ ok: true, texto: 'Dados de contato atualizados.' });
     } catch (err) {
@@ -156,11 +156,11 @@ export const MinhaFichaPage: React.FC = () => {
           </label>
           <label>
             <span className={rotulo}>Telefone</span>
-            <input className={campo} value={telefone} onChange={(e) => setTelefone(formatPhone(e.target.value))} placeholder="(00) 0000-0000" />
+            <TelefoneInput className={campo} value={telefone} onChange={setTelefone} placeholder="(00) 0000-0000" />
           </label>
           <label>
             <span className={rotulo}>Celular</span>
-            <input className={campo} value={celular} onChange={(e) => setCelular(formatPhone(e.target.value))} placeholder="(00) 00000-0000" />
+            <TelefoneInput className={campo} value={celular} onChange={setCelular} />
           </label>
         </div>
         <p className="text-[11px] text-slate-500">Nome e e-mail são alterados pela secretaria/administração.</p>

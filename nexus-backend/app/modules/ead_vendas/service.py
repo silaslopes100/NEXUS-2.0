@@ -45,7 +45,7 @@ from app.modules.financeiro.gateways.base import EnderecoPagador, Pagador
 from app.modules.financeiro.repository import get_financeiro_repository
 from app.modules.financeiro.service import FinanceiroService
 from app.modules.instalacao.licenca import hoje_local
-from app.core.documentos import DocumentoInternacional, cpf_valido, normalizar_cpf, validar_identificacao
+from app.core.documentos import DocumentoInternacional, cpf_valido, limpar_telefone, normalizar_cpf, validar_identificacao
 from app.core.endereco import MSG_SO_LICENCA, no_brasil
 
 logger = logging.getLogger(__name__)
@@ -157,7 +157,7 @@ class VendasEadService:
             criado = self.repo.criar_aluno_inscrito({
                 "nome": dados.nome.strip(), "sobrenome": dados.sobrenome.strip(), "email": email, "cpf": cpf,
                 **dados.campos_doc(),
-                "celular": "".join(filter(str.isdigit, dados.celular)), "data_nascimento": dados.data_nascimento,
+                "celular": limpar_telefone(dados.celular), "data_nascimento": dados.data_nascimento,
                 "senha_hash": hash_password(dados.senha), "perfil_id": perfil_id,
             }, turma["id"])
         except TurmaLotada:

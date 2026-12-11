@@ -17,6 +17,7 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field
 from psycopg2.errors import UniqueViolation
 from vercel import blob
 
+from app.core.documentos import normalizar_telefone
 from app.core.endereco import validar_endereco
 from app.core.config import settings
 from app.core.database import get_db_cursor
@@ -401,20 +402,11 @@ async def update_meu_perfil(
     for key, value in values.items():
         if isinstance(value, str):
             values[key] = value.strip() or None
-    for field, expected_length, label in (
-        ("telefone", 11, "O telefone"),
-        ("celular", 11, "O celular"),
-    ):
-        value = values[field]
-        if value is None:
-            continue
-        digits = re.sub(r"\D", "", value)
-        if len(digits) != expected_length:
-            raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-                detail=f"{label} deve conter {expected_length} dígitos",
-            )
-        values[field] = digits
+    for field in ("telefone", "celular"):
+        try:
+            values[field] = normalizar_telefone(values[field])
+        except ValueError as exc:
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc))
     if values["email"] is None:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Loader2, Save, Truck } from 'lucide-react';
+import { TelefoneInput } from '@/components/forms/TelefoneInput';
 import { adminApi } from '@/features/admin/api';
 import { useCepAddress } from '@/features/polos_escolas/useCepAddress';
 import { EnderecoCompleto } from '@/types/polos';
@@ -106,7 +107,10 @@ export const RemetenteEtiquetaCard: React.FC<{ valorAtual?: unknown; onSalvo: (m
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         {campo('Nome / razão social *', dados.nome, (v) => setDados({ ...dados, nome: v }), 'col-span-2', { required: true })}
         {campo('CPF/CNPJ', dados.documento, (v) => setDados({ ...dados, documento: mascaraDocumento(v) }))}
-        {campo('Telefone', dados.telefone, (v) => setDados({ ...dados, telefone: v }))}
+        <label className="space-y-1">
+          <span className="text-[11px] font-semibold text-slate-400">Telefone</span>
+          <TelefoneInput formatado className={inputCls} value={dados.telefone || ''} onChange={(telefone) => setDados({ ...dados, telefone })} />
+        </label>
         {campo('CEP *', endereco.cep, (v) => changeAddress('cep', v), '', { required: true, inputMode: 'numeric' })}
         {campo('Logradouro *', endereco.logradouro, (v) => changeAddress('logradouro', v), 'col-span-2', { required: true })}
         {campo('Número', endereco.numero, (v) => changeAddress('numero', v))}

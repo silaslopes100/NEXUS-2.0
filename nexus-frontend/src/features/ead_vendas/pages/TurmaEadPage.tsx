@@ -10,6 +10,7 @@ import { useAuthStore } from '@/stores/authStore';
 import { CabecalhoPublico } from '../components/CabecalhoPublico';
 import { DisciplinaVitrine, TurmaVitrineDetalhe, brl, dataBr, lojaApi, vitrineApi } from '../api';
 import { DocumentoFields } from '@/components/forms/DocumentoFields';
+import { TelefoneInput } from '@/components/forms/TelefoneInput';
 import { DocInternacional, cpfValido, docParaApi, mascaraCpf } from '@/lib/documentos';
 
 const campo =
@@ -17,12 +18,6 @@ const campo =
 const rotulo = 'mb-1 block text-xs font-semibold uppercase tracking-wider text-slate-400';
 
 const soDigitos = (v: string) => v.replace(/\D/g, '');
-const mascaraCelular = (v: string) => {
-  if (v.trim().startsWith('+')) return v.slice(0, 20); // número internacional: como digitado
-  const d = soDigitos(v).slice(0, 11);
-  return d.length <= 10 ? d.replace(/(\d{2})(\d)/, '($1) $2').replace(/(\d{4})(\d)/, '$1-$2')
-    : d.replace(/(\d{2})(\d)/, '($1) $2').replace(/(\d{5})(\d)/, '$1-$2');
-};
 
 const FAQ = [
   ['A matrícula tem custo?', 'Não. A inscrição na turma é gratuita: você paga apenas cada disciplina, quando ela for liberada.'],
@@ -85,7 +80,6 @@ export const TurmaEadPage: React.FC = () => {
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) => {
     let v = e.target.value;
     if (k === 'cpf') v = mascaraCpf(v);
-    if (k === 'celular') v = mascaraCelular(v);
     setForm((f) => ({ ...f, [k]: v }));
   };
 
@@ -109,7 +103,7 @@ export const TurmaEadPage: React.FC = () => {
       const r = await vitrineApi.inscrever({
         turma_id: turma.id, nome: form.nome.trim(), sobrenome: form.sobrenome.trim(), email: form.email.trim(),
         cpf: soDigitos(form.cpf) || null, ...docParaApi(doc),
-        celular: soDigitos(form.celular), data_nascimento: form.data_nascimento,
+        celular: form.celular, data_nascimento: form.data_nascimento,
         senha: form.senha, aceite_termos: aceite, site: form.site,
       });
       setSession(r.access_token, r.refresh_token, r.usuario, r.perfil || r.usuario.perfil, r.permissoes || []);
@@ -277,7 +271,7 @@ export const TurmaEadPage: React.FC = () => {
                       onCpfChange={(cpf) => setForm((f) => ({ ...f, cpf }))} doc={doc} onDocChange={setDoc} />
                     <div className="grid grid-cols-2 gap-3">
                       <label><span className={rotulo}>Nascimento</span><input type="date" value={form.data_nascimento} onChange={set('data_nascimento')} className={campo} /></label>
-                      <label><span className={rotulo}>Celular</span><input value={form.celular} onChange={set('celular')} className={campo} inputMode="tel" placeholder="(11) 90000-0000 ou +351…" autoComplete="tel" /></label>
+                      <label><span className={rotulo}>Celular</span><TelefoneInput value={form.celular} onChange={(celular) => setForm((f) => ({ ...f, celular }))} className={campo} autoComplete="tel" /></label>
                     </div>
                     <button type="submit" disabled={!etapa1Ok}
                       className="w-full rounded-2xl bg-nexus-yellow py-3.5 text-sm font-extrabold text-ink hover:bg-nexus-yellow-hover disabled:opacity-50">

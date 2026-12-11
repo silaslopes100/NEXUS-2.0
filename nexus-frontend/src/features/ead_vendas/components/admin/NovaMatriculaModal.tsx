@@ -3,6 +3,7 @@ import { GraduationCap, Loader2, Search, UserPlus, X } from 'lucide-react';
 import { mensagemErro } from '@/features/comunicacao/api';
 import { AlunoEadBusca, TipoMatricula, TurmaEadOpcao, gestaoEadApi } from '../../adminApi';
 import { DocumentoFields } from '@/components/forms/DocumentoFields';
+import { TelefoneInput } from '@/components/forms/TelefoneInput';
 import { DocInternacional, cpfValido, docParaApi } from '@/lib/documentos';
 
 const campo =
@@ -57,7 +58,7 @@ export const NovaMatriculaModal: React.FC<Props> = ({ turmas, onFechar, onCriada
         ...(modo === 'existente' ? { aluno_id: aluno!.aluno_id } : {
           novo_aluno: {
             ...novo, cpf: novo.cpf.replace(/\D/g, '') || null, ...docParaApi(doc),
-            celular: novo.celular.replace(/\D/g, '') || undefined,
+            celular: novo.celular || undefined,
           },
         }),
       });
@@ -130,7 +131,7 @@ export const NovaMatriculaModal: React.FC<Props> = ({ turmas, onFechar, onCriada
               <DocumentoFields className="sm:col-span-2" inputCls={campo} labelCls={rotulo} cpf={novo.cpf}
                 onCpfChange={(cpf) => setNovo((n) => ({ ...n, cpf }))} doc={doc} onDocChange={setDoc} />
               <label><span className={rotulo}>Nascimento</span><input type="date" value={novo.data_nascimento} onChange={setN('data_nascimento')} className={campo} /></label>
-              <label><span className={rotulo}>Celular</span><input value={novo.celular} onChange={setN('celular')} className={campo} inputMode="tel" /></label>
+              <label><span className={rotulo}>Celular</span><TelefoneInput value={novo.celular} onChange={(celular) => setNovo((x) => ({ ...x, celular }))} className={campo} /></label>
               <p className="text-[11px] text-slate-500 sm:col-span-2">O aluno recebe por e-mail o convite para criar a senha de acesso.</p>
             </div>
           )}

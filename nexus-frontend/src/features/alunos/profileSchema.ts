@@ -3,14 +3,11 @@ import { noBrasil } from '@/lib/paises';
 
 export const onlyDigits = (value: string): string => value.replace(/\D/g, '');
 
-export const formatPhone = (value: string): string => {
-  const digits = onlyDigits(value).slice(0, 11);
-  if (digits.length <= 2) {
-    if (!digits.length) return '';
-    return digits.length === 2 ? `(${digits}) ` : `(${digits}`;
-  }
-  if (digits.length <= 7) return `(${digits.slice(0, 2)}) ${digits.slice(2)}`;
-  return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7)}`;
+/** Mesmo formato do TelefoneInput: Brasil com DDD (10/11 dígitos) ou internacional E.164 (+ e 8–15 dígitos). */
+export const telefoneValido = (value: string): boolean => {
+  const digits = onlyDigits(value);
+  if (!digits) return true;
+  return value.startsWith('+') ? digits.length >= 8 && digits.length <= 15 : digits.length === 10 || digits.length === 11;
 };
 
 export const formatCep = (value: string): string => {
@@ -19,19 +16,10 @@ export const formatCep = (value: string): string => {
   return `${digits.slice(0, 5)}-${digits.slice(5)}`;
 };
 
-const optionalDigitsWithLength = (length: number, label: string) =>
-  z.string().refine(
-    (value) => {
-      const digits = onlyDigits(value);
-      return digits.length === 0 || digits.length === length;
-    },
-    `${label} deve conter ${length} dígitos`
-  );
-
 export const perfilAlunoSchema = z.object({
   email: z.string().trim().min(1, 'Informe o e-mail').email('Informe um e-mail válido'),
-  telefone: optionalDigitsWithLength(11, 'O telefone'),
-  celular: optionalDigitsWithLength(11, 'O celular'),
+  telefone: z.string().refine(telefoneValido, 'Telefone inválido'),
+  celular: z.string().refine(telefoneValido, 'Celular inválido'),
   cep: z.string().max(16, 'O código postal deve ter no máximo 16 caracteres'),
   logradouro: z.string().max(255, 'O logradouro deve ter no máximo 255 caracteres'),
   numero: z.string().max(32, 'O número deve ter no máximo 32 caracteres'),

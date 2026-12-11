@@ -214,8 +214,8 @@ async def test_student_updates_email_contacts_and_address(client, profile_databa
 @pytest.mark.parametrize(
     ("field", "value", "expected_detail"),
     [
-        ("telefone", "(11) 3333-4444", "O telefone deve conter 11 dígitos"),
-        ("celular", "(11) 99999-123", "O celular deve conter 11 dígitos"),
+        ("telefone", "(11) 3333-444", "Telefone inválido: informe DDD + número ou o código do país (+)"),
+        ("celular", "+351 12", "Telefone inválido: informe DDD + número ou o código do país (+)"),
         ("cep", "01000-00", "CEP deve ter 8 dígitos"),
     ],
 )

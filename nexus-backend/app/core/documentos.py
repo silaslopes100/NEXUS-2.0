@@ -51,6 +51,23 @@ def documento_valido(valor: Optional[str]) -> bool:
     return _cpf_valido(d) if len(d) == 11 else _cnpj_valido(d) if len(d) == 14 else False
 
 
+def limpar_telefone(valor: Optional[str]) -> str:
+    """Só dígitos, mantendo o "+" inicial do formato internacional (E.164)."""
+    digitos = normalizar_documento(valor)
+    return f"+{digitos}" if digitos and (valor or "").strip().startswith("+") else digitos
+
+
+def normalizar_telefone(valor: Optional[str]) -> Optional[str]:
+    """Brasil: DDD + número (10/11 dígitos). Exterior: E.164 (+ e 8–15 dígitos). ValueError se inválido."""
+    limpo = limpar_telefone(valor)
+    if not limpo:
+        return None
+    total = len(limpo.lstrip("+"))
+    if (limpo.startswith("+") and 8 <= total <= 15) or (not limpo.startswith("+") and total in (10, 11)):
+        return limpo
+    raise ValueError("Telefone inválido: informe DDD + número ou o código do país (+)")
+
+
 def normalizar_cpf(cpf: Optional[str]) -> str:
     return normalizar_documento(cpf)
 

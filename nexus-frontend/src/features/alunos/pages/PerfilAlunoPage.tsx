@@ -4,12 +4,12 @@ import { apiErrorMessage } from '@/features/alunos/api';
 import { perfilAlunoApi, PerfilAluno } from '@/features/alunos/profileApi';
 import {
   formatCep,
-  formatPhone,
   onlyDigits,
   perfilAlunoSchema,
   PerfilAlunoForm,
 } from '@/features/alunos/profileSchema';
 import { PaisSelect } from '@/components/forms/PaisSelect';
+import { TelefoneInput } from '@/components/forms/TelefoneInput';
 import { noBrasil, rotuloCampoEndereco } from '@/lib/paises';
 import { lookupAddressByCep } from '@/features/alunos/viacep';
 import { useAuthStore } from '@/stores/authStore';
@@ -34,8 +34,8 @@ const inputClass =
 function toForm(perfil: PerfilAluno): PerfilAlunoForm {
   return {
     email: perfil.email || '',
-    telefone: formatPhone(perfil.telefone || ''),
-    celular: formatPhone(perfil.celular || ''),
+    telefone: perfil.telefone || '',
+    celular: perfil.celular || '',
     cep: noBrasil(perfil.endereco.pais) ? formatCep(perfil.endereco.cep || '') : perfil.endereco.cep || '',
     logradouro: perfil.endereco.logradouro || '',
     numero: perfil.endereco.numero || '',
@@ -135,9 +135,7 @@ export const PerfilAlunoPage: React.FC = () => {
   }, [perfil?.foto_url]);
 
   const handleChange = (field: keyof PerfilAlunoForm, value: string) => {
-    const formattedValue = field === 'telefone' || field === 'celular'
-      ? formatPhone(value)
-      : field === 'cep' && noBrasil(form.pais)
+    const formattedValue = field === 'cep' && noBrasil(form.pais)
         ? formatCep(value)
         : value;
     // Trocar o país invalida CEP e UF do formato anterior.
@@ -292,25 +290,28 @@ export const PerfilAlunoPage: React.FC = () => {
   const field = (name: keyof PerfilAlunoForm, label: string, options?: { required?: boolean; autoComplete?: string }) => (
     <label className="block space-y-1.5" key={name}>
       <span className="text-xs font-semibold text-slate-300">{label}</span>
+      {name === 'telefone' || name === 'celular' ? (
+        <TelefoneInput className={inputClass} value={form[name]} autoComplete={options?.autoComplete}
+          onChange={(valor) => handleChange(name, valor)} />
+      ) : (
       <input
         className={inputClass}
         name={name}
-        type={name === 'email' ? 'email' : name === 'telefone' || name === 'celular' ? 'tel' : 'text'}
-        inputMode={name === 'telefone' || name === 'celular' || (name === 'cep' && noBrasil(form.pais)) ? 'numeric' : undefined}
+        type={name === 'email' ? 'email' : 'text'}
+        inputMode={name === 'cep' && noBrasil(form.pais) ? 'numeric' : undefined}
         value={form[name]}
         required={options?.required}
         autoComplete={options?.autoComplete}
         maxLength={
-          name === 'telefone' || name === 'celular'
-            ? 18
-            : name === 'cep'
-              ? (noBrasil(form.pais) ? 9 : 16)
-              : name === 'uf'
-                ? (noBrasil(form.pais) ? 2 : 60)
-                : undefined
+          name === 'cep'
+            ? (noBrasil(form.pais) ? 9 : 16)
+            : name === 'uf'
+              ? (noBrasil(form.pais) ? 2 : 60)
+              : undefined
         }
         onChange={(event) => handleChange(name, event.target.value)}
       />
+      )}
     </label>
   );
 
