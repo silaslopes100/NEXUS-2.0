@@ -11,6 +11,10 @@ banco novo do cliente, no passo "carga" do provisionamento:
   alternativas; as tentativas dos alunos não), o conteúdo delas (materiais, configuração e estrutura do AVA:
   capítulos, aulas e itens; produto/kit) e o calendário acadêmico do curso.
 
+- **Notas do legado**: a maior nota de cada aluno por disciplina (carregada na base atual pelo ETL do
+  nexus-backend) vai junto quando o aluno e a disciplina estão no destino, e o histórico é recalculado lá.
+  Notas de provas feitas na base atual não vêm, como as tentativas.
+
   Os **arquivos** dos materiais e anexos são copiados depois, no passo "arquivos" (``console.arquivos_carga``),
   quando os stores do Blob da instalação já existem.
 
@@ -41,6 +45,8 @@ GRUPOS: List[Dict[str, Any]] = [
             {"tabela": "perfis", "motivo": "Perfis usados por esses usuários (casados pelo nome)."},
             {"tabela": "alunos", "motivo": "Cadastro de aluno desses usuários. A matrícula é renumerada com o prefixo do cliente."},
             {"tabela": "professores", "motivo": "Cadastro de professor desses usuários."},
+            {"tabela": "notas", "motivo": "Notas do legado (a maior por disciplina), para as disciplinas que estão no destino."},
+            {"tabela": "historico_unificado", "motivo": "Histórico dos alunos, recalculado pelas notas."},
         ],
     },
     {
@@ -69,7 +75,7 @@ _GRUPO = {g["chave"]: g for g in GRUPOS}
 # Ordem de gravação (pai antes de filho).
 ORDEM = ["perfis", "polos", "escolas", "usuarios", "alunos", "professores", "calendarios_academicos", "cursos",
          "disciplinas", "avaliacoes", "avaliacao_questoes", "avaliacao_alternativas", "disciplina_conteudos",
-         "ava_disciplina_config", "ava_capitulos", "ava_aulas", "ava_aula_itens", "produtos"]
+         "ava_disciplina_config", "ava_capitulos", "ava_aulas", "ava_aula_itens", "produtos", "notas", "historico_unificado"]
 
 TIMEOUT_CONEXAO_S = 10
 PREFIXO_PADRAO = "NX"
@@ -370,6 +376,29 @@ class _Copia:
         if arquivos:
             self.log(f"{arquivos} material(is)/anexo(s) com arquivo: serão copiados no passo de arquivos.")
 
+    def notas(self) -> None:
+        """Notas do legado dos alunos e disciplinas presentes no destino (inclusive de cargas anteriores)."""
+        self.d.execute("SELECT id::text FROM alunos")
+        alunos = [r[0] for r in self.d.fetchall()]
+        self.d.execute("SELECT id::text FROM disciplinas")
+        disciplinas = [r[0] for r in self.d.fetchall()]
+        self.gravar("notas", self.ler(
+            "notas", "legacy_table = 'quiz' AND aluno_id = ANY(%s::uuid[]) AND disciplina_id = ANY(%s::uuid[])",
+            (alunos, disciplinas)))
+        # Mesma regra da instalação: vale a maior nota, aprovado a partir de 6.
+        self.d.execute(
+            "INSERT INTO historico_unificado AS h (aluno_id, disciplina_id, nota_final, status, eh_extra_grade, atualizado_em) "
+            "SELECT n.aluno_id, n.disciplina_id, MAX(n.valor), "
+            "       CASE WHEN MAX(n.valor) >= 6 THEN 'aprovado' ELSE 'reprovado' END, "
+            "       COALESCE(bool_or(d.eh_extra_grade), false), now() "
+            "FROM notas n JOIN disciplinas d ON d.id = n.disciplina_id "
+            "GROUP BY n.aluno_id, n.disciplina_id HAVING bool_or(n.legacy_table = 'quiz') "
+            "ON CONFLICT (aluno_id, disciplina_id) DO UPDATE SET nota_final = EXCLUDED.nota_final, "
+            "    status = EXCLUDED.status, atualizado_em = now() "
+            "WHERE h.nota_final IS DISTINCT FROM EXCLUDED.nota_final")
+        self.resultado["historico_unificado"] = {"lidos": self.d.rowcount, "inseridos": self.d.rowcount}
+        self.log(f"historico_unificado: {self.d.rowcount} registro(s) recalculado(s).")
+
 
 def executar(origem_dsn: str, destino_dsn: str, parametros: Dict[str, Any],
              log: Callable[..., None] = lambda _m, _nivel="info": None,
@@ -390,6 +419,7 @@ def executar(origem_dsn: str, destino_dsn: str, parametros: Dict[str, Any],
                 copia.polo(p["polo"]["polo_id"])
             if p["cursos"]["ativo"]:
                 copia.cursos(p["cursos"]["curso_ids"])
+            copia.notas()
             destino.commit()
         except psycopg2.Error as exc:
             destino.rollback()

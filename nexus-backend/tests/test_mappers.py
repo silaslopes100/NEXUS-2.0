@@ -5,7 +5,11 @@ from batch.legacy_sync.mappers.cursos_mapper import CursoMapper, _normalize_moda
 from batch.legacy_sync.mappers.disciplinas_mapper import DisciplinaConteudoMapper, DisciplinaMapper
 from batch.legacy_sync.mappers.matriculas_mapper import MatriculaMapper, _first_int
 from batch.legacy_sync.mappers.mensagens_mapper import ConversaMapper, MensagemMapper
-from batch.legacy_sync.mappers.notas_mapper import NotaMapper
+from batch.legacy_sync.mappers.notas_mapper import (
+    CURSOS_LEGADO_POR_DISCIPLINA,
+    DISCIPLINA_POR_CURSO_LEGADO,
+    NotaMapper,
+)
 from batch.legacy_sync.mappers.pagamentos_mapper import PagseguroMapper
 from batch.legacy_sync import schema
 
@@ -81,18 +85,40 @@ def test_matricula_requer_aluno():
 
 
 def test_nota_mapper():
-    reg = FakeRegistry(mapping={("alunos", "users", 5): "aluno-uuid",
-                                ("disciplinas", "section", 3): "disc-uuid"})
+    reg = FakeRegistry(mapping={("alunos", "users", 5): "aluno-uuid"})
     m = NotaMapper(registry=reg)
-    out = m.map({"id": 1, "user_id": "5", "section_id": "3",
-                 "result": "7.5", "data": "2024-01-10"})
+    out = m.map({"id": 1, "user_id": 5, "course_id": 41,
+                 "result": "7.5", "data": "1700000000"})
     assert out["origem"] == "ava"
     assert out["valor"] == 7.5
+    assert out["disciplina_id"] == "0aeb6073-c5c0-4814-9891-12c7d09ed31f"
+    assert out["lancado_em"] is not None
+    assert m.map({"id": 2, "user_id": 5, "course_id": 41, "result": 13})["valor"] == 10.0
+    assert m.map({"id": 3, "user_id": 5, "course_id": 71, "result": 9}) is None
+
+
+def test_nota_carrega_so_a_maior_por_aluno_e_disciplina():
+    class FonteQuiz:
+        def stream(self, *args, **kwargs):
+            yield {"id": 1, "user_id": 5, "course_id": 41, "result": 6}
+            yield {"id": 2, "user_id": 5, "course_id": 66, "result": 9}
+            yield {"id": 3, "user_id": 5, "course_id": 41, "result": 7}
+            yield {"id": 4, "user_id": 8, "course_id": 41, "result": 5}
+            yield {"id": 5, "user_id": 5, "course_id": 23, "result": 4}
+            yield {"id": 6, "user_id": 5, "course_id": 71, "result": 10}
+
+    linhas = list(NotaMapper().iter_source(FonteQuiz()))
+    assert [(r["id"], r["user_id"], r["result"]) for r in linhas] == [(1, 5, 9), (4, 8, 5), (5, 5, 4)]
+
+
+def test_de_para_de_notas_sem_curso_repetido():
+    assert len(CURSOS_LEGADO_POR_DISCIPLINA) == 23
+    assert len(DISCIPLINA_POR_CURSO_LEGADO) == sum(map(len, CURSOS_LEGADO_POR_DISCIPLINA.values())) == 61
 
 
 def test_nota_sem_aluno_ignora():
     m = NotaMapper(registry=FakeRegistry())
-    assert m.map({"id": 1, "user_id": "999", "section_id": "3", "result": 5.0}) is None
+    assert m.map({"id": 1, "user_id": 999, "course_id": 41, "result": 5.0}) is None
 
 
 def test_pagseguro_mapper_asaas():

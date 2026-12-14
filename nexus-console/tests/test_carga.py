@@ -20,7 +20,8 @@ from conftest import DSN_ADMIN
 def test_grupo_marcado_leva_todas_as_tabelas_relacionadas():
     p = carga.normalizar({"polo": {"ativo": True, "polo_id": "x", "tabelas": ["polos"]},
                           "cursos": {"ativo": True, "curso_ids": ["a", "a", "b"], "tabelas": []}})
-    assert p["polo"]["tabelas"] == ["polos", "escolas", "usuarios", "perfis", "alunos", "professores"]
+    assert p["polo"]["tabelas"] == ["polos", "escolas", "usuarios", "perfis", "alunos", "professores",
+                                    "notas", "historico_unificado"]
     assert p["cursos"]["tabelas"] == ["cursos", "disciplinas", "avaliacoes", "avaliacao_questoes", "avaliacao_alternativas",
                                       "disciplina_conteudos", "ava_disciplina_config", "ava_capitulos", "ava_aulas",
                                       "ava_aula_itens", "produtos", "calendarios_academicos"]
@@ -133,6 +134,11 @@ def _povoar_origem(dsn):
                "ON CONFLICT DO NOTHING", (disc0,))
     # Avaliação de disciplina de outro curso: não vem.
     _exec(dsn, "INSERT INTO avaliacoes (disciplina_id, titulo) VALUES (%s, 'Prova M')", (harmonia,))
+    # Notas: a do legado vem; a de disciplina fora da carga e a de prova feita na base atual, não.
+    aluno_id = _exec(dsn, "SELECT id FROM alunos WHERE usuario_id = %s", (aluno,), um=True)
+    _exec(dsn, "INSERT INTO notas (aluno_id, disciplina_id, valor, legacy_table, legacy_id) "
+               "VALUES (%s, %s, 8, 'quiz', 1), (%s, %s, 9, 'quiz', 2), (%s, %s, 10, NULL, NULL)",
+          (aluno_id, disc0, aluno_id, harmonia, aluno_id, disc0))
     return {"polo": str(polo), "curso": str(curso), "coord": str(coord), "sec": str(sec), "escola": str(esc1)}
 
 
@@ -173,6 +179,10 @@ def test_copia_polo_e_cursos_com_as_tabelas_relacionadas(bancos):
     assert _exec(destino, "SELECT count(*) FROM produtos WHERE sku = 'SKU-T0'", um=True) == 1
     assert _exec(destino, "SELECT a.titulo FROM ava_aulas au JOIN avaliacoes a ON a.id = au.avaliacao_id", um=True) == "Prova 1"
     assert any("1 material" in m for m in mensagens)  # o arquivo da apostila vai no passo de arquivos
+
+    assert resultado["notas"] == {"lidos": 1, "inseridos": 1}
+    assert _exec(destino, "SELECT d.sku, h.nota_final::int, h.status FROM historico_unificado h "
+                          "JOIN disciplinas d ON d.id = h.disciplina_id") == [("SKU-T0", 8, "aprovado")]
 
     # Repetir não duplica nada.
     de_novo = carga.executar(origem, destino, parametros, prefixo_matricula="AU")

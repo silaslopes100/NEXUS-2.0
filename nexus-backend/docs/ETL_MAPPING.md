@@ -53,7 +53,7 @@ não são atualizados pelo ETL.
 | `calendarios_academicos` | — | Calendários Acadêmicos mantidos pelo sistema (migration 029); o ETL não cria nem atualiza calendários. `calendarios_oficiais` foi removida na migration 030 |
 | `turmas` | — | **sem origem legado confiável**; tabela criada vazia (dado novo do sistema) |
 | `matriculas_ead` | `enrol` | `user_id`/`course_id` TEXT podem ter vários ids → usa o primeiro; classificação Polo×EAD a revisar com a equipe |
-| `notas` | `quiz` | origem='ava'; valor = resultado (0–10) |
+| `notas` | `quiz` | origem='ava'; uma linha por (aluno, disciplina) com a **maior** nota, limitada a 10; disciplina pelo de-para `course.id` → disciplina em `notas_mapper.py` (curso fora do de-para não é carregado); `legacy_id` = menor `quiz.id` do grupo; nova carga nunca baixa a nota gravada |
 | `historico_unificado` | computado | pós-pass: `nota_final = MAX(notas.valor)` por (aluno, disciplina); status aprovado ≥ 6.0 |
 | `presencas` | `presenca` | aula assistida (progress>0) = presente; % = presentes / aulas previstas |
 | `licencas_atribuidas` | `licences` | atribuição por polo; vínculo course/pacote → `disciplina_id` NULL (revisar) |

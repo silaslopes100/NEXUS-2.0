@@ -329,7 +329,7 @@ export const CargaAba: React.FC<{ cliente: Cliente }> = ({ cliente }) => {
             <div className="space-y-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-100">
               <p>
                 Confirma a gravação no banco da instalação em produção?
-                {salvo.parametros.polo.ativo && ' Polo com escolas, usuários, perfis, alunos (matrículas renumeradas no padrão do cliente) e professores.'}
+                {salvo.parametros.polo.ativo && ' Polo com escolas, usuários, perfis, alunos (matrículas renumeradas no padrão do cliente, com as notas do legado) e professores.'}
                 {salvo.parametros.cursos.ativo && ` ${salvo.parametros.cursos.curso_ids.length} curso(s) com disciplinas, avaliações, conteúdos do AVA e calendários (os arquivos dos materiais e anexos também são copiados).`}
               </p>
               <div className="flex gap-2">
