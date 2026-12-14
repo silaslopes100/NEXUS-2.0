@@ -72,7 +72,7 @@ lida só para consulta; prefira um usuário só de leitura) para o banco novo do
 
 | Marcou | Escolhe | Vai junto, obrigatoriamente |
 | --- | --- | --- |
-| `polos` | um polo | `escolas` do polo, `usuarios` do polo e das escolas (com coordenador e secretários), `perfis` usados (pelo nome), `alunos` e `professores` desses usuários |
+| `polos` | um polo | `escolas` do polo, `usuarios` do polo e das escolas (com coordenador e secretários), `perfis` usados (pelo nome), `alunos` e `professores` desses usuários, as `notas` do legado desses alunos (a maior por disciplina) e o `historico_unificado` recalculado |
 | `cursos` | um ou mais cursos | `disciplinas` vinculadas, as `avaliacoes` delas com `avaliacao_questoes` e `avaliacao_alternativas` (sem as tentativas dos alunos), o conteúdo (`disciplina_conteudos`, `ava_disciplina_config`, `ava_capitulos`, `ava_aulas`, `ava_aula_itens`), o kit em `produtos` e o `calendarios_academicos` do curso |
 
 A carga roda no provisionamento, no passo **Carga inicial**, logo depois de criar as tabelas. Os registros mantêm
@@ -89,6 +89,9 @@ instalação. O Console lê os tokens do destino nas variáveis do projeto da AP
 `CHAT_BLOB_READ_WRITE_TOKEN`, que não podem estar marcadas como *Sensitive*) e lê a origem com
 `CONSOLE_NEXUS_ORIGEM_BLOB_TOKEN` (Blob privado da base atual; anexos públicos são lidos pela URL). A cópia anda em
 lotes (retomada pela tela ou pelo cron); um arquivo com problema vira aviso no registro da tarefa.
+As notas só entram para aluno **e** disciplina que já estão no destino; cada execução da carga confere de novo, então a
+ordem entre polo e cursos não importa. Notas de provas feitas na base atual não vêm.
+
 Ficam fora da carga: `aulas_previstas` (dependem de turmas) e `estoque_livros` (estoque é de cada instalação).
 
 Cliente que **já tem instalação** (criada pelo Console): salve os parâmetros e use **Executar carga agora**, na mesma
