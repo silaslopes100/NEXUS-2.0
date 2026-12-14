@@ -53,6 +53,7 @@ import { DiarioAulasPage } from '@/features/aulas/pages/DiarioAulasPage';
 import { AulasAuditoriaPage } from '@/features/aulas/pages/AulasAuditoriaPage';
 import { CursosPage } from '@/features/cursos/pages/CursosPage';
 import { CursoDetalhePage } from '@/features/cursos/pages/CursoDetalhePage';
+import { DisciplinaDetalhePage } from '@/features/cursos/pages/DisciplinaDetalhePage';
 import { DisciplinasPage } from '@/features/cursos/pages/DisciplinasPage';
 import { TransferenciasPage } from '@/features/transferencias/pages/TransferenciasPage';
 import { MinhasDisciplinasPage } from '@/features/alunos/pages/MinhasDisciplinasPage';
@@ -182,6 +183,7 @@ export const AppRoutes: React.FC = () => {
           <Route path="/admin/cursos" element={<CursosPage />} />
           <Route path="/admin/cursos/:cursoId" element={<CursoDetalhePage />} />
           <Route path="/admin/disciplinas" element={<DisciplinasPage />} />
+          <Route path="/admin/disciplinas/:disciplinaId" element={<DisciplinaDetalhePage />} />
           <Route path="/admin/aulas" element={<AulasAuditoriaPage />} />
           <Route path="/admin/turmas-calendarios" element={<TurmasPage />} />
           <Route path="/admin/turmas-calendarios/nova" element={<NovaTurmaPage />} />
