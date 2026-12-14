@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
   CalendarDays,
@@ -20,7 +20,6 @@ import {
   cursosApiErrorMessage,
   Disciplina,
   DisciplinaInput,
-  ProfessorVinculadoDisciplina,
 } from '@/features/cursos/api';
 import { aulasApi, DisciplinaAulasResumo } from '@/features/aulas/api';
 import { formatarData } from '@/features/turmas/api';
@@ -92,11 +91,6 @@ export const DisciplinasPage: React.FC = () => {
   const [formError, setFormError] = useState('');
   const [isSaving, setIsSaving] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
-  const [visualizando, setVisualizando] = useState<Disciplina | null>(null);
-  const [professoresVinculados, setProfessoresVinculados] = useState<ProfessorVinculadoDisciplina[]>([]);
-  const [carregandoProfessores, setCarregandoProfessores] = useState(false);
-  const [erroProfessores, setErroProfessores] = useState('');
-  const [tentativaProfessores, setTentativaProfessores] = useState(0);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(
     null
   );
@@ -139,37 +133,6 @@ export const DisciplinasPage: React.FC = () => {
       .catch(() => setAulasPorDisciplina(new Map()));
     void carregarAvaliacoes();
   }, []);
-
-  useEffect(() => {
-    if (!visualizando) {
-      setProfessoresVinculados([]);
-      setErroProfessores('');
-      setCarregandoProfessores(false);
-      return;
-    }
-
-    let active = true;
-    setCarregandoProfessores(true);
-    setErroProfessores('');
-    cursosApi.listarProfessoresDisciplina(visualizando.id)
-      .then((items) => {
-        if (active) setProfessoresVinculados(items);
-      })
-      .catch((err: unknown) => {
-        if (active) {
-          setErroProfessores(
-            cursosApiErrorMessage(err, 'Não foi possível carregar os professores vinculados.')
-          );
-        }
-      })
-      .finally(() => {
-        if (active) setCarregandoProfessores(false);
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [visualizando, tentativaProfessores]);
 
   const cursoPorId = useMemo(
     () => new Map(cursos.map((curso) => [curso.id, curso.nome])),
@@ -218,6 +181,16 @@ export const DisciplinasPage: React.FC = () => {
     setFormError('');
     setIsFormOpen(true);
   };
+
+  // "Editar" na tela de detalhe volta para cá com o formulário aberto.
+  const navigate = useNavigate();
+  const editarId = (useLocation().state as { editarId?: string } | null)?.editarId;
+  useEffect(() => {
+    const alvo = editarId && disciplinas.find((d) => d.id === editarId);
+    if (!alvo) return;
+    abrirEdicao(alvo);
+    navigate('.', { replace: true, state: null });
+  }, [editarId, disciplinas]);
 
   const salvarDisciplina = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -404,7 +377,9 @@ export const DisciplinasPage: React.FC = () => {
                 {disciplinasFiltradas.map((disciplina) => (
                   <tr key={disciplina.id} className="text-slate-300 hover:bg-slate-800/40">
                     <td className="p-4">
-                      <p className="font-semibold text-white">{disciplina.nome}</p>
+                      <Link to={`/admin/disciplinas/${disciplina.id}`} className="block font-semibold text-white hover:text-nexus-yellow">
+                        {disciplina.nome}
+                      </Link>
                       {disciplina.eh_extra_grade && (
                         <span className="text-xs text-amber-300">Extra-grade</span>
                       )}
@@ -461,17 +436,14 @@ export const DisciplinasPage: React.FC = () => {
                         >
                           <ClipboardList size={16} />
                         </Link>
-                        <button
-                          type="button"
-                          aria-label={`Visualizar professores de ${disciplina.nome}`}
-                          onClick={() => {
-                            setTentativaProfessores(0);
-                            setVisualizando(disciplina);
-                          }}
+                        <Link
+                          to={`/admin/disciplinas/${disciplina.id}`}
+                          aria-label={`Ver detalhes de ${disciplina.nome}`}
+                          title="Ver detalhes"
                           className="rounded-lg border border-blue-500/30 p-2 text-blue-300 hover:bg-blue-500/10"
                         >
                           <Eye size={16} />
-                        </button>
+                        </Link>
                         {(() => {
                           const av = avaliacoesPorDisciplina.get(disciplina.id);
                           return (
@@ -550,96 +522,6 @@ export const DisciplinasPage: React.FC = () => {
             void carregarAvaliacoes();
           }}
         />
-      )}
-
-      {visualizando && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/70 p-4"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) setVisualizando(null);
-          }}
-        >
-          <section
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="disciplina-professores-titulo"
-            className="glass my-auto w-full max-w-3xl space-y-5 rounded-2xl border border-slate-700 bg-slate-900 p-5 shadow-2xl sm:p-7"
-          >
-            <header className="flex items-start justify-between gap-4">
-              <div>
-                <p className="text-xs font-bold uppercase tracking-wider text-blue-300">
-                  Professores vinculados
-                </p>
-                <h2 id="disciplina-professores-titulo" className="mt-1 text-xl font-bold text-white">
-                  {visualizando.nome}
-                </h2>
-              </div>
-              <button
-                type="button"
-                aria-label="Fechar professores vinculados"
-                onClick={() => setVisualizando(null)}
-                className="rounded-lg p-2 text-slate-400 hover:bg-slate-800 hover:text-white"
-              >
-                <X size={20} />
-              </button>
-            </header>
-
-            {carregandoProfessores ? (
-              <div role="status" className="flex items-center justify-center gap-2 py-12 text-blue-300">
-                <Loader2 className="animate-spin" size={18} />
-                Carregando professores...
-              </div>
-            ) : erroProfessores ? (
-              <div className="flex flex-col items-start gap-3 rounded-xl border border-red-500/30 bg-red-500/10 p-4 sm:flex-row sm:items-center sm:justify-between">
-                <p role="alert" className="text-sm text-red-200">{erroProfessores}</p>
-                <button
-                  type="button"
-                  onClick={() => setTentativaProfessores((tentativa) => tentativa + 1)}
-                  className="shrink-0 text-sm font-semibold text-blue-300 hover:underline"
-                >
-                  Tentar novamente
-                </button>
-              </div>
-            ) : professoresVinculados.length === 0 ? (
-              <p className="rounded-xl border border-slate-800 bg-slate-950 p-6 text-center text-sm text-slate-400">
-                Nenhum professor vinculado a esta disciplina.
-              </p>
-            ) : (
-              <div className="max-h-[60vh] space-y-3 overflow-y-auto">
-                {professoresVinculados.map((professor) => (
-                  <article
-                    key={professor.professor_id}
-                    className="grid gap-3 rounded-xl border border-slate-800 bg-slate-950 p-4 sm:grid-cols-2"
-                  >
-                    <div className="sm:col-span-2">
-                      <h3 className="font-semibold text-white">{professor.nome}</h3>
-                      <p className="break-all text-sm text-slate-400">{professor.email || 'E-mail não informado'}</p>
-                    </div>
-                    <p className="text-sm text-slate-300">
-                      <span className="text-slate-500">Polo: </span>
-                      {professor.polo_nome || 'Não vinculado'}
-                    </p>
-                    <p className="text-sm text-slate-300">
-                      <span className="text-slate-500">Escola: </span>
-                      {professor.escola_nome || 'Não vinculada'}
-                    </p>
-                    <p className="text-sm text-slate-300">
-                      <span className="text-slate-500">Valor hora/aula: </span>
-                      {professor.valor_hora_aula == null
-                        ? 'Não informado'
-                        : new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
-                            .format(professor.valor_hora_aula)}
-                    </p>
-                    <p className="text-sm text-slate-300">
-                      <span className="text-slate-500">Quantidade de aulas: </span>
-                      {professor.quantidade_aulas}
-                    </p>
-                  </article>
-                ))}
-              </div>
-            )}
-          </section>
-        </div>
       )}
 
       {isFormOpen && (

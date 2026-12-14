@@ -229,7 +229,7 @@ export const CursoDetalhePage: React.FC = () => {
                 {disciplinas.map((d) => (
                   <tr key={d.id}>
                     <td className="p-4 font-semibold text-white">
-                      {d.nome}
+                      {isAdmin ? <Link to={`/admin/disciplinas/${d.id}`} className="hover:text-nexus-yellow">{d.nome}</Link> : d.nome}
                       {d.eh_extra_grade && <span className="ml-2 text-xs font-normal text-slate-500">extra grade</span>}
                     </td>
                     <td className="p-4 text-center tabular-nums">{d.semestre ?? '—'}</td>
