@@ -3,14 +3,17 @@ from __future__ import annotations
 
 import uuid
 from typing import Any, Dict, List, Literal, Optional
-from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile, status
+from fastapi.responses import FileResponse
 from psycopg2.errors import ForeignKeyViolation
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from app.core.blob_upload import MB, EscopoUpload
 from app.core.config import settings
 from app.core.database import get_db_cursor
 from app.modules.auth.dependencies import get_current_user, require_role
 from app.modules.auth.schemas import UserResponse
+from app.modules.comunicacao.schemas import ArquivoIn, UploadIn, UploadOut
 from app.modules.professores.access import exigir_vinculo_disciplina
 
 router = APIRouter(prefix="/cursos-disciplinas", tags=["Cursos & Disciplinas"])
@@ -29,6 +32,20 @@ StatusCurso = Literal["ativo", "cancelado"]
 ModalidadeCursoEdicao = Literal["hibrido", "presencial", "ead", "polo"]
 StatusCursoEdicao = Literal["ativo", "cancelado", "inativo"]
 ModoVendaEad = Literal["curso", "disciplina", "turma"]
+
+# Capa do curso: armazenamento público, porque aparece na página inicial (aberta sem login).
+CAPAS_UPLOAD = EscopoUpload(
+    prefixo="cursos_capas",
+    categorias={"imagem": (5 * MB, {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp"})},
+    rota_local="/cursos-disciplinas/capas/local",
+    rotulo="capa do curso",
+    nome_item="Imagem de capa",
+)
+
+
+def _validar_capa(arquivo: ArquivoIn) -> str:
+    return CAPAS_UPLOAD.validar_anexo(url=arquivo.url, pathname=arquivo.pathname, nome=arquivo.nome,
+                                      mime=arquivo.mime, tamanho=arquivo.tamanho).url
 
 
 class CursoSchema(BaseModel):
@@ -49,6 +66,7 @@ class CursoSchema(BaseModel):
     valor_ead: Optional[float] = None
     # Curso livre: curso (preço único), disciplina (uma a uma, sem turma) ou turma (calendário da Turma EAD).
     modo_venda_ead: ModoVendaEad = "curso"
+    capa_url: Optional[str] = None  # só leitura: a escrita usa `capa` (arquivo validado)
 
 
 def _arredondar_valor(valor: Optional[float]) -> Optional[float]:
@@ -68,6 +86,7 @@ class CursoCreateSchema(CursoSchema):
     disciplina_ids: List[uuid.UUID] = Field(default_factory=list)
     valor_ead: Optional[float] = Field(default=None, gt=0, le=999_999.99)
     modo_venda_ead: ModoVendaEad = "curso"
+    capa: Optional[ArquivoIn] = None
 
     @field_validator("valor_ead")
     @classmethod
@@ -89,6 +108,9 @@ class CursoUpdateSchema(BaseModel):
     disciplina_ids: Optional[List[uuid.UUID]] = None
     valor_ead: Optional[float] = Field(default=None, gt=0, le=999_999.99)
     modo_venda_ead: ModoVendaEad = "curso"
+    # Sem `capa` nem `remover_capa`, a capa atual é mantida.
+    capa: Optional[ArquivoIn] = None
+    remover_capa: bool = False
 
     @field_validator("valor_ead")
     @classmethod
@@ -236,7 +258,7 @@ async def list_cursos():
             cur.execute(
                 """
                 SELECT id, nome, descricao, modalidade, carga_horaria_total, aulas_previstas_total,
-                       semestres, status, nivel_academico, calendario_id::text AS calendario_id, valor_ead, modo_venda_ead
+                       semestres, status, nivel_academico, calendario_id::text AS calendario_id, valor_ead, modo_venda_ead, capa_url
                 FROM cursos
                 ORDER BY nome
                 """
@@ -295,7 +317,7 @@ async def list_cursos_paginados(
         cur.execute(
             f"""
             SELECT id, nome, descricao, modalidade, carga_horaria_total, aulas_previstas_total,
-                   semestres, status, nivel_academico, calendario_id::text AS calendario_id, valor_ead, modo_venda_ead
+                   semestres, status, nivel_academico, calendario_id::text AS calendario_id, valor_ead, modo_venda_ead, capa_url
             FROM cursos
             {conditions}
             ORDER BY nome, id
@@ -329,7 +351,7 @@ async def get_curso(curso_id: uuid.UUID):
             """
             SELECT c.id, c.nome, c.descricao, c.modalidade, c.carga_horaria_total, c.aulas_previstas_total,
                    c.semestres, c.status, c.nivel_academico, c.calendario_id::text AS calendario_id,
-                   c.valor_ead, c.modo_venda_ead, ca.nome AS calendario_nome
+                   c.valor_ead, c.modo_venda_ead, c.capa_url, ca.nome AS calendario_nome
               FROM cursos c
               LEFT JOIN calendarios_academicos ca ON ca.id = c.calendario_id
              WHERE c.id = %s
@@ -342,12 +364,31 @@ async def get_curso(curso_id: uuid.UUID):
     return dict(row)
 
 
+@router.post("/capas/upload", response_model=UploadOut, dependencies=[Depends(require_role(["admin"]))])
+async def preparar_upload_capa(payload: UploadIn):
+    """Capa do curso (JPEG, PNG ou WebP até 5 MB): devolve o token para envio direto ao armazenamento."""
+    return CAPAS_UPLOAD.emitir_upload(payload.nome, payload.mime, payload.tamanho)
+
+
+@router.post("/capas/local", dependencies=[Depends(require_role(["admin"]))])
+async def upload_capa_local(pathname: str, arquivo: UploadFile = File(...)):
+    """Somente desenvolvimento (sem CHAT_BLOB_READ_WRITE_TOKEN)."""
+    return await CAPAS_UPLOAD.salvar_local(pathname, arquivo)
+
+
+@router.get("/capas/local/{arquivo}")
+async def ler_capa_local(arquivo: str):
+    """Somente desenvolvimento: serve a capa salva em disco (pública, como a página inicial)."""
+    return FileResponse(CAPAS_UPLOAD.caminho_local(arquivo), headers={"Cache-Control": "public, max-age=3600"})
+
+
 @router.post("/cursos", response_model=CursoSchema, status_code=status.HTTP_201_CREATED, dependencies=[Depends(require_role(["admin"]))])
 async def create_curso(dados: CursoCreateSchema):
     new_id = str(uuid.uuid4())
     disciplina_ids = list(dict.fromkeys(str(disciplina_id) for disciplina_id in dados.disciplina_ids))
-    c_dict = dados.model_dump(exclude={"disciplina_ids"})
+    c_dict = dados.model_dump(exclude={"disciplina_ids", "capa", "capa_url"})
     c_dict["id"] = new_id
+    c_dict["capa_url"] = _validar_capa(dados.capa) if dados.capa else None
     c_dict["calendario_id"] = _calendario_str(dados.calendario_id)
     if not settings.PG_DSN:
         missing_ids = [disciplina_id for disciplina_id in disciplina_ids if disciplina_id not in _disciplinas_db]
@@ -368,9 +409,9 @@ async def create_curso(dados: CursoCreateSchema):
                 """
             INSERT INTO cursos (
                 id, nome, descricao, modalidade, carga_horaria_total, semestres,
-                status, nivel_academico, calendario_id, valor_ead, modo_venda_ead, criado_em, atualizado_em
+                status, nivel_academico, calendario_id, valor_ead, modo_venda_ead, capa_url, criado_em, atualizado_em
             )
-            VALUES (%s, %s, %s, %s, 0, %s, %s, %s, %s, %s, %s, now(), now())
+            VALUES (%s, %s, %s, %s, 0, %s, %s, %s, %s, %s, %s, %s, now(), now())
             """,
                 (
                     new_id,
@@ -383,6 +424,7 @@ async def create_curso(dados: CursoCreateSchema):
                     _calendario_str(dados.calendario_id),
                     dados.valor_ead,
                     dados.modo_venda_ead,
+                    c_dict["capa_url"],
                 ),
             )
             vinculadas = _vincular_disciplinas(cur, new_id, disciplina_ids) if disciplina_ids else []
@@ -399,6 +441,9 @@ async def create_curso(dados: CursoCreateSchema):
 )
 async def update_curso(curso_id: uuid.UUID, dados: CursoUpdateSchema):
     uid = str(curso_id)
+    muda_capa = dados.capa is not None or dados.remover_capa
+    capa_url = _validar_capa(dados.capa) if dados.capa else None
+    capa_antiga: Optional[str] = None
     disciplina_ids = (
         None
         if dados.disciplina_ids is None
@@ -419,21 +464,29 @@ async def update_curso(curso_id: uuid.UUID, dados: CursoUpdateSchema):
                     disciplina["curso_id"] = uid
                 elif disciplina.get("curso_id") == uid:
                     disciplina["curso_id"] = None
-        current.update(dados.model_dump(exclude={"disciplina_ids", "carga_horaria_total"}))
+        current.update(dados.model_dump(exclude={"disciplina_ids", "carga_horaria_total", "capa", "remover_capa"}))
+        if muda_capa:
+            capa_antiga, current["capa_url"] = current.get("capa_url"), capa_url
         current["calendario_id"] = _calendario_str(dados.calendario_id)
         current.update(_totais([d for d in _disciplinas_db.values() if d.get("curso_id") == uid]))
+        if capa_antiga and capa_antiga != capa_url:
+            await CAPAS_UPLOAD.excluir([capa_antiga])
         return current
 
     try:
         with get_db_cursor() as cur:
+            if muda_capa:
+                cur.execute("SELECT capa_url FROM cursos WHERE id = %s FOR UPDATE", (uid,))
+                capa_antiga = (cur.fetchone() or {}).get("capa_url")
             cur.execute(
                 """
             UPDATE cursos
             SET nome = %s, descricao = %s, modalidade = %s, calendario_id = %s,
-                semestres = %s, status = %s, nivel_academico = %s, valor_ead = %s, modo_venda_ead = %s, atualizado_em = now()
+                semestres = %s, status = %s, nivel_academico = %s, valor_ead = %s, modo_venda_ead = %s,
+                capa_url = CASE WHEN %s THEN %s ELSE capa_url END, atualizado_em = now()
             WHERE id = %s
             RETURNING id, nome, descricao, modalidade, carga_horaria_total, aulas_previstas_total,
-                      semestres, status, nivel_academico, calendario_id::text AS calendario_id, valor_ead, modo_venda_ead
+                      semestres, status, nivel_academico, calendario_id::text AS calendario_id, valor_ead, modo_venda_ead, capa_url
             """,
                 (
                     dados.nome,
@@ -445,6 +498,8 @@ async def update_curso(curso_id: uuid.UUID, dados: CursoUpdateSchema):
                     dados.nivel_academico,
                     dados.valor_ead,
                     dados.modo_venda_ead,
+                    muda_capa,
+                    capa_url,
                     uid,
                 ),
             )
@@ -464,34 +519,35 @@ async def update_curso(curso_id: uuid.UUID, dados: CursoUpdateSchema):
                 vinculadas = _vincular_disciplinas(cur, uid, disciplina_ids) if disciplina_ids else []
                 # O trigger recalcula no banco; a resposta já reflete os novos vínculos.
                 resultado.update(_totais(vinculadas))
-            if dados.calendario_id is None:
-                # Desvinculado: turmas abertas mantêm as datas atuais.
-                return resultado
-            # Turmas abertas do curso seguem a vigência do calendário (que pode ter mudado agora).
-            cur.execute(
-                """
-                WITH alvo AS (
-                    SELECT t.id, t.data_inicio AS inicio_antes, t.data_fim AS fim_antes, ca.data_inicio, ca.data_fim
-                      FROM turmas t JOIN calendarios_academicos ca ON ca.id = %s
-                     WHERE t.curso_id = %s AND t.concluida_em IS NULL AND t.cancelada_em IS NULL
-                       AND (t.data_inicio IS DISTINCT FROM ca.data_inicio OR t.data_fim IS DISTINCT FROM ca.data_fim)
-                ), alteradas AS (
-                    UPDATE turmas t SET data_inicio = alvo.data_inicio, data_fim = alvo.data_fim, atualizado_em = now()
-                      FROM alvo WHERE t.id = alvo.id
-                    RETURNING t.id, alvo.inicio_antes, alvo.fim_antes, alvo.data_inicio, alvo.data_fim
+            if dados.calendario_id is not None:
+                # Turmas abertas do curso seguem a vigência do calendário (que pode ter mudado agora);
+                # curso desvinculado: elas mantêm as datas atuais.
+                cur.execute(
+                    """
+                    WITH alvo AS (
+                        SELECT t.id, t.data_inicio AS inicio_antes, t.data_fim AS fim_antes, ca.data_inicio, ca.data_fim
+                          FROM turmas t JOIN calendarios_academicos ca ON ca.id = %s
+                         WHERE t.curso_id = %s AND t.concluida_em IS NULL AND t.cancelada_em IS NULL
+                           AND (t.data_inicio IS DISTINCT FROM ca.data_inicio OR t.data_fim IS DISTINCT FROM ca.data_fim)
+                    ), alteradas AS (
+                        UPDATE turmas t SET data_inicio = alvo.data_inicio, data_fim = alvo.data_fim, atualizado_em = now()
+                          FROM alvo WHERE t.id = alvo.id
+                        RETURNING t.id, alvo.inicio_antes, alvo.fim_antes, alvo.data_inicio, alvo.data_fim
+                    )
+                    INSERT INTO logs_auditoria (acao, entidade, entidade_id, dados_antes, dados_depois, criado_em, atualizado_em)
+                    SELECT 'turma_datas_sincronizadas', 'turmas', a.id::text,
+                           jsonb_build_object('data_inicio', a.inicio_antes, 'data_fim', a.fim_antes),
+                           jsonb_build_object('data_inicio', a.data_inicio, 'data_fim', a.data_fim, 'origem', 'curso'),
+                           now(), now()
+                      FROM alteradas a
+                    """,
+                    (_calendario_str(dados.calendario_id), uid),
                 )
-                INSERT INTO logs_auditoria (acao, entidade, entidade_id, dados_antes, dados_depois, criado_em, atualizado_em)
-                SELECT 'turma_datas_sincronizadas', 'turmas', a.id::text,
-                       jsonb_build_object('data_inicio', a.inicio_antes, 'data_fim', a.fim_antes),
-                       jsonb_build_object('data_inicio', a.data_inicio, 'data_fim', a.data_fim, 'origem', 'curso'),
-                       now(), now()
-                  FROM alteradas a
-                """,
-                (_calendario_str(dados.calendario_id), uid),
-            )
-            return resultado
     except ForeignKeyViolation as exc:
         raise _calendario_inexistente() from exc
+    if capa_antiga and capa_antiga != capa_url:
+        await CAPAS_UPLOAD.excluir([capa_antiga])  # depois do commit
+    return resultado
 
 
 @router.delete(
@@ -509,7 +565,7 @@ async def delete_curso(curso_id: uuid.UUID) -> Response:
         vinculados = (*_disciplinas_db.values(), *_turmas_db.values())
         if any(item.get("curso_id") == uid for item in vinculados):
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=CURSO_COM_VINCULOS_DETAIL)
-        del _cursos_db[uid]
+        await CAPAS_UPLOAD.excluir([_cursos_db.pop(uid).get("capa_url")])
         return Response(status_code=status.HTTP_204_NO_CONTENT)
 
     # As FKs usam ON DELETE SET NULL: sem esta verificação, os registros ficariam órfãos.
@@ -522,8 +578,9 @@ async def delete_curso(curso_id: uuid.UUID) -> Response:
             AS em_uso
     """
     with get_db_cursor() as cur:
-        cur.execute("SELECT id FROM cursos WHERE id = %s FOR UPDATE", (uid,))
-        if cur.fetchone() is None:
+        cur.execute("SELECT id, capa_url FROM cursos WHERE id = %s FOR UPDATE", (uid,))
+        curso = cur.fetchone()
+        if curso is None:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Curso não encontrado")
 
         cur.execute(references_sql, (uid,) * 4)
@@ -532,6 +589,7 @@ async def delete_curso(curso_id: uuid.UUID) -> Response:
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=CURSO_COM_VINCULOS_DETAIL)
 
         cur.execute("DELETE FROM cursos WHERE id = %s", (uid,))
+    await CAPAS_UPLOAD.excluir([curso.get("capa_url")])  # depois do commit; ignora vazio
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 

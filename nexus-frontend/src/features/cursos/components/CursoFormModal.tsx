@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Loader2, X } from 'lucide-react';
+import { ImagePlus, Loader2, Trash2, X } from 'lucide-react';
 import { Calendario, cargaHorariaApi } from '@/features/carga_horaria/api';
+import { ArquivoEnviado, enviarArquivoDireto, urlArquivo } from '@/lib/uploadDireto';
 import {
   Curso,
   CursoCreate,
@@ -13,6 +14,7 @@ import {
   ModoVendaEad,
   NivelAcademico,
   ROTULO_MODO_VENDA,
+  ROTA_UPLOAD_CAPA,
   ROTULO_NIVEL,
   StatusCurso,
 } from '@/features/cursos/api';
@@ -63,6 +65,10 @@ interface CursoFormModalProps {
 /** Formulário de cadastro/edição de curso, usado na listagem e na página de detalhe. */
 export const CursoFormModal: React.FC<CursoFormModalProps> = ({ curso: editing, onClose, onSaved }) => {
   const [form, setForm] = useState<CursoForm>(() => (editing ? formDoCurso(editing) : formVazio));
+  const [capa, setCapa] = useState<ArquivoEnviado | null>(null);
+  const [capaRemovida, setCapaRemovida] = useState(false);
+  const [enviandoCapa, setEnviandoCapa] = useState<number | null>(null);
+  const [erroCapa, setErroCapa] = useState('');
   const [isSaving, setIsSaving] = useState(false);
   const [formError, setFormError] = useState('');
   const [disciplinasDisponiveis, setDisciplinasDisponiveis] = useState<Disciplina[]>([]);
@@ -125,6 +131,23 @@ export const CursoFormModal: React.FC<CursoFormModalProps> = ({ curso: editing, 
     if (!isSaving) onClose();
   };
 
+  const capaAtual = capa?.url ?? (capaRemovida ? null : editing?.capa_url);
+
+  const enviarCapa = async (arquivo?: File) => {
+    if (!arquivo) return;
+    setErroCapa('');
+    if (!/^image\/(jpeg|png|webp)$/.test(arquivo.type)) return setErroCapa('Use uma imagem JPG, PNG ou WebP.');
+    if (arquivo.size > 5 * 1024 * 1024) return setErroCapa('A capa pode ter no máximo 5 MB.');
+    setEnviandoCapa(0);
+    try {
+      setCapa(await enviarArquivoDireto(ROTA_UPLOAD_CAPA, arquivo, arquivo.name, setEnviandoCapa));
+    } catch (err) {
+      setErroCapa(cursosApiErrorMessage(err, 'Não foi possível enviar a capa.'));
+    } finally {
+      setEnviandoCapa(null);
+    }
+  };
+
   const salvar = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setIsSaving(true);
@@ -138,11 +161,16 @@ export const CursoFormModal: React.FC<CursoFormModalProps> = ({ curso: editing, 
       // Só curso livre por preço único usa o preço do curso; nos demais casos ele não se aplica.
       valor_ead: form.nivel_academico === 'curso_livre' && form.modo_venda_ead === 'curso' ? form.valor_ead ?? null : null,
       modo_venda_ead: form.modo_venda_ead,
+      ...(capa && { capa }),
     };
     try {
       if (editing) {
         // Sem a lista carregada, omitir os ids evita desvincular as disciplinas do curso.
-        const payload: CursoUpdate = disciplinasCarregadas ? dados : { ...dados, disciplina_ids: undefined };
+        const payload: CursoUpdate = {
+          ...dados,
+          ...(!disciplinasCarregadas && { disciplina_ids: undefined }),
+          ...(capaRemovida && !capa && { remover_capa: true }),
+        };
         onSaved(await cursosApi.atualizar(editing.id, payload), form.disciplina_ids.length);
       } else {
         onSaved(await cursosApi.criar(dados), form.disciplina_ids.length);
@@ -213,6 +241,47 @@ export const CursoFormModal: React.FC<CursoFormModalProps> = ({ curso: editing, 
               onChange={(event) => setForm({ ...form, descricao: event.target.value })}
             />
           </label>
+
+          <div className="space-y-1.5 text-sm text-slate-300 sm:col-span-2">
+            <span>Capa</span>
+            <div className="flex flex-wrap items-center gap-3">
+              {capaAtual && (
+                <img src={urlArquivo(capaAtual)} alt="Capa do curso" className="aspect-video w-48 rounded-xl border border-slate-700 object-cover" />
+              )}
+              <label className={`inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-xl border border-slate-700 px-3 text-sm font-semibold text-slate-300 focus-within:border-blue-500 hover:bg-slate-800 ${enviandoCapa !== null || isSaving ? 'pointer-events-none opacity-50' : ''}`}>
+                {enviandoCapa !== null ? <Loader2 size={16} className="animate-spin" /> : <ImagePlus size={16} />}
+                {enviandoCapa !== null ? `Enviando… ${Math.round(enviandoCapa)}%` : capaAtual ? 'Trocar capa' : 'Adicionar capa'}
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  className="sr-only"
+                  disabled={enviandoCapa !== null || isSaving}
+                  onChange={(event) => {
+                    const arquivo = event.target.files?.[0];
+                    event.target.value = '';
+                    void enviarCapa(arquivo);
+                  }}
+                />
+              </label>
+              {capaAtual && enviandoCapa === null && (
+                <button
+                  type="button"
+                  disabled={isSaving}
+                  onClick={() => {
+                    setCapa(null);
+                    setCapaRemovida(true);
+                  }}
+                  className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-red-500/40 px-3 text-sm font-semibold text-red-300 disabled:opacity-50"
+                >
+                  <Trash2 size={16} /> Remover capa
+                </button>
+              )}
+            </div>
+            {erroCapa && <span role="alert" className="block text-xs text-red-300">{erroCapa}</span>}
+            <span className="block text-xs text-slate-500">
+              Opcional. JPG, PNG ou WebP de até 5 MB, de preferência 1280×720. Aparece na página inicial e na página do curso.
+            </span>
+          </div>
 
           <label className="space-y-1.5 text-sm text-slate-300">
             <span>Nível acadêmico *</span>
@@ -421,7 +490,7 @@ export const CursoFormModal: React.FC<CursoFormModalProps> = ({ curso: editing, 
           </button>
           <button
             type="submit"
-            disabled={isSaving}
+            disabled={isSaving || enviandoCapa !== null}
             className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-on-accent hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {isSaving && <Loader2 size={16} className="animate-spin" />}

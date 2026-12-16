@@ -40,7 +40,10 @@ def normalizar_url(url: str) -> str:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Informe um link.")
     if "://" not in url:
         url = f"https://{url}"
-    alvo = urlparse(url)
+    try:
+        alvo = urlparse(url)
+    except ValueError:  # ex.: "http://[x"
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Link inválido.") from None
     if alvo.scheme not in {"http", "https"} or not alvo.hostname or len(url) > 2000:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Link inválido.")
     return url

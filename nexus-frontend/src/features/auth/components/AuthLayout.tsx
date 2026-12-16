@@ -1,6 +1,8 @@
 import React from 'react';
 import { NexusLogo } from '@/components/brand/NexusLogo';
 import { ThemeToggle } from '@/components/theme/ThemeToggle';
+import { AvisoCookies } from '@/components/AvisoCookies';
+import { useConsentimentoStore } from '@/stores/consentimentoStore';
 import { useThemeStore } from '@/stores/themeStore';
 import bgDark from '@/assets/BG TELA DE LOGIN DARK.mp4';
 import bgLight from '@/assets/BG TELA DE LOGIN LIGHT.mp4';
@@ -17,6 +19,8 @@ export const AuthLayout: React.FC<AuthLayoutProps> = ({
   subtitle,
 }) => {
   const theme = useThemeStore((state) => state.theme);
+  // Com o aviso de cookies aberto, sobra espaço para rolar o formulário acima dele em telas estreitas.
+  const avisoAberto = useConsentimentoStore((s) => s.escolha === null);
   return (
     <div className="min-h-screen w-full flex bg-nexus-page relative overflow-hidden">
       {/* Vídeo de fundo (um por tema), com opacidade média */}
@@ -31,10 +35,10 @@ export const AuthLayout: React.FC<AuthLayoutProps> = ({
         aria-hidden="true"
       />
 
-      <ThemeToggle className="absolute top-4 right-4 z-20" />
+      <div className="absolute right-4 top-4 z-20 flex"><ThemeToggle /></div>
 
       {/* Conteúdo centralizado */}
-      <div className="relative z-10 w-full min-h-screen flex flex-col justify-center items-center p-6 sm:p-10">
+      <div className={`relative z-10 w-full min-h-screen flex flex-col justify-center items-center px-4 pt-16 sm:px-10 ${avisoAberto ? 'pb-72 lg:pb-10' : 'pb-10'}`}>
         <div className="w-full max-w-md">
           {/* Logo oficial */}
           <div className="flex justify-center mb-8">
@@ -42,9 +46,9 @@ export const AuthLayout: React.FC<AuthLayoutProps> = ({
           </div>
 
           {/* Card Form */}
-          <div className="auth-glass rounded-2xl p-7 sm:p-9 relative">
-            <div className="mb-6 text-center sm:text-left">
-              <h2 className="text-2xl font-bold text-white tracking-tight">
+          <div className="auth-glass rounded-[1.75rem] p-5 sm:p-8 relative">
+            <div className="mb-6">
+              <h2 className="font-display text-2xl font-medium text-white tracking-tight">
                 {title}
               </h2>
               {subtitle && (
@@ -62,6 +66,7 @@ export const AuthLayout: React.FC<AuthLayoutProps> = ({
           </div>
         </div>
       </div>
+      <AvisoCookies />
     </div>
   );
 };

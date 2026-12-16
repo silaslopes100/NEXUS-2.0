@@ -97,6 +97,7 @@ def _curso_vitrine(c: Dict[str, Any]) -> CursoLivreVitrineOut:
         total_disciplinas=int(c.get("total_disciplinas") or 0), modo_venda="curso" if por_curso else "disciplina",
         valor_ead=float(c["valor_ead"]) if por_curso else None,
         valor_minimo=None if por_curso or c.get("valor_minimo") is None else float(c["valor_minimo"]),
+        capa_url=c.get("capa_url"),
     )
 
 

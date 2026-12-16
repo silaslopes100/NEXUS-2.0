@@ -12,6 +12,7 @@ export interface TurmaVitrine {
   curso_id: string;
   curso_nome: string;
   curso_descricao?: string | null;
+  capa_url?: string | null;
   nivel_academico?: string | null;
   carga_horaria_total?: number | null;
   semestres?: number | null;
@@ -51,6 +52,7 @@ export interface CursoLivreVitrine {
   modo_venda: 'curso' | 'disciplina';
   valor_ead: number | null;
   valor_minimo: number | null;
+  capa_url?: string | null;
 }
 
 export interface CursoLivreDetalhe extends CursoLivreVitrine {

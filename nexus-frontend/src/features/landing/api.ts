@@ -9,6 +9,19 @@ export interface PassoLanding {
   texto: string;
 }
 
+/** Cartão do carrossel de destaques: textos e uma mídia (arquivo enviado ou link do YouTube/Vimeo). */
+export interface ItemDestaque {
+  titulo: string;
+  citacao: string;
+  nome: string;
+  cargo: string;
+  arquivo?: ArquivoEnviado | null;
+  link: string;
+  /** Preenchidos pelo backend ao salvar o link. */
+  embed_tipo?: 'youtube' | 'vimeo' | null;
+  embed_id?: string | null;
+}
+
 /** Conteúdo da página inicial, editado pelo Admin (Parâmetros & Configurações › Página inicial). */
 export interface LandingConteudo {
   destaque: {
@@ -23,10 +36,11 @@ export interface LandingConteudo {
   mostrar_passos: boolean;
   passos: PassoLanding[];
   turmas: { mostrar: boolean; titulo: string; subtitulo: string };
+  destaques?: { mostrar: boolean; titulo: string; itens: ItemDestaque[] };
   /** Posts do feed marcados para a página inicial. */
   novidades: { mostrar: boolean; titulo: string; subtitulo: string };
   sobre: { mostrar: boolean; titulo: string; texto: string };
-  contato: { email: string; telefone: string; whatsapp: string; endereco: string };
+  contato: { email: string; telefone: string; whatsapp: string; endereco: string; instagram?: string };
 }
 
 export const landingApi = {
@@ -38,5 +52,6 @@ export const landingApi = {
     }),
   /** Rota que prepara o envio direto da imagem de fundo (ver enviarArquivoDireto). */
   rotaUploadImagem: '/admin/landing/imagens/upload',
+  rotaUploadDestaque: '/admin/landing/destaques/upload',
   salvar: (conteudo: LandingConteudo) => apiClient.put<LandingConteudo>('/admin/landing', conteudo).then((r) => r.data),
 };

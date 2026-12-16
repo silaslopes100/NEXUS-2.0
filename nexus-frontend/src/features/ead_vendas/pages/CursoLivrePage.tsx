@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { AlertCircle, ArrowLeft, BookOpen, Check, Loader2, ShoppingCart } from 'lucide-react';
 import { mensagemErro } from '@/features/comunicacao/api';
+import { urlArquivo } from '@/lib/uploadDireto';
 import { useAuthStore } from '@/stores/authStore';
 import { CabecalhoPublico } from '../components/CabecalhoPublico';
 import { FormularioInscricao } from '../components/FormularioInscricao';
@@ -42,7 +43,8 @@ export const CursoLivrePage: React.FC = () => {
       <CabecalhoPublico />
 
       <section className="relative overflow-hidden border-b border-slate-800 bg-gradient-to-br from-blue-950 via-slate-900 to-slate-950">
-        <div className="relative mx-auto max-w-6xl px-4 py-10">
+        <div className="relative mx-auto max-w-6xl px-4 py-10 md:flex md:items-center md:justify-between md:gap-8">
+          <div className="min-w-0">
           <Link to="/inicio#cursos-livres" className="inline-flex items-center gap-1 text-sm text-slate-400 hover:text-white"><ArrowLeft size={14} /> Cursos livres</Link>
           <p className="mt-5 text-xs font-bold uppercase tracking-widest text-nexus-yellow">Curso livre</p>
           <h1 className="mt-1 text-3xl font-extrabold text-white sm:text-4xl">{curso.nome}</h1>
@@ -50,6 +52,8 @@ export const CursoLivrePage: React.FC = () => {
             <span className="rounded-full bg-white/10 px-3 py-1.5 text-slate-200"><BookOpen size={12} className="mr-1 inline" />{curso.total_disciplinas} disciplinas</span>
             {curso.carga_horaria_total ? <span className="rounded-full bg-white/10 px-3 py-1.5 text-slate-200">{curso.carga_horaria_total}h</span> : null}
           </div>
+          </div>
+          {curso.capa_url && <img src={urlArquivo(curso.capa_url)} alt="" className="mt-6 aspect-video w-full shrink-0 rounded-2xl object-cover md:mt-0 md:w-80 lg:w-96" />}
         </div>
       </section>
 
