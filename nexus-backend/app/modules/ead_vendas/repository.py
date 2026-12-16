@@ -21,7 +21,7 @@ class JaInscrito(Exception):
 _SELECT_TURMA = """
     SELECT t.id, t.nome, t.codigo, t.data_inicio, t.data_fim, t.vagas, t.turno,
            cu.id AS curso_id, cu.nome AS curso_nome, cu.descricao AS curso_descricao,
-           cu.nivel_academico, cu.carga_horaria_total, cu.semestres,
+           cu.capa_url, cu.nivel_academico, cu.carga_horaria_total, cu.semestres,
            (SELECT COUNT(*) FROM turma_alunos ta
              WHERE ta.turma_id = t.id AND COALESCE(ta.status, 'ativo') = 'ativo') AS total_alunos,
            (SELECT COUNT(*) FROM disciplinas d
@@ -42,6 +42,7 @@ _SELECT_TURMA = """
 # preenchido) ou por disciplina. O modo "turma" segue o fluxo da Turma EAD e fica fora daqui.
 _SELECT_CURSO_LIVRE = """
     SELECT cu.id, cu.nome, cu.descricao, cu.carga_horaria_total, cu.valor_ead, cu.modo_venda_ead,
+           cu.capa_url,
            (SELECT COUNT(*) FROM disciplinas d
              WHERE d.curso_id = cu.id AND COALESCE(d.ativo, true)
                AND NOT COALESCE(d.eh_extra_grade, false)) AS total_disciplinas,

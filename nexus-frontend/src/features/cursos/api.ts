@@ -1,4 +1,5 @@
 import { apiClient } from '@/api/client';
+import type { ArquivoEnviado } from '@/lib/uploadDireto';
 
 export type NivelAcademico =
   | 'bacharelado'
@@ -67,6 +68,8 @@ export interface Curso {
   /** Curso livre: preço único na vitrine EAD (vazio = não está à venda). */
   valor_ead?: number | null;
   modo_venda_ead?: ModoVendaEad;
+  /** Capa mostrada na página inicial e na página do curso. */
+  capa_url?: string | null;
 }
 
 export interface CursosPagina {
@@ -88,10 +91,15 @@ export interface CursoCreate {
   /** Só para curso livre: preço único da compra do curso inteiro. */
   valor_ead?: number | null;
   modo_venda_ead?: ModoVendaEad;
+  /** Capa nova, já enviada ao armazenamento. Ausente: a API mantém a atual. */
+  capa?: ArquivoEnviado;
 }
 
+/** Rota que prepara o envio direto da capa (ver enviarArquivoDireto). */
+export const ROTA_UPLOAD_CAPA = '/cursos-disciplinas/capas/upload';
+
 // Sem disciplina_ids, a API mantém os vínculos atuais do curso.
-export type CursoUpdate = Omit<CursoCreate, 'disciplina_ids'> & { disciplina_ids?: string[] };
+export type CursoUpdate = Omit<CursoCreate, 'disciplina_ids'> & { disciplina_ids?: string[]; remover_capa?: boolean };
 
 export interface Disciplina {
   id: string;

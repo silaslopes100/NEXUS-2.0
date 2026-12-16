@@ -88,7 +88,7 @@ export const RedefinirSenhaPage: React.FC = () => {
 
           <button
             onClick={() => navigate('/inicio#entrar')}
-            className="w-full py-3 px-4 bg-nexus-yellow hover:bg-nexus-yellow-hover text-ink font-bold text-sm rounded-xl shadow-lg flex items-center justify-center gap-2 transition-colors cursor-pointer"
+            className="w-full py-3 px-4 bg-nexus-yellow hover:bg-nexus-yellow-hover text-ink font-bold text-sm rounded-full flex items-center justify-center gap-2 transition-colors cursor-pointer"
           >
             <span>Ir para o Login</span>
             <ArrowRight className="w-4 h-4" />
@@ -105,11 +105,11 @@ export const RedefinirSenhaPage: React.FC = () => {
 
           {/* Campo Token */}
           <div className="space-y-1.5">
-            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300">
+            <label className="block text-sm font-medium text-slate-300">
               Token de Validação
             </label>
             <div className="relative">
-              <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500">
+              <div className="absolute left-1.5 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-slate-800 pointer-events-none text-slate-300">
                 <KeyRound className="w-4 h-4" />
               </div>
               <input
@@ -117,7 +117,7 @@ export const RedefinirSenhaPage: React.FC = () => {
                 placeholder="Cole o token recebido no e-mail"
                 {...register('token')}
                 disabled={isSubmitting}
-                className={`w-full pl-10 pr-4 py-2.5 bg-slate-950/70 border rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none transition-all duration-200 ${
+                className={`w-full pl-14 pr-4 py-2.5 bg-slate-950/70 border rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none transition-all duration-200 ${
                   errors.token
                     ? 'border-red-500/70 focus:border-red-500 focus:ring-1 focus:ring-red-500/40'
                     : 'border-slate-800 focus:border-nexus-yellow focus:ring-1 focus:ring-nexus-yellow/30'
@@ -131,11 +131,11 @@ export const RedefinirSenhaPage: React.FC = () => {
 
           {/* Campo Nova Senha */}
           <div className="space-y-1.5">
-            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300">
+            <label className="block text-sm font-medium text-slate-300">
               Nova Senha
             </label>
             <div className="relative">
-              <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500">
+              <div className="absolute left-1.5 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-slate-800 pointer-events-none text-slate-300">
                 <Lock className="w-4 h-4" />
               </div>
               <input
@@ -143,7 +143,7 @@ export const RedefinirSenhaPage: React.FC = () => {
                 placeholder="Mínimo 6 caracteres"
                 {...register('nova_senha')}
                 disabled={isSubmitting}
-                className={`w-full pl-10 pr-11 py-2.5 bg-slate-950/70 border rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none transition-all duration-200 ${
+                className={`w-full pl-14 pr-11 py-2.5 bg-slate-950/70 border rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none transition-all duration-200 ${
                   errors.nova_senha
                     ? 'border-red-500/70 focus:border-red-500 focus:ring-1 focus:ring-red-500/40'
                     : 'border-slate-800 focus:border-nexus-yellow focus:ring-1 focus:ring-nexus-yellow/30'
@@ -165,11 +165,11 @@ export const RedefinirSenhaPage: React.FC = () => {
 
           {/* Campo Confirmar Senha */}
           <div className="space-y-1.5">
-            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300">
+            <label className="block text-sm font-medium text-slate-300">
               Confirmar Nova Senha
             </label>
             <div className="relative">
-              <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500">
+              <div className="absolute left-1.5 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-slate-800 pointer-events-none text-slate-300">
                 <Lock className="w-4 h-4" />
               </div>
               <input
@@ -177,7 +177,7 @@ export const RedefinirSenhaPage: React.FC = () => {
                 placeholder="Repita a nova senha"
                 {...register('confirmar_senha')}
                 disabled={isSubmitting}
-                className={`w-full pl-10 pr-11 py-2.5 bg-slate-950/70 border rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none transition-all duration-200 ${
+                className={`w-full pl-14 pr-11 py-2.5 bg-slate-950/70 border rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none transition-all duration-200 ${
                   errors.confirmar_senha
                     ? 'border-red-500/70 focus:border-red-500 focus:ring-1 focus:ring-red-500/40'
                     : 'border-slate-800 focus:border-nexus-yellow focus:ring-1 focus:ring-nexus-yellow/30'
@@ -202,7 +202,7 @@ export const RedefinirSenhaPage: React.FC = () => {
           <button
             type="submit"
             disabled={isSubmitting}
-            className="w-full py-3 px-4 bg-gradient-to-r from-nexus-yellow via-amber-500 to-amber-600 hover:from-nexus-yellow-hover hover:to-amber-500 text-ink font-bold text-sm rounded-xl shadow-lg shadow-nexus-yellow/20 flex items-center justify-center gap-2 transition-all duration-200 transform active:scale-[0.99] disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer mt-2"
+            className="w-full min-h-12 py-3 px-5 bg-nexus-yellow hover:bg-nexus-yellow-hover text-ink font-bold text-sm rounded-full flex items-center justify-center gap-2 transition-all duration-200 transform active:scale-[0.99] disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer mt-2"
           >
             {isSubmitting ? (
               <>

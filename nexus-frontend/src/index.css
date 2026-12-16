@@ -64,55 +64,29 @@ html[data-theme='light'] .group:hover .group-hover\:text-nexus-yellow {
   color: rgb(var(--destaque-texto-claro));
 }
 
-/* Card de login: glassmorfismo brilhante (azul vivo no escuro, branco no claro) */
+/* Cartão de login: vidro fosco neutro. Opaco o bastante para o texto continuar legível sobre fotos e vídeo. */
 .auth-glass {
-  isolation: isolate;
-  background: linear-gradient(
-    145deg,
-    rgb(var(--marca-600) / 0.3) 0%,
-    rgb(var(--marca-900) / 0.4) 50%,
-    rgba(15, 23, 42, 0.6) 100%
-  );
-  border: 1px solid rgb(var(--marca-400) / 0.35);
-  box-shadow:
-    0 10px 50px rgb(var(--marca-600) / 0.35),
-    inset 0 1px 0 rgba(255, 255, 255, 0.18);
-  -webkit-backdrop-filter: blur(20px) saturate(160%);
-  backdrop-filter: blur(20px) saturate(160%);
-}
-
-.auth-glass::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  border-radius: inherit;
-  pointer-events: none;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0) 45%);
+  background: linear-gradient(160deg, rgba(38, 44, 56, 0.82) 0%, rgba(11, 15, 25, 0.88) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  -webkit-backdrop-filter: blur(24px);
+  backdrop-filter: blur(24px);
 }
 
 .auth-glass input {
+  min-height: 3rem;
+  border-radius: 9999px;
   background-color: rgba(2, 6, 23, 0.45);
 }
 
 html[data-theme='light'] .auth-glass {
-  background: linear-gradient(
-    145deg,
-    rgba(255, 255, 255, 0.55) 0%,
-    rgba(255, 255, 255, 0.35) 100%
-  );
+  background: linear-gradient(160deg, rgb(var(--c-page) / 0.92) 0%, rgba(255, 255, 255, 0.84) 100%);
   border-color: rgba(255, 255, 255, 0.85);
-  box-shadow:
-    0 10px 40px rgb(var(--marca-800) / 0.15),
-    inset 0 1px 0 rgba(255, 255, 255, 0.9);
-}
-
-html[data-theme='light'] .auth-glass::before {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.6) 0%, rgba(255, 255, 255, 0) 45%);
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.9);
 }
 
 html[data-theme='light'] .auth-glass input {
-  background-color: rgba(255, 255, 255, 0.7);
+  background-color: rgba(255, 255, 255, 0.8);
 }
 
 /* Vidro da plataforma (cards, painéis, modais). Sem ::before/position para não
@@ -154,6 +128,14 @@ html[data-theme='light'] .glass-panel {
     linear-gradient(180deg, rgba(255, 255, 255, 0.6) 0%, rgba(255, 255, 255, 0) 30%),
     linear-gradient(160deg, rgba(255, 255, 255, 0.78) 0%, rgba(255, 255, 255, 0.65) 100%);
   border-color: rgba(255, 255, 255, 0.85);
+}
+
+/* Fundo suave com as cores do Console (destaques e feed da página inicial). */
+.fundo-suave {
+  background:
+    radial-gradient(60% 90% at 0% 0%, rgb(var(--marca-400) / 0.28) 0%, transparent 70%),
+    radial-gradient(55% 90% at 100% 100%, rgb(var(--destaque) / 0.16) 0%, transparent 70%),
+    rgb(var(--marca-600) / 0.1);
 }
 
 /* Custom modern scrollbar */

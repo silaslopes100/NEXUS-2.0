@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { ChevronLeft, ChevronRight, Download, FileText, X } from 'lucide-react';
 import { urlArquivo } from '@/lib/uploadDireto';
 import { tamanhoLegivel } from '@/features/chat/utils';
@@ -22,7 +23,8 @@ const Lightbox: React.FC<{ imagens: Midia[]; inicial: number; onFechar: () => vo
     return () => window.removeEventListener('keydown', tecla);
   }, [total, onFechar]);
   const atual = imagens[i];
-  return (
+  // Portal: dentro de um painel de vidro (backdrop-filter), o `fixed` ficaria preso ao painel.
+  return createPortal(
     <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/90 p-4" onClick={onFechar}>
       <button type="button" aria-label="Fechar" className="absolute right-4 top-4 rounded-full bg-on-accent/10 p-2 text-on-accent hover:bg-on-accent/20">
         <X size={20} />
@@ -42,7 +44,8 @@ const Lightbox: React.FC<{ imagens: Midia[]; inicial: number; onFechar: () => vo
       <img src={urlArquivo(atual.url)} alt={atual.nome ?? ''} onClick={(e) => e.stopPropagation()}
         className="max-h-[88vh] max-w-full rounded-lg object-contain" />
       {total > 1 && <p className="absolute bottom-4 text-xs text-on-accent/70">{i + 1} / {total}</p>}
-    </div>
+    </div>,
+    document.body,
   );
 };
 
@@ -61,7 +64,7 @@ export const ChipArquivo: React.FC<{ m: Midia }> = ({ m }) => (
 );
 
 /** Mídias de um post/aviso: grade de imagens (com lightbox), vídeos, vídeos externos e arquivos. */
-export const GaleriaMidias: React.FC<{ midias: Midia[] }> = ({ midias }) => {
+export const GaleriaMidias: React.FC<{ midias: Midia[]; videoExterno?: boolean }> = ({ midias, videoExterno }) => {
   const [aberta, setAberta] = useState<number | null>(null);
   const imagens = midias.filter((m) => m.tipo === 'imagem');
   const videos = midias.filter((m) => m.tipo === 'video');
@@ -105,7 +108,7 @@ export const GaleriaMidias: React.FC<{ midias: Midia[] }> = ({ midias }) => {
           className="max-h-[520px] w-full rounded-xl bg-black" />
       ))}
       {externos.map((m) => (
-        <VideoEmbed key={m.id ?? m.url} tipo={m.embed_tipo!} id={m.embed_id!} />
+        <VideoEmbed key={m.id ?? m.url} tipo={m.embed_tipo!} id={m.embed_id!} externo={videoExterno} />
       ))}
       {arquivos.length > 0 && (
         <div className="grid gap-2 sm:grid-cols-2">

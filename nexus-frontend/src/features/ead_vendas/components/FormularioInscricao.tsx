@@ -125,7 +125,11 @@ export const FormularioInscricao: React.FC<Props> = ({ alvo, textoBotao }) => {
           </label>
           <label className="flex items-start gap-2 text-xs text-slate-300">
             <input type="checkbox" checked={aceite} onChange={(e) => setAceite(e.target.checked)} className="mt-0.5" />
-            Li e aceito os termos de matrícula e a política de privacidade (LGPD).
+            <span>
+              Li e aceito os termos de matrícula e a{' '}
+              {/* Nova aba: não perde o que já foi preenchido. */}
+              <a href="/privacidade" target="_blank" rel="noreferrer" className="font-semibold text-nexus-yellow underline underline-offset-2">política de privacidade</a> (LGPD).
+            </span>
           </label>
           <div className="flex gap-2">
             <button type="button" onClick={() => setEtapa(1)} className="rounded-2xl border border-slate-700 px-4 text-sm font-semibold text-slate-300 hover:bg-slate-800">Voltar</button>

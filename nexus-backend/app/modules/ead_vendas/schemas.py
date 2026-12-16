@@ -35,6 +35,7 @@ class TurmaVitrineOut(BaseModel):
     curso_id: str
     curso_nome: str
     curso_descricao: Optional[str] = None
+    capa_url: Optional[str] = None  # capa do curso
     nivel_academico: Optional[str] = None
     carga_horaria_total: Optional[int] = None
     semestres: Optional[int] = None
@@ -77,6 +78,7 @@ class CursoLivreVitrineOut(BaseModel):
     modo_venda: ModoVendaCurso = "curso"
     valor_ead: Optional[float] = None
     valor_minimo: Optional[float] = None
+    capa_url: Optional[str] = None
 
 
 class DisciplinaCursoLivreOut(BaseModel):

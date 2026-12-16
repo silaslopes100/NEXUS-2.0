@@ -7,6 +7,8 @@ import { CartaoLink } from '@/features/comunicacao/components/CartaoLink';
 import { ConteudoHtml } from '@/features/comunicacao/components/ConteudoHtml';
 import { GaleriaMidias } from '@/features/comunicacao/components/GaleriaMidias';
 import { urlArquivo } from '@/lib/uploadDireto';
+import { useConsentimentoStore } from '@/stores/consentimentoStore';
+import { TituloSecao } from './TituloSecao';
 
 const POR_PAGINA = 6;
 
@@ -14,6 +16,7 @@ const POR_PAGINA = 6;
 const CartaoNovidade: React.FC<{ p: PostPublico }> = ({ p }) => {
   const [expandido, setExpandido] = useState(false);
   const [longo, setLongo] = useState(false);
+  const videoExterno = useConsentimentoStore((s) => s.escolha !== 'todos');
   const corpo = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -21,7 +24,7 @@ const CartaoNovidade: React.FC<{ p: PostPublico }> = ({ p }) => {
   }, [p.conteudo_html, expandido]);
 
   return (
-    <article className={`overflow-hidden rounded-2xl border bg-slate-900/70 pb-4 ${p.fixado ? 'border-nexus-yellow/40' : 'border-slate-800'}`}>
+    <article className={`min-w-0 overflow-hidden rounded-3xl border bg-slate-900 pb-4 ${p.fixado ? 'border-nexus-yellow/40' : 'border-slate-800'}`}>
       {p.fixado && (
         <p className="flex items-center gap-1.5 border-b border-slate-800 bg-nexus-yellow/5 px-4 py-1.5 text-[11px] font-semibold text-nexus-yellow">
           <Pin size={12} /> Publicação fixada
@@ -58,8 +61,8 @@ const CartaoNovidade: React.FC<{ p: PostPublico }> = ({ p }) => {
 
       {(p.midias.length > 0 || p.links.length > 0) && (
         <div className="space-y-2 px-4 pt-3">
-          <GaleriaMidias midias={p.midias} />
-          {p.links.map((l) => <CartaoLink key={l.url} link={l} />)}
+          <GaleriaMidias midias={p.midias} videoExterno={videoExterno} />
+          {p.links.map((l) => <CartaoLink key={l.url} link={l} videoExterno={videoExterno} />)}
         </div>
       )}
     </article>
@@ -92,20 +95,25 @@ export const Novidades: React.FC<{ titulo: string; subtitulo: string }> = ({ tit
   if (!posts.length) return null;
 
   return (
-    <section id="novidades" className="mx-auto max-w-2xl scroll-mt-20 px-4 py-16">
-      <h2 className="text-3xl font-extrabold text-white">{titulo}</h2>
-      {subtitulo && <p className="mt-1 text-slate-400">{subtitulo}</p>}
-      <div className="mt-8 space-y-4">
-        {posts.map((p) => <CartaoNovidade key={p.id} p={p} />)}
-      </div>
-      {cursor && (
-        <div className="mt-8 text-center">
-          <button type="button" onClick={() => void carregar(cursor)} disabled={carregando}
-            className="inline-flex items-center gap-2 rounded-2xl border border-slate-700 px-6 py-3 text-sm font-semibold text-slate-200 hover:border-nexus-yellow/60 hover:text-white disabled:opacity-50">
-            {carregando && <Loader2 size={16} className="animate-spin" />} Ver mais
-          </button>
+    <section id="novidades" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-8 lg:py-10">
+      <div className="fundo-suave rounded-[2rem] p-2 sm:p-4">
+        <div className="glass grid gap-6 rounded-3xl border p-4 sm:p-8 lg:grid-cols-[2fr_3fr] lg:gap-10">
+          <TituloSecao titulo={titulo} subtitulo={subtitulo} />
+          {/* Rolagem própria: no fim dos posts, a página volta a rolar (sem overscroll-contain, de propósito). */}
+          <div role="region" aria-label={titulo || 'Publicações'} tabIndex={0}
+            className="custom-scrollbar max-h-[min(40rem,70svh)] space-y-4 overflow-y-auto rounded-3xl pr-2">
+            {posts.map((p) => <CartaoNovidade key={p.id} p={p} />)}
+            {cursor && (
+              <div className="py-2 text-center">
+                <button type="button" onClick={() => void carregar(cursor)} disabled={carregando}
+                  className="inline-flex items-center gap-2 rounded-full border border-slate-700 px-6 py-3 text-sm font-semibold text-slate-200 hover:border-nexus-yellow/60 hover:text-white disabled:opacity-50">
+                  {carregando && <Loader2 size={16} className="animate-spin" />} Ver mais
+                </button>
+              </div>
+            )}
+          </div>
         </div>
-      )}
+      </div>
     </section>
   );
 };

@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
-import { Eye, EyeOff, Lock, Mail, AlertCircle, Loader2, LogIn, ShieldAlert, KeyRound, ArrowLeft } from 'lucide-react';
+import { ArrowRight, Eye, EyeOff, Lock, Mail, AlertCircle, Loader2, ShieldAlert, KeyRound, ArrowLeft } from 'lucide-react';
 import { InstalarAppBotao } from '@/features/auth/components/InstalarAppBotao';
 import { loginSchema, LoginFormData } from '@/features/auth/schemas';
 import { authApi } from '@/features/auth/api';
@@ -80,7 +80,7 @@ const LoginLicenca: React.FC<{ onVoltar: () => void }> = ({ onVoltar }) => {
         </div>
       )}
       <div className="space-y-1.5">
-        <label htmlFor="numero-licenca" className="block text-xs font-semibold uppercase tracking-wider text-slate-300">
+        <label htmlFor="numero-licenca" className="block text-sm font-medium text-slate-300">
           Número da licença
         </label>
         <p className="text-sm text-slate-400">Digite o número do seu cartão de acesso.</p>
@@ -100,7 +100,7 @@ const LoginLicenca: React.FC<{ onVoltar: () => void }> = ({ onVoltar }) => {
       <button
         type="submit"
         disabled={enviando}
-        className="w-full py-3.5 px-4 bg-gradient-to-r from-nexus-yellow via-amber-500 to-amber-600 text-ink font-bold rounded-xl flex items-center justify-center gap-2 disabled:opacity-60"
+        className="w-full min-h-12 py-3 px-5 bg-nexus-yellow hover:bg-nexus-yellow-hover text-ink font-bold rounded-full flex items-center justify-center gap-2 disabled:opacity-60"
       >
         {enviando ? <Loader2 className="w-4 h-4 animate-spin" /> : <KeyRound className="w-4 h-4" />}
         {enviando ? 'Entrando...' : 'Entrar'}
@@ -233,19 +233,21 @@ const LoginEmailSenha: React.FC<{ onLicenca: () => void }> = ({ onLicenca }) => 
 
       {/* Campo E-mail */}
       <div className="space-y-1.5">
-        <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300">
+        <label htmlFor="login-email" className="block text-sm font-medium text-slate-300">
           E-mail de Acesso
         </label>
         <div className="relative">
-          <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500">
+          <div className="absolute left-1.5 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-slate-800 pointer-events-none text-slate-300">
             <Mail className="w-4 h-4" />
           </div>
           <input
+            id="login-email"
             type="email"
+            autoComplete="username"
             placeholder="seu.email@exemplo.com"
             {...register('email')}
             disabled={isSubmitting}
-            className={`w-full pl-10 pr-4 py-2.5 bg-slate-950/70 border rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none transition-all duration-200 ${
+            className={`w-full pl-14 pr-4 py-2.5 bg-slate-950/70 border rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none transition-all duration-200 ${
               errors.email
                 ? 'border-red-500/70 focus:border-red-500 focus:ring-1 focus:ring-red-500/40'
                 : 'border-slate-800 focus:border-nexus-yellow focus:ring-1 focus:ring-nexus-yellow/30'
@@ -260,26 +262,28 @@ const LoginEmailSenha: React.FC<{ onLicenca: () => void }> = ({ onLicenca }) => 
       {/* Campo Senha */}
       <div className="space-y-1.5">
         <div className="flex items-center justify-between">
-          <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300">
+          <label htmlFor="login-senha" className="block text-sm font-medium text-slate-300">
             Senha
           </label>
           <Link
             to="/auth/esqueci-senha"
-            className="text-xs text-nexus-yellow hover:text-nexus-yellow-hover transition-colors font-medium"
+            className="rounded-full border border-slate-700 px-3 py-1.5 text-xs font-medium text-slate-200 transition-colors hover:bg-slate-800"
           >
             Esqueceu a senha?
           </Link>
         </div>
         <div className="relative">
-          <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500">
+          <div className="absolute left-1.5 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-slate-800 pointer-events-none text-slate-300">
             <Lock className="w-4 h-4" />
           </div>
           <input
+            id="login-senha"
             type={showPassword ? 'text' : 'password'}
+            autoComplete="current-password"
             placeholder="••••••••"
             {...register('senha')}
             disabled={isSubmitting}
-            className={`w-full pl-10 pr-11 py-2.5 bg-slate-950/70 border rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none transition-all duration-200 ${
+            className={`w-full pl-14 pr-11 py-2.5 bg-slate-950/70 border rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none transition-all duration-200 ${
               errors.senha
                 ? 'border-red-500/70 focus:border-red-500 focus:ring-1 focus:ring-red-500/40'
                 : 'border-slate-800 focus:border-nexus-yellow focus:ring-1 focus:ring-nexus-yellow/30'
@@ -289,6 +293,7 @@ const LoginEmailSenha: React.FC<{ onLicenca: () => void }> = ({ onLicenca }) => 
             type="button"
             onClick={() => setShowPassword(!showPassword)}
             tabIndex={-1}
+            aria-label={showPassword ? 'Ocultar senha' : 'Mostrar senha'}
             className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-500 hover:text-slate-300 transition-colors"
           >
             {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -303,7 +308,7 @@ const LoginEmailSenha: React.FC<{ onLicenca: () => void }> = ({ onLicenca }) => 
       <button
         type="submit"
         disabled={isSubmitting}
-        className="w-full py-3 px-4 bg-gradient-to-r from-nexus-yellow via-amber-500 to-amber-600 hover:from-nexus-yellow-hover hover:to-amber-500 text-ink font-bold text-sm rounded-xl shadow-lg shadow-nexus-yellow/20 flex items-center justify-center gap-2 transition-all duration-200 transform active:scale-[0.99] disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
+        className="w-full min-h-12 py-3 px-5 bg-nexus-yellow hover:bg-nexus-yellow-hover text-ink font-bold text-sm rounded-full flex items-center justify-center gap-2 transition-all duration-200 transform active:scale-[0.99] disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
       >
         {isSubmitting ? (
           <>
@@ -312,8 +317,10 @@ const LoginEmailSenha: React.FC<{ onLicenca: () => void }> = ({ onLicenca }) => 
           </>
         ) : (
           <>
-            <LogIn className="w-4 h-4" />
             <span>Entrar na Plataforma</span>
+            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-ink text-on-accent">
+              <ArrowRight className="w-4 h-4" />
+            </span>
           </>
         )}
       </button>
@@ -328,7 +335,7 @@ const LoginEmailSenha: React.FC<{ onLicenca: () => void }> = ({ onLicenca }) => 
         <button
           type="button"
           onClick={onLicenca}
-          className="w-full py-3.5 px-4 border border-nexus-yellow/40 text-nexus-yellow font-bold text-sm rounded-xl flex items-center justify-center gap-2 hover:bg-nexus-yellow/10"
+          className="w-full min-h-12 py-3 px-5 border border-slate-700 text-slate-200 font-semibold text-sm rounded-full flex items-center justify-center gap-2 hover:bg-slate-800"
         >
           <KeyRound className="w-4 h-4" />
           Entrar com número da licença

@@ -71,6 +71,7 @@ import { GestaoMatriculasEadPage } from '@/features/ead_vendas/pages/admin/Gesta
 import { TurmaEadPage } from '@/features/ead_vendas/pages/TurmaEadPage';
 import { CursoLivrePage } from '@/features/ead_vendas/pages/CursoLivrePage';
 import { LandingPage } from '@/features/landing/LandingPage';
+import { PrivacidadePage } from '@/features/landing/PrivacidadePage';
 import { GatewaysPage } from '@/features/financeiro/pages/GatewaysPage';
 import { PagamentosPage } from '@/features/financeiro/pages/PagamentosPage';
 import { MeusPedidosPage } from '@/features/financeiro/pages/MeusPedidosPage';
@@ -143,6 +144,7 @@ export const AppRoutes: React.FC = () => {
 
       {/* Página pública de vendas do EAD: Turmas EAD abertas e inscrição gratuita */}
       <Route path="/inicio" element={<LandingPage />} />
+      <Route path="/privacidade" element={<PrivacidadePage />} />
       <Route path="/matricula-ead" element={<RequireModulo modulo="ead_vendas"><LandingPage /></RequireModulo>} />
       <Route path="/matricula-ead/:turmaId" element={<RequireModulo modulo="ead_vendas"><TurmaEadPage /></RequireModulo>} />
       <Route path="/curso-livre/:cursoId" element={<RequireModulo modulo="ead_vendas"><CursoLivrePage /></RequireModulo>} />

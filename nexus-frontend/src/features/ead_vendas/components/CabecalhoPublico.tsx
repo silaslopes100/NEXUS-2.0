@@ -7,7 +7,7 @@ import { useAuthStore } from '@/stores/authStore';
 import { useMarca } from '@/stores/instalacaoStore';
 
 const botaoEntrar =
-  'inline-flex items-center gap-2 rounded-xl bg-nexus-yellow px-4 py-2 text-sm font-bold text-ink hover:bg-nexus-yellow-hover';
+  'inline-flex min-h-11 items-center gap-2 rounded-full bg-nexus-yellow px-5 py-2 text-sm font-bold text-ink hover:bg-nexus-yellow-hover';
 
 interface Props {
   /** Âncoras da própria página (ex.: Turmas, Sobre). */
@@ -33,7 +33,7 @@ export const CabecalhoPublico: React.FC<Props> = ({ links = [], entrarHref }) =>
         {/* ml-auto no celular: lá o nav some e a chave ficaria solta no meio da barra. */}
         <ThemeToggle className="ml-auto md:ml-0" />
         {isAuthenticated && user?.aluno_ead ? (
-          <Link to="/aluno/compras" className="rounded-xl bg-nexus-yellow px-4 py-2 text-sm font-bold text-ink hover:bg-nexus-yellow-hover">
+          <Link to="/aluno/compras" className={botaoEntrar}>
             Minhas disciplinas
           </Link>
         ) : (

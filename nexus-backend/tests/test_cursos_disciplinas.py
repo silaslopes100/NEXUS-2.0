@@ -70,8 +70,8 @@ async def test_create_course_updates_multiple_disciplines_in_same_transaction(mo
     assert insert_sql.startswith("\n            INSERT INTO cursos")
     assert "UPDATE disciplinas" in update_sql
     assert update_params == (course["id"], [str(item) for item in discipline_ids])
-    assert len(insert_params) == 10  # inclui o preço e o modo de venda do curso livre
-    assert insert_params[-1] == "curso"
+    assert len(insert_params) == 11  # inclui o preço, o modo de venda e a capa
+    assert insert_params[-2:] == ("curso", None)
     assert context.committed
     assert not context.rolled_back
 

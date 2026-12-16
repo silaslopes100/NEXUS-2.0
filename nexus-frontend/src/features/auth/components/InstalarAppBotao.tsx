@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Download, MoreVertical, PlusSquare, Share, Smartphone, X } from 'lucide-react';
 import { useInstalarApp } from '@/lib/useInstalarApp';
 import { NomeCurto } from '@/components/brand/NomeMarca';
@@ -91,8 +92,11 @@ export const InstalarAppBotao: React.FC = () => {
         </span>
         <Download size={18} className="shrink-0 text-nexus-yellow" />
       </button>
-      {ajuda === 'ios' && <PassoAPassoIos onFechar={() => setAjuda(null)} />}
-      {ajuda === 'android' && <PassoAPassoAndroid onFechar={() => setAjuda(null)} />}
+      {/* Portal: dentro do cartão de vidro (backdrop-filter) o position: fixed ficaria preso a ele. */}
+      {ajuda && createPortal(
+        ajuda === 'ios' ? <PassoAPassoIos onFechar={() => setAjuda(null)} /> : <PassoAPassoAndroid onFechar={() => setAjuda(null)} />,
+        document.body,
+      )}
     </>
   );
 };
