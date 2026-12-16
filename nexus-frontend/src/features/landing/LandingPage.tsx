@@ -1,8 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
-import {
-  AlertCircle, ArrowRight, BookOpen, CalendarDays, GraduationCap, Laptop, Loader2,
-} from 'lucide-react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { AlertCircle, ArrowRight, GraduationCap, Loader2 } from 'lucide-react';
 import { mensagemErro } from '@/features/comunicacao/api';
 import { AvisoCookies } from '@/components/AvisoCookies';
 import { CabecalhoPublico } from '@/features/ead_vendas/components/CabecalhoPublico';
@@ -10,96 +8,54 @@ import { CursoLivreVitrine, TurmaVitrine, brl, dataBr, vitrineApi } from '@/feat
 import { urlArquivo } from '@/lib/uploadDireto';
 import { useInstalacaoStore, useModuloAtivo } from '@/stores/instalacaoStore';
 import { LandingConteudo, landingApi } from './api';
+import { DadosCartaoCurso, GradeCursos } from './CartaoCurso';
 import { Destaques } from './Destaques';
 import { ICONES_LANDING } from './icones';
 import { LoginPopup } from './LoginPopup';
 import { Novidades } from './Novidades';
 import { RodapePublico } from './RodapePublico';
+import { Surgir } from './Surgir';
 import { TituloSecao } from './TituloSecao';
 
-/** Capa do curso (decorativa: o nome vem logo abaixo). Curso sem capa não mostra nada. */
-const Capa: React.FC<{ url?: string | null }> = ({ url }) =>
-  url ? <img src={urlArquivo(url)} alt="" loading="lazy" className="aspect-video w-full object-cover" /> : null;
+const contar = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 
-const CardTurma: React.FC<{ t: TurmaVitrine }> = ({ t }) => {
-  const ultimas = t.vagas_restantes != null && t.vagas_restantes > 0 && t.vagas_restantes <= 10;
+const cartaoTurma = (t: TurmaVitrine): DadosCartaoCurso => {
   const lotada = t.vagas_restantes === 0;
-  return (
-    <article className="group flex flex-col overflow-hidden rounded-3xl border border-slate-800 bg-slate-900 transition-colors hover:border-slate-600">
-      <Capa url={t.capa_url} />
-      <div className="p-6 pb-0">
-        <div className="flex items-start justify-between gap-3">
-          <span className="rounded-full bg-slate-800 px-3 py-1 text-xs font-medium text-slate-200">
-            {t.codigo || 'Turma EAD'}
-          </span>
-          {lotada ? (
-            <span className="rounded-full bg-red-500/20 px-3 py-1 text-[11px] font-bold text-red-200">Vagas esgotadas</span>
-          ) : ultimas ? (
-            <span className="rounded-full bg-amber-500/20 px-3 py-1 text-[11px] font-bold text-amber-200">
-              Últimas {t.vagas_restantes} vagas
-            </span>
-          ) : null}
-        </div>
-        <h3 className="mt-6 font-display text-2xl font-semibold tracking-tight text-white">{t.nome}</h3>
-        <p className="mt-1 text-sm font-medium text-slate-400">{t.curso_nome}</p>
-      </div>
-      <div className="flex flex-1 flex-col gap-4 p-6">
-        {t.curso_descricao && <p className="line-clamp-3 text-sm text-slate-400">{t.curso_descricao}</p>}
-        <ul className="grid grid-cols-2 gap-3 text-xs text-slate-300">
-          <li className="flex items-center gap-2"><CalendarDays size={14} className="text-nexus-yellow" />
-            {t.data_inicio ? `Início ${dataBr(t.data_inicio)}` : 'Início imediato'}</li>
-          <li className="flex items-center gap-2"><BookOpen size={14} className="text-nexus-yellow" /> {t.total_disciplinas} disciplinas</li>
-          {t.semestres ? <li className="flex items-center gap-2"><GraduationCap size={14} className="text-nexus-yellow" /> {t.semestres} semestres</li> : null}
-          <li className="flex items-center gap-2"><Laptop size={14} className="text-nexus-yellow" /> 100% online</li>
-        </ul>
-        <div className="mt-auto flex items-end justify-between gap-3 border-t border-dashed border-slate-700 pt-4">
-          <div>
-            <p className="text-xs text-slate-400">Matrícula gratuita</p>
-            <p className="text-sm text-slate-300">
-              <span className="text-2xl font-extrabold text-white">{brl(t.valor_minimo ?? 45)}</span> / disciplina
-            </p>
-          </div>
-        </div>
-        <Link to={`/matricula-ead/${t.id}`}
-          className={`inline-flex items-center justify-center gap-2 rounded-full px-5 py-3.5 text-sm font-bold transition ${
-            lotada ? 'pointer-events-none border border-slate-700 text-slate-500' : 'bg-nexus-yellow text-ink hover:bg-nexus-yellow-hover group-hover:gap-3'}`}>
-          {lotada ? 'Turma lotada' : <>Matricule-se na {t.nome} <ArrowRight size={16} /></>}
-        </Link>
-      </div>
-    </article>
-  );
+  const ultimas = t.vagas_restantes != null && t.vagas_restantes > 0 && t.vagas_restantes <= 10;
+  const inicio = t.data_inicio ? `Início ${dataBr(t.data_inicio)}` : 'Início imediato';
+  return {
+    id: t.id,
+    capa: t.capa_url,
+    etiquetas: [t.codigo || 'Turma EAD', '100% online'],
+    aviso: lotada ? { texto: 'Vagas esgotadas' }
+      : ultimas ? { texto: t.vagas_restantes === 1 ? 'Última vaga' : `Últimas ${t.vagas_restantes} vagas`, urgente: true } : undefined,
+    titulo: t.nome,
+    subtitulo: t.curso_nome,
+    descricao: t.curso_descricao,
+    detalhes: [inicio, contar(t.total_disciplinas, 'disciplina', 'disciplinas'), ...(t.semestres ? [contar(t.semestres, 'semestre', 'semestres')] : []), 'Matrícula gratuita'],
+    rotuloPreco: 'Por disciplina',
+    preco: brl(t.valor_minimo ?? 45),
+    botao: lotada ? 'Turma lotada' : 'Matricule-se',
+    rotuloBotao: `Matricule-se na ${t.nome}`,
+    para: lotada ? undefined : `/matricula-ead/${t.id}`,
+  };
 };
 
-const CardCursoLivre: React.FC<{ c: CursoLivreVitrine }> = ({ c }) => {
+const cartaoCursoLivre = (c: CursoLivreVitrine): DadosCartaoCurso => {
   const porDisciplina = c.modo_venda === 'disciplina';
-  return (
-    <article className="group flex flex-col overflow-hidden rounded-3xl border border-slate-800 bg-slate-900 shadow-[0_8px_24px_rgba(15,23,42,0.1)] [html:not([data-theme='light'])_&]:bg-slate-800/60 transition-colors hover:border-slate-600">
-      <Capa url={c.capa_url} />
-      <div className="p-6 pb-0">
-        <span className="rounded-full bg-slate-800 px-3 py-1 text-xs font-medium text-slate-200">Curso livre</span>
-        <h3 className="mt-6 font-display text-2xl font-semibold tracking-tight text-white">{c.nome}</h3>
-      </div>
-      <div className="flex flex-1 flex-col gap-4 p-6">
-        {c.descricao && <p className="line-clamp-3 text-sm text-slate-400">{c.descricao}</p>}
-        <ul className="grid grid-cols-2 gap-3 text-xs text-slate-300">
-          <li className="flex items-center gap-2"><BookOpen size={14} className="text-nexus-yellow" /> {c.total_disciplinas} disciplinas</li>
-          {c.carga_horaria_total ? <li className="flex items-center gap-2"><CalendarDays size={14} className="text-nexus-yellow" /> {c.carga_horaria_total}h</li> : null}
-          <li className="flex items-center gap-2"><Laptop size={14} className="shrink-0 text-nexus-yellow" /> 100% online, sem turma</li>
-        </ul>
-        <div className="mt-auto border-t border-dashed border-slate-700 pt-4">
-          <p className="text-xs text-slate-400">{porDisciplina ? 'Por disciplina' : 'Pagamento único'}</p>
-          <p className="text-sm text-slate-300">
-            <span className="text-2xl font-extrabold text-white">{brl((porDisciplina ? c.valor_minimo : c.valor_ead) ?? 0)}</span>
-            {porDisciplina && ' / disciplina'}
-          </p>
-        </div>
-        <Link to={`/curso-livre/${c.id}`}
-          className="inline-flex items-center justify-center gap-2 rounded-full bg-nexus-yellow px-5 py-3.5 text-sm font-bold text-ink transition hover:bg-nexus-yellow-hover group-hover:gap-3">
-          Conheça o curso <ArrowRight size={16} />
-        </Link>
-      </div>
-    </article>
-  );
+  return {
+    id: c.id,
+    capa: c.capa_url,
+    etiquetas: ['Curso livre', '100% online'],
+    titulo: c.nome,
+    descricao: c.descricao,
+    detalhes: [contar(c.total_disciplinas, 'disciplina', 'disciplinas'), ...(c.carga_horaria_total ? [`${c.carga_horaria_total}h`] : []), 'Sem turma'],
+    rotuloPreco: porDisciplina ? 'Por disciplina' : 'Pagamento único',
+    preco: brl((porDisciplina ? c.valor_minimo : c.valor_ead) ?? 0),
+    botao: 'Ver curso',
+    rotuloBotao: `Ver curso: ${c.nome}`,
+    para: `/curso-livre/${c.id}`,
+  };
 };
 
 /**
@@ -176,9 +132,9 @@ export const LandingPage: React.FC = () => {
           ) : (
             <div className="absolute inset-0 bg-gradient-to-br from-nexus-blue-deep/70 to-ink" aria-hidden="true" />
           )}
-          <div className="relative mx-auto flex w-full max-w-6xl flex-col justify-between gap-12 px-4 pb-16 pt-12 sm:pt-16 lg:pt-20">
+          <div className="relative mx-auto flex w-full max-w-6xl flex-col gap-8 px-4 pb-16 pt-12 sm:pt-16 lg:pt-20">
             {c ? (
-              <>
+              <Surgir className="flex flex-col gap-8">
                 <h1 className="max-w-4xl font-display text-4xl font-medium leading-[1.12] tracking-tight sm:text-6xl lg:text-7xl">
                   {c.destaque.titulo} <span className="text-[rgb(var(--destaque))]">{c.destaque.titulo_destaque}</span>
                 </h1>
@@ -186,18 +142,21 @@ export const LandingPage: React.FC = () => {
                   {c.destaque.subtitulo && (
                     <p className="text-justify text-lg leading-relaxed text-on-accent/90">{c.destaque.subtitulo.split('{preco}').join(preco)}</p>
                   )}
-                  <div className="mt-6 flex flex-wrap gap-3">
+                  {/* Os botões dividem a largura do parágrafo; `empty:hidden` tira o espaço quando não há nenhum. */}
+                  <div className="mt-6 flex flex-wrap gap-3 empty:hidden">
                     {mostrarTurmas && c.destaque.botao && (
-                      <a href="#turmas" className="inline-flex min-h-12 items-center gap-2 rounded-full bg-nexus-yellow px-6 text-sm font-bold text-ink hover:bg-nexus-yellow-hover">
+                      <a href="#turmas" className="flex min-h-12 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-nexus-yellow px-6 text-sm font-bold text-ink hover:bg-nexus-yellow-hover">
                         {c.destaque.botao} <ArrowRight size={16} />
                       </a>
                     )}
-                    <a href="#entrar" className="inline-flex min-h-12 items-center rounded-full bg-on-accent px-6 text-sm font-bold text-ink hover:bg-on-accent/85">
-                      Acessar minha conta
-                    </a>
+                    {c.destaque.mostrar_entrar !== false && (
+                      <a href="#entrar" className="flex min-h-12 flex-1 items-center justify-center whitespace-nowrap rounded-full bg-on-accent px-6 text-sm font-bold text-ink hover:bg-on-accent/85">
+                        Acessar minha conta
+                      </a>
+                    )}
                   </div>
                 </div>
-              </>
+              </Surgir>
             ) : c === undefined ? <Loader2 className="animate-spin text-on-accent/60" /> : null}
           </div>
           {fundos.length > 1 && (
@@ -218,14 +177,14 @@ export const LandingPage: React.FC = () => {
           {c.passos.map((p, i) => {
             const Icone = ICONES_LANDING[p.icone]?.icone ?? ICONES_LANDING.estrela.icone;
             return (
-              <div key={i}>
+              <Surgir key={i} atraso={i * 0.1}>
                 <div className="flex items-end justify-between border-b border-dashed border-slate-600 pb-4">
                   <span className="font-display text-5xl font-medium tracking-tight text-white">{i + 1}</span>
                   <Icone size={22} className="text-nexus-yellow" aria-hidden="true" />
                 </div>
                 <p className="mt-4 font-semibold text-white">{p.titulo}</p>
                 <p className="mt-1 text-sm leading-relaxed text-slate-400">{p.texto}</p>
-              </div>
+              </Surgir>
             );
           })}
         </section>
@@ -233,23 +192,21 @@ export const LandingPage: React.FC = () => {
 
       {mostrarTurmas && (
         <section id="turmas" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-8 lg:py-10">
-          <TituloSecao titulo={c?.turmas.titulo ?? 'Turmas EAD abertas'} subtitulo={c?.turmas.subtitulo} />
-          <div className="mt-8">
+          <Surgir><TituloSecao titulo={c?.turmas.titulo ?? 'Turmas EAD abertas'} subtitulo={c?.turmas.subtitulo} /></Surgir>
+          <div>
             {erro ? (
-              <p role="alert" className="flex items-center gap-2 rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-200">
+              <p role="alert" className="mt-8 flex items-center gap-2 rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-200">
                 <AlertCircle size={18} /> {erro}
               </p>
             ) : !turmas ? (
               <div className="flex justify-center py-16 text-blue-400"><Loader2 className="animate-spin" /></div>
             ) : turmas.length === 0 ? (
-              <div className="rounded-3xl border border-dashed border-slate-700 p-12 text-center">
+              <div className="mt-8 rounded-3xl border border-dashed border-slate-700 p-12 text-center">
                 <GraduationCap className="mx-auto mb-3 text-slate-600" size={40} />
                 <p className="text-slate-300">Nenhuma turma com inscrições abertas no momento. Volte em breve!</p>
               </div>
             ) : (
-              <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-                {turmas.map((t) => <CardTurma key={t.id} t={t} />)}
-              </div>
+              <GradeCursos cursos={turmas.map(cartaoTurma)} fundo="bg-slate-900" />
             )}
           </div>
         </section>
@@ -259,12 +216,10 @@ export const LandingPage: React.FC = () => {
 
       {temCursos && (
         <section id="cursos-livres" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-8 lg:py-10">
-          <div className="rounded-[2rem] border border-slate-800 bg-slate-900 p-4 sm:p-8">
+          <Surgir className="rounded-[2rem] border border-slate-800 bg-slate-900 p-4 sm:p-8">
             <TituloSecao titulo="Cursos livres" subtitulo="Comece quando quiser, sem turma e no seu ritmo." />
-            <div className="mt-8 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-              {cursosLivres.map((cl) => <CardCursoLivre key={cl.id} c={cl} />)}
-            </div>
-          </div>
+            <GradeCursos cursos={cursosLivres.map(cartaoCursoLivre)} fundo="bg-nexus-page [html:not([data-theme='light'])_&]:bg-slate-800/60" />
+          </Surgir>
         </section>
       )}
 
@@ -272,8 +227,10 @@ export const LandingPage: React.FC = () => {
 
       {mostrarSobre && (
         <section id="sobre" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-8 lg:py-10">
-          <TituloSecao titulo={c!.sobre.titulo} />
-          <p className="mt-6 max-w-3xl whitespace-pre-line text-justify text-lg leading-relaxed text-slate-300">{c!.sobre.texto}</p>
+          <Surgir>
+            <TituloSecao titulo={c!.sobre.titulo} />
+            <p className="mt-6 max-w-3xl whitespace-pre-line text-justify text-lg leading-relaxed text-slate-300">{c!.sobre.texto}</p>
+          </Surgir>
         </section>
       )}
 

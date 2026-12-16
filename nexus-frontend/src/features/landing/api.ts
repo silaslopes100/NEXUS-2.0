@@ -30,6 +30,8 @@ export interface LandingConteudo {
     titulo_destaque: string;
     subtitulo: string;
     botao: string;
+    /** Botão "Acessar minha conta" do banner (ausente: aparece). */
+    mostrar_entrar?: boolean;
     /** Fotos de fundo do topo, em carrossel (máx. 10). */
     imagens: ArquivoEnviado[];
   };

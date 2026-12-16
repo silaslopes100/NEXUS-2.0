@@ -138,6 +138,22 @@ html[data-theme='light'] .glass-panel {
     rgb(var(--marca-600) / 0.1);
 }
 
+/* Movimento da página inicial: blocos vêm de leve do fundo (Surgir.tsx) e cartões inclinam com o
+   mouse (CartaoCurso.tsx). Com "reduzir movimento" no aparelho, nada disto se aplica. */
+@media (prefers-reduced-motion: no-preference) {
+  .surgir {
+    opacity: 0;
+    transform: perspective(1200px) translate3d(0, 24px, -60px) rotateX(5deg);
+    transition: opacity 0.7s ease-out, transform 0.7s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .surgir-opaco { opacity: 1; }
+  .surgir-visivel { opacity: 1; transform: none; }
+  .inclina {
+    transform: perspective(1000px) rotateX(var(--ix, 0deg)) rotateY(var(--iy, 0deg));
+    transition: transform 0.3s ease-out;
+  }
+}
+
 /* Custom modern scrollbar */
 .custom-scrollbar::-webkit-scrollbar {
   width: 5px;

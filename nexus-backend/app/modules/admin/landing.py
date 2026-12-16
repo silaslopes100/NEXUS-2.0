@@ -62,6 +62,7 @@ class Destaque(BaseModel):
     subtitulo: str = Field("Matrícula gratuita. Você só paga cada disciplina quando ela for liberada: "
                         "a partir de {preco}, com o livro físico opcional.", max_length=400)
     botao: str = Field("Ver turmas abertas", max_length=40)
+    mostrar_entrar: bool = True  # botão "Acessar minha conta"
     # Fotos de fundo do topo, em carrossel na ordem da lista.
     imagens: List[ArquivoIn] = Field(default_factory=list, max_length=MAX_IMAGENS)
 
