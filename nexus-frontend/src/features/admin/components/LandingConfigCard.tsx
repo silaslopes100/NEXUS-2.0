@@ -191,6 +191,10 @@ export const LandingConfigCard: React.FC<{ onSalvo: (msg: string, erro?: boolean
         <Campo rotulo="Botão (leva às turmas)" className="md:w-1/3">
           <input className={inputCls} maxLength={40} value={c.destaque.botao} onChange={(e) => secao('destaque', { botao: e.target.value })} />
         </Campo>
+        <label className="flex items-center gap-2 text-xs font-semibold text-slate-300">
+          <input type="checkbox" checked={c.destaque.mostrar_entrar !== false} onChange={(e) => secao('destaque', { mostrar_entrar: e.target.checked })} />
+          Mostrar o botão “Acessar minha conta”
+        </label>
       </Bloco>
 
       <Bloco titulo="Passos / diferenciais" mostrar={c.mostrar_passos} onMostrar={(v) => setC({ ...c, mostrar_passos: v })}>

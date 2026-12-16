@@ -63,7 +63,7 @@ describe('página inicial', () => {
     expect(await screen.findByRole('heading', { name: 'Cursos livres' })).toBeTruthy();
     expect(screen.getByText('Libras básico')).toBeTruthy();
     expect(screen.getByText('R$ 39,90')).toBeTruthy();
-    expect(screen.getByRole('link', { name: /Conheça o curso/ }).getAttribute('href')).toBe('/curso-livre/c1');
+    expect(screen.getByRole('link', { name: /Ver curso/ }).getAttribute('href')).toBe('/curso-livre/c1');
   });
 
   it('sem o conteúdo (API fora do ar ou resposta inválida) a página não quebra e o login continua', async () => {

@@ -8,6 +8,8 @@ import { ConteudoHtml } from '@/features/comunicacao/components/ConteudoHtml';
 import { GaleriaMidias } from '@/features/comunicacao/components/GaleriaMidias';
 import { urlArquivo } from '@/lib/uploadDireto';
 import { useConsentimentoStore } from '@/stores/consentimentoStore';
+import { MolduraAparelho } from './MolduraAparelho';
+import { Surgir } from './Surgir';
 import { TituloSecao } from './TituloSecao';
 
 const POR_PAGINA = 6;
@@ -96,24 +98,28 @@ export const Novidades: React.FC<{ titulo: string; subtitulo: string }> = ({ tit
 
   return (
     <section id="novidades" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-8 lg:py-10">
-      <div className="fundo-suave rounded-[2rem] p-2 sm:p-4">
-        <div className="glass grid gap-6 rounded-3xl border p-4 sm:p-8 lg:grid-cols-[2fr_3fr] lg:gap-10">
-          <TituloSecao titulo={titulo} subtitulo={subtitulo} />
-          {/* Rolagem própria: no fim dos posts, a página volta a rolar (sem overscroll-contain, de propósito). */}
-          <div role="region" aria-label={titulo || 'Publicações'} tabIndex={0}
-            className="custom-scrollbar max-h-[min(40rem,70svh)] space-y-4 overflow-y-auto rounded-3xl pr-2">
-            {posts.map((p) => <CartaoNovidade key={p.id} p={p} />)}
-            {cursor && (
-              <div className="py-2 text-center">
-                <button type="button" onClick={() => void carregar(cursor)} disabled={carregando}
-                  className="inline-flex items-center gap-2 rounded-full border border-slate-700 px-6 py-3 text-sm font-semibold text-slate-200 hover:border-nexus-yellow/60 hover:text-white disabled:opacity-50">
-                  {carregando && <Loader2 size={16} className="animate-spin" />} Ver mais
-                </button>
+      <Surgir semTransparencia>
+        <MolduraAparelho>
+          <div className="fundo-suave h-full p-2 pt-12 md:p-4">
+            <div className="glass mx-auto flex h-full max-w-3xl flex-col gap-4 rounded-[2rem] border p-4 md:rounded-2xl md:p-6">
+              <TituloSecao titulo={titulo} subtitulo={subtitulo} />
+              {/* Rolagem própria: no fim dos posts, a página volta a rolar (sem overscroll-contain, de propósito). */}
+              <div role="region" aria-label={titulo || 'Publicações'} tabIndex={0}
+                className="custom-scrollbar min-h-0 flex-1 space-y-4 overflow-y-auto rounded-3xl pr-2">
+                {posts.map((p) => <CartaoNovidade key={p.id} p={p} />)}
+                {cursor && (
+                  <div className="py-2 text-center">
+                    <button type="button" onClick={() => void carregar(cursor)} disabled={carregando}
+                      className="inline-flex items-center gap-2 rounded-full border border-slate-700 px-6 py-3 text-sm font-semibold text-slate-200 hover:border-nexus-yellow/60 hover:text-white disabled:opacity-50">
+                      {carregando && <Loader2 size={16} className="animate-spin" />} Ver mais
+                    </button>
+                  </div>
+                )}
               </div>
-            )}
+            </div>
           </div>
-        </div>
-      </div>
+        </MolduraAparelho>
+      </Surgir>
     </section>
   );
 };
