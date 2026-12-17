@@ -271,3 +271,14 @@ def test_escolher_perfil_ativo(header, esperado):
               _linha("escola", polo="P1", escola="E2")]
     escolhida = escolher_perfil_ativo(header, linhas)
     assert (escolhida and (escolhida["escola_id"] or escolhida["polo_id"])) == esperado
+
+
+def test_login_ja_traz_os_perfis_disponiveis_com_o_principal_ativo(cenario):
+    auth, i = cenario
+    _usuario(auth, "coord", "p-polo", polo_id=i["polo_a"])
+    _papeis(auth, "coord", ("p-polo", i["polo_a"], None, True), ("p-escola", i["polo_b"], i["b1"], False))
+    auth.usuarios["coord"]["senha_hash"] = "x"
+
+    sessao = AuthService(repo=auth).emitir_sessao(auth.get_user_by_id("coord"))
+
+    assert [(p.nome, p.principal, p.ativo) for p in sessao.usuario.perfis_disponiveis] == [("polo", True, True), ("escola", False, False)]

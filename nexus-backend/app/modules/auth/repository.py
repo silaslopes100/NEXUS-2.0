@@ -116,8 +116,12 @@ class PostgresAuthRepository:
         """Papéis do usuário (usuario_perfis), o principal primeiro. Sem a tabela (migração 053 pendente): vazio."""
         sql = """
             SELECT up.perfil_id::text AS perfil_id, p.nome AS perfil_nome, p.descricao AS perfil_descricao,
-                   up.polo_id::text AS polo_id, up.escola_id::text AS escola_id, up.principal
-            FROM usuario_perfis up JOIN perfis p ON p.id = up.perfil_id
+                   up.polo_id::text AS polo_id, po.nome AS polo_nome,
+                   up.escola_id::text AS escola_id, e.nome AS escola_nome, up.principal
+            FROM usuario_perfis up
+            JOIN perfis p ON p.id = up.perfil_id
+            LEFT JOIN polos po ON po.id = up.polo_id
+            LEFT JOIN escolas e ON e.id = up.escola_id
             WHERE up.usuario_id = %s
             ORDER BY up.principal DESC, p.nome, up.criado_em
         """

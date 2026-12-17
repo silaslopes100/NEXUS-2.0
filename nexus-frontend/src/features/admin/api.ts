@@ -31,6 +31,8 @@ import {
   PodeExcluir,
   VinculoAlunoPayload,
   VinculoProfessorPayload,
+  PapelEntrada,
+  PapelUsuario,
 } from '@/types/admin';
 
 /** Seções editáveis da ficha cadastral (PUT /admin/usuarios/{id}/{secao}). */
@@ -205,6 +207,16 @@ export const adminApi = {
   async salvarSecaoFicha<S extends SecaoFicha>(id: string, secao: S, payload: PayloadSecao[S]): Promise<UsuarioAdmin> {
     const response = await apiClient.put<UsuarioAdmin>(`/admin/usuarios/${id}/${secao}`, payload);
     return response.data;
+  },
+
+  async listarPapeis(id: string): Promise<PapelUsuario[]> {
+    const response = await apiClient.get<{ papeis: PapelUsuario[] }>(`/admin/usuarios/${id}/papeis`);
+    return response.data.papeis;
+  },
+
+  async salvarPapeis(id: string, papeis: PapelEntrada[]): Promise<PapelUsuario[]> {
+    const response = await apiClient.put<{ papeis: PapelUsuario[] }>(`/admin/usuarios/${id}/papeis`, { papeis });
+    return response.data.papeis;
   },
 
   async inativarUsuario(id: string, motivo: string, status: 'inativo' | 'bloqueado'): Promise<UsuarioAdmin> {

@@ -9,8 +9,8 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from app.core.config import settings
 from app.core.security import decode_access_token
 from app.modules.auth.repository import AuthRepositoryInterface, get_auth_repository
-from app.modules.auth.roles import escolher_perfil_ativo, perfil_canonico, perfil_do_usuario
-from app.modules.auth.schemas import PerfilAtribuido, PerfilResponse, UserResponse
+from app.modules.auth.roles import escolher_perfil_ativo, perfil_canonico, perfil_do_usuario, perfis_atribuidos
+from app.modules.auth.schemas import PerfilResponse, UserResponse
 from app.modules.auth.service import AuthService
 from app.modules.instalacao.acesso import exigir_perfil_disponivel
 
@@ -96,11 +96,7 @@ async def get_current_user(
                  "perfil_id": None, "perfil_descricao": "Professor"},
                 permissoes,
             )
-    resposta.perfis_disponiveis = [
-        PerfilAtribuido(nome=l["perfil_nome"], polo_id=l.get("polo_id"), escola_id=l.get("escola_id"),
-                        principal=l["principal"], ativo=l is ativo)
-        for l in perfis
-    ]
+    resposta.perfis_disponiveis = perfis_atribuidos(perfis, ativo)
     return resposta
 
 

@@ -128,6 +128,23 @@ export interface DadosCadastraisFicha {
   motivo_inativacao?: string | null;
 }
 
+/** Papel do usuário (tabela usuario_perfis). origem 'legado' vem do perfil/Corpo Docente; 'manual' é lançado na ficha. */
+export interface PapelUsuario {
+  perfil_nome: string;
+  polo_id?: string | null;
+  polo_nome?: string | null;
+  escola_id?: string | null;
+  escola_nome?: string | null;
+  principal: boolean;
+  origem: 'legado' | 'manual';
+}
+
+export interface PapelEntrada {
+  perfil_nome: string;
+  polo_id?: string | null;
+  escola_id?: string | null;
+}
+
 export interface UsuarioFicha extends UsuarioAdmin {
   dados: DadosCadastraisFicha;
   aluno?: AlunoVinculoFicha | null;

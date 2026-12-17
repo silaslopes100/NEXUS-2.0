@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, Iterable, Optional, Tuple
 
-from app.modules.auth.schemas import UserResponse
+from app.modules.auth.schemas import PerfilAtribuido, UserResponse
 
 _ALIASES = {"coordenador_polo": "polo", "secretario_escola": "escola"}
 
@@ -41,6 +41,18 @@ def nomes_equivalentes(nome: Optional[str]) -> Tuple[str, ...]:
     canonico = perfil_canonico(limpo)
     longos = [longo for longo, curto in _ALIASES.items() if curto == canonico]
     return tuple(dict.fromkeys([limpo, canonico, *longos]))
+
+
+def perfis_atribuidos(linhas: Iterable[Dict[str, Any]], ativo: Optional[Dict[str, Any]]) -> list:
+    """Papéis do usuário para o seletor do frontend, com o papel ativo (``ativo``, uma das linhas) marcado."""
+    return [
+        PerfilAtribuido(
+            nome=l["perfil_nome"], polo_id=l.get("polo_id"), polo_nome=l.get("polo_nome"),
+            escola_id=l.get("escola_id"), escola_nome=l.get("escola_nome"),
+            principal=l["principal"], ativo=l is ativo,
+        )
+        for l in linhas
+    ]
 
 
 # Coluna de escopo de cada papel: "escola:<id>" escolhe entre papéis do mesmo perfil.

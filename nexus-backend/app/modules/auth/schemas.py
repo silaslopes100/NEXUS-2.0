@@ -27,7 +27,9 @@ class PerfilAtribuido(BaseModel):
 
     nome: str
     polo_id: Optional[str] = None
+    polo_nome: Optional[str] = None
     escola_id: Optional[str] = None
+    escola_nome: Optional[str] = None
     principal: bool = False
     ativo: bool = False
 
