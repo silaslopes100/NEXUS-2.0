@@ -7,7 +7,7 @@ import { adminApi } from '@/features/admin/api';
 import { PERMISSOES_LABELS } from '@/features/admin/components/UsuarioFormModal';
 import { polosEscolasApi } from '@/features/polos_escolas/api';
 import { tipoLabel, TipoTransferencia } from '@/features/transferencias/api';
-import { EscolaExtra, ResumoMetricasUsuario, UsuarioFicha } from '@/types/admin';
+import { EscolaExtra, PapelUsuario, ResumoMetricasUsuario, UsuarioFicha } from '@/types/admin';
 import { EscolasExtrasPicker } from '@/features/admin/components/EscolasExtrasPicker';
 import { Campo, DadoItem, MetricaCard, SecaoEditavel } from './SecaoEditavel';
 import { MODALIDADE, fmtBRL, fmtNum, formatarData, inputCls, ouNull, rotuloStatus, statusBadge, vazio } from './fichaUtils';
@@ -38,9 +38,10 @@ function usePolosEscolas(ativo: boolean, poloId: string) {
   return { polos, escolas };
 }
 
-const SelectsUnidade: React.FC<{
+export const SelectsUnidade: React.FC<{
   poloId: string; escolaId: string; onChange: (polo: string, escola: string) => void; ativo: boolean;
-}> = ({ poloId, escolaId, onChange, ativo }) => {
+  semEscola?: boolean;
+}> = ({ poloId, escolaId, onChange, ativo, semEscola }) => {
   const { polos, escolas } = usePolosEscolas(ativo, poloId);
   return (
     <>
@@ -50,12 +51,12 @@ const SelectsUnidade: React.FC<{
           {polos.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}
         </select>
       </Campo>
-      <Campo label="Escola">
+      {!semEscola && <Campo label="Escola">
         <select className={inputCls} value={escolaId} disabled={!poloId} onChange={(e) => onChange(poloId, e.target.value)}>
           <option value="">Sem escola</option>
           {escolas.map((e) => <option key={e.id} value={e.id}>{e.nome}</option>)}
         </select>
-      </Campo>
+      </Campo>}
     </>
   );
 };
@@ -161,6 +162,106 @@ const SecaoAcesso: React.FC<{ ficha: UsuarioFicha; aoSalvar: (m: string) => void
               ))}
             </div>
           </fieldset>
+        </div>
+      }
+    />
+  );
+};
+
+// ---------- Papéis (multiperfil) ----------
+
+const PAPEIS_ADICIONAIS = ['admin', 'polo', 'escola'] as const;
+const PAPEIS_EXCLUSIVOS = ['aluno', 'financeiro', 'logistica'];
+type RascunhoPapel = { perfil_nome: string; polo_id: string; escola_id: string };
+
+const rotuloPapel = (p: PapelUsuario) =>
+  [p.perfil_nome, p.escola_nome || p.polo_nome].filter(Boolean).join(' · ');
+
+const SecaoPapeis: React.FC<{ ficha: UsuarioFicha; aoSalvar: (m: string) => void }> = ({ ficha, aoSalvar }) => {
+  const [papeis, setPapeis] = useState<PapelUsuario[] | null>(null);
+  const [rascunho, setRascunho] = useState<RascunhoPapel[]>([]);
+  const [editando, setEditando] = useState(false);
+  const [erro, setErro] = useState(false);
+  const exclusivo = PAPEIS_EXCLUSIVOS.includes(ficha.perfil_nome || '');
+
+  useEffect(() => {
+    let vivo = true;
+    adminApi.listarPapeis(ficha.id).then((p) => vivo && setPapeis(p)).catch(() => vivo && setErro(true));
+    return () => {
+      vivo = false;
+    };
+  }, [ficha.id, ficha.atualizado_em]);
+
+  if (erro) return null; // sem a API de papéis (migração 054 pendente) a seção some
+  const atual = (papeis ?? []).filter((p) => !p.principal);
+
+  const mudar = (i: number, parte: Partial<RascunhoPapel>) =>
+    setRascunho((r) => r.map((x, j) => (j === i ? { ...x, ...parte } : x)));
+
+  return (
+    <SecaoEditavel
+      titulo="Papéis adicionais"
+      icone={<Shield className="w-4 h-4" />}
+      aoEditar={exclusivo ? undefined : () => {
+        setRascunho((papeis ?? []).filter((p) => p.origem === 'manual').map((p) => ({
+          perfil_nome: p.perfil_nome, polo_id: p.polo_id || '', escola_id: p.escola_id || '',
+        })));
+        setEditando(true);
+      }}
+      aoSalvar={exclusivo ? undefined : async () => {
+        const novos = await adminApi.salvarPapeis(ficha.id, rascunho.map((r) => ({
+          perfil_nome: r.perfil_nome,
+          polo_id: r.perfil_nome === 'polo' ? ouNull(r.polo_id) : null,
+          escola_id: r.perfil_nome === 'escola' ? ouNull(r.escola_id) : null,
+        })));
+        setPapeis(novos);
+        setEditando(false);
+        aoSalvar('Papéis atualizados.');
+      }}
+      leitura={
+        <div className="space-y-2">
+          {papeis === null ? <span className="text-xs text-slate-500">Carregando…</span> : atual.length === 0 ? (
+            <span className="text-xs text-slate-500">Nenhum papel além do perfil principal.</span>
+          ) : (
+            <div className="flex flex-wrap gap-1.5">
+              {atual.map((p, i) => (
+                <span key={i} className="px-2 py-0.5 rounded-full text-[11px] bg-slate-800 border border-slate-700 text-slate-300 capitalize">
+                  {rotuloPapel(p)}{p.origem === 'legado' && <span className="normal-case text-slate-500"> (automático)</span>}
+                </span>
+              ))}
+            </div>
+          )}
+          <p className="text-[11px] text-slate-500">
+            {exclusivo
+              ? `O perfil ${ficha.perfil_nome} não pode ser combinado com outros papéis.`
+              : 'Professor vem do Corpo Docente e escolas extras do polo vêm de “Acesso & permissões”; aqui entram administrador, polo e escola adicionais. A pessoa alterna entre os papéis no menu lateral.'}
+          </p>
+        </div>
+      }
+      edicao={
+        <div className="space-y-3">
+          {rascunho.map((r, i) => (
+            <div key={i} className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_1fr_auto] gap-3 items-end">
+              <Campo label="Papel">
+                <select className={inputCls} value={r.perfil_nome}
+                  onChange={(e) => mudar(i, { perfil_nome: e.target.value, polo_id: '', escola_id: '' })}>
+                  {PAPEIS_ADICIONAIS.map((p) => <option key={p} value={p} className="capitalize">{p}</option>)}
+                </select>
+              </Campo>
+              {r.perfil_nome === 'admin' ? <div className="sm:col-span-2" /> : (
+                <SelectsUnidade ativo={editando} poloId={r.polo_id} escolaId={r.escola_id}
+                  semEscola={r.perfil_nome === 'polo'}
+                  onChange={(polo_id, escola_id) => mudar(i, { polo_id, escola_id })} />
+              )}
+              {r.perfil_nome === 'polo' && <div />}
+              <button type="button" onClick={() => setRascunho((x) => x.filter((_, j) => j !== i))}
+                className="px-3 py-2 text-xs text-red-300 hover:text-red-200">Remover</button>
+            </div>
+          ))}
+          <button type="button" onClick={() => setRascunho((x) => [...x, { perfil_nome: 'escola', polo_id: '', escola_id: '' }])}
+            className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-xs rounded-lg">
+            Adicionar papel
+          </button>
         </div>
       }
     />
@@ -422,6 +523,7 @@ export const SecoesVinculo: React.FC<{
 }> = ({ ficha, resumo, aoSalvar, aoSolicitarTransferencia }) => (
   <>
     <SecaoAcesso ficha={ficha} aoSalvar={aoSalvar} />
+    <SecaoPapeis ficha={ficha} aoSalvar={aoSalvar} />
     {ficha.aluno && (
       <SecaoAluno ficha={ficha} resumo={resumo} aoSalvar={aoSalvar} aoSolicitarTransferencia={aoSolicitarTransferencia} />
     )}

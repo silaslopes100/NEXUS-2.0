@@ -9,7 +9,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from app.core.config import settings
 from app.core.security import decode_access_token
 from app.modules.auth.repository import AuthRepositoryInterface, get_auth_repository
-from app.modules.auth.roles import perfil_canonico, perfil_do_usuario
+from app.modules.auth.roles import escolher_perfil_ativo, perfil_canonico, perfil_do_usuario, perfis_atribuidos
 from app.modules.auth.schemas import PerfilResponse, UserResponse
 from app.modules.auth.service import AuthService
 from app.modules.instalacao.acesso import exigir_perfil_disponivel
@@ -67,15 +67,36 @@ async def get_current_user(
     exigir_perfil_disponivel(user.get("perfil_nome"))
 
     permissoes = service.repo.get_usuario_permissoes(user_id)
-    resposta = service._build_user_response(user, permissoes)
-    # Polo/Escola que também é professor age como professor quando o frontend pede; sem o
-    # cadastro docente ativo o header é ignorado e o usuário segue com o perfil principal.
-    if (x_perfil_ativo or "").strip().lower() == "professor" and resposta.tambem_professor:
+    perfis = service.repo.get_usuario_perfis(user_id)
+    # X-Perfil-Ativo só vale para um papel que o usuário possui (usuario_perfis); o escopo (polo/escola)
+    # passa a ser o do papel escolhido, então ele não herda os poderes do perfil principal.
+    ativo = escolher_perfil_ativo(x_perfil_ativo, perfis)
+    if ativo and not ativo["principal"]:
+        exigir_perfil_disponivel(ativo["perfil_nome"])
+        if ativo.get("escola_id") or ativo.get("polo_id"):
+            polo_id, escola_id = ativo.get("polo_id"), ativo.get("escola_id")
+        else:  # papel sem escopo próprio (ex.: professor): fica o vínculo do usuário
+            polo_id, escola_id = user.get("polo_id"), user.get("escola_id")
         resposta = service._build_user_response(
-            {**user, "perfil_principal": user.get("perfil_nome"), "perfil_nome": "professor",
-             "perfil_id": None, "perfil_descricao": "Professor"},
+            {**user, "perfil_principal": user.get("perfil_nome"), "perfil_nome": ativo["perfil_nome"],
+             "perfil_id": ativo["perfil_id"], "perfil_descricao": ativo.get("perfil_descricao"),
+             "polo_id": polo_id, "escola_id": escola_id},
             permissoes,
         )
+    else:
+        ativo = next((l for l in perfis if l["principal"]), None)
+        resposta = service._build_user_response(user, permissoes)
+        # Polo/Escola que também é professor age como professor quando o frontend pede; sem o cadastro docente
+        # ativo o header é ignorado. Vale também sem a linha de professor em usuario_perfis (cadastro novo, até
+        # a gravação dos papéis nascer no cadastro docente).
+        if (x_perfil_ativo or "").strip().lower() == "professor" and resposta.tambem_professor:
+            ativo = None
+            resposta = service._build_user_response(
+                {**user, "perfil_principal": user.get("perfil_nome"), "perfil_nome": "professor",
+                 "perfil_id": None, "perfil_descricao": "Professor"},
+                permissoes,
+            )
+    resposta.perfis_disponiveis = perfis_atribuidos(perfis, ativo)
     return resposta
 
 

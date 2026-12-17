@@ -37,9 +37,20 @@ async def test_polo_com_cadastro_docente_alterna_para_professor():
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize(("perfil_id", "possui"), [("p-polo", False), ("p-aluno", True), ("p-admin", True)])
-async def test_header_ignorado_sem_cadastro_docente_ou_fora_de_polo_escola(perfil_id, possui):
+@pytest.mark.parametrize(("perfil_id", "possui"), [("p-polo", False), ("p-aluno", True), ("p-admin", False)])
+async def test_header_ignorado_sem_cadastro_docente_ou_em_perfil_exclusivo(perfil_id, possui):
     usuario = await _usuario(_service(perfil_id, possui), "professor")
 
     assert usuario.perfil.nome != "professor"
     assert usuario.perfil_principal is None
+
+
+@pytest.mark.asyncio
+async def test_admin_com_cadastro_docente_alterna_para_professor_sem_deixar_de_ser_admin():
+    service = _service("p-admin", possui_cadastro_professor=True)
+
+    normal = await _usuario(service, None)
+    assert normal.perfil.nome == "admin" and normal.tambem_professor
+
+    professor = await _usuario(service, "professor")
+    assert (professor.perfil.nome, professor.perfil_principal) == ("professor", "admin")

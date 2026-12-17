@@ -15,12 +15,12 @@ export const apiClient = axios.create({
 // Interceptor de Requisição: Anexa access_token em memória
 apiClient.interceptors.request.use(
   (config: InternalAxiosRequestConfig) => {
-    const { accessToken, modoProfessor } = useAuthStore.getState();
+    const { accessToken, perfilAtivo } = useAuthStore.getState();
     if (accessToken && config.headers) {
       config.headers.Authorization = `Bearer ${accessToken}`;
     }
-    if (modoProfessor && config.headers) {
-      config.headers['X-Perfil-Ativo'] = 'professor';
+    if (perfilAtivo && config.headers) {
+      config.headers['X-Perfil-Ativo'] = perfilAtivo;
     }
     return config;
   },
