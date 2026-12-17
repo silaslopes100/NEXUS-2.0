@@ -6,6 +6,7 @@ from typing import Callable, List, Literal, Optional
 from fastapi import Depends, Header, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
+from app.core.config import settings
 from app.core.security import decode_access_token
 from app.modules.auth.repository import AuthRepositoryInterface, get_auth_repository
 from app.modules.auth.roles import perfil_canonico, perfil_do_usuario
@@ -24,8 +25,8 @@ def get_auth_service(
 
 
 def get_client_ip(request: Request) -> Optional[str]:
-    """Obtém o IP do cliente a partir dos headers (X-Forwarded-For) ou da conexão direta."""
-    forwarded = request.headers.get("x-forwarded-for")
+    """IP do cliente: X-Forwarded-For só com proxy confiável (settings.TRUST_FORWARDED_FOR); senão a conexão direta."""
+    forwarded = request.headers.get("x-forwarded-for") if settings.TRUST_FORWARDED_FOR else None
     if forwarded:
         return forwarded.split(",")[0].strip()
     return request.client.host if request.client else None
