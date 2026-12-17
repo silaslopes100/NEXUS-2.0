@@ -12,7 +12,12 @@ from app.modules.auth.schemas import UserResponse
 _ALIASES = {"coordenador_polo": "polo", "secretario_escola": "escola"}
 
 # Perfis que mantêm o próprio perfil ao entrar no Corpo Docente e alternam para "professor".
-PERFIS_TAMBEM_PROFESSOR = frozenset({"polo", "escola"})
+PERFIS_TAMBEM_PROFESSOR = frozenset({"polo", "escola", "admin"})
+
+# Perfis que acumulam outros perfis (usuario_perfis). Os demais (aluno, financeiro, logistica) são exclusivos:
+# valem sozinhos. A mesma regra está no gatilho do banco (migração 053).
+PERFIS_COMBINAVEIS = frozenset({"admin", "polo", "escola", "professor"})
+PERFIS_EXCLUSIVOS = frozenset({"aluno", "financeiro", "logistica"})
 
 
 def _limpar(nome: Optional[str]) -> str:

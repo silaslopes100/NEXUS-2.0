@@ -47,6 +47,34 @@ def _limpar(row: Any) -> Dict[str, Any]:
 
 
 class PostgresFichaMixin:
+    def list_papeis(self, user_id: str) -> List[Dict[str, Any]]:
+        """Papéis do usuário em usuario_perfis (o principal primeiro)."""
+        with get_db_cursor() as cur:
+            cur.execute(
+                """SELECT p.nome AS perfil_nome, up.polo_id::text AS polo_id, po.nome AS polo_nome,
+                          up.escola_id::text AS escola_id, e.nome AS escola_nome, up.principal, up.origem
+                   FROM usuario_perfis up
+                   JOIN perfis p ON p.id = up.perfil_id
+                   LEFT JOIN polos po ON po.id = up.polo_id
+                   LEFT JOIN escolas e ON e.id = up.escola_id
+                   WHERE up.usuario_id = %s
+                   ORDER BY up.principal DESC, p.nome, e.nome, po.nome""",
+                (str(user_id),),
+            )
+            return [dict(r) for r in cur.fetchall()]
+
+    def set_papeis_manuais(self, user_id: str, papeis: List[Dict[str, Any]], actor_id: Optional[str]) -> None:
+        """Troca os papéis 'manual' do usuário pelos informados (perfil_id, polo_id, escola_id)."""
+        with get_db_cursor() as cur:
+            cur.execute("DELETE FROM usuario_perfis WHERE usuario_id = %s AND origem = 'manual'", (str(user_id),))
+            for p in papeis:
+                cur.execute(
+                    "INSERT INTO usuario_perfis (usuario_id, perfil_id, polo_id, escola_id, principal, origem, criado_por) "
+                    "VALUES (%s, %s, %s, %s, false, 'manual', %s) ON CONFLICT DO NOTHING",
+                    (str(user_id), str(p["perfil_id"]), p.get("polo_id"), p.get("escola_id"),
+                     str(actor_id) if actor_id else None),
+                )
+
     def nomes_unidade(self, polo_id: Optional[str], escola_id: Optional[str]) -> Dict[str, Optional[str]]:
         with get_db_cursor() as cur:
             cur.execute(
@@ -350,6 +378,29 @@ class PostgresFichaMixin:
 
 class InMemoryFichaMixin:
     """Paridade em memória. As tabelas extras ficam em `self.tabelas[nome]` (listas de dicts)."""
+
+    def list_papeis(self, user_id: str) -> List[Dict[str, Any]]:
+        """Principal (do perfil do usuário) + papéis manuais; sem gatilhos, o legado derivado não é simulado."""
+        u = self.usuarios.get(str(user_id)) or {}
+        perfil = self.perfis.get(str(u.get("perfil_id"))) or {}
+        linhas = []
+        if perfil:
+            linhas.append({"perfil_nome": perfil["nome"], "polo_id": u.get("polo_id"), "escola_id": u.get("escola_id"),
+                           "principal": True, "origem": "legado"})
+        linhas += [dict(p) for p in self._tab("papeis_manuais") if p["usuario_id"] == str(user_id)]
+        for l in linhas:
+            l.update(self.nomes_unidade(l.get("polo_id"), l.get("escola_id")))
+        # mesma ordem do Postgres: principal primeiro, depois perfil, escola e polo
+        return sorted(linhas, key=lambda l: (not l["principal"], l["perfil_nome"], l.get("escola_nome") or "", l.get("polo_nome") or ""))
+
+    def set_papeis_manuais(self, user_id: str, papeis: List[Dict[str, Any]], actor_id: Optional[str]) -> None:
+        tabela = self._tab("papeis_manuais")
+        tabela[:] = [p for p in tabela if p["usuario_id"] != str(user_id)]
+        for p in papeis:
+            perfil = self.perfis.get(str(p["perfil_id"])) or {}
+            tabela.append({"usuario_id": str(user_id), "perfil_id": str(p["perfil_id"]), "perfil_nome": perfil.get("nome"),
+                           "polo_id": p.get("polo_id"), "escola_id": p.get("escola_id"), "principal": False,
+                           "origem": "manual"})
 
     def _tab(self, nome: str) -> List[Dict[str, Any]]:
         atributo = getattr(self, nome, None)

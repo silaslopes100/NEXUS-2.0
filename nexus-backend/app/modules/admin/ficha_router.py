@@ -15,6 +15,8 @@ from app.modules.admin.ficha_schemas import (
     HistoricoResponse,
     IdentificacaoUpdate,
     InativarRequest,
+    PapeisResponse,
+    PapeisUpdate,
     PodeExcluirResponse,
     VinculoAlunoUpdate,
     VinculoProfessorUpdate,
@@ -85,6 +87,26 @@ async def atualizar_acesso(
     ip: Optional[str] = Depends(get_client_ip),
 ) -> UsuarioAdminResponse:
     return service.atualizar_acesso(usuario_id, dados, admin.id, ip)
+
+
+@router.get("/papeis", response_model=PapeisResponse, summary="Perfis que o usuário acumula (principal, derivados e manuais)")
+async def listar_papeis(
+    usuario_id: str,
+    service: AdminService = Depends(get_admin_service),
+) -> PapeisResponse:
+    return service.listar_papeis(usuario_id)
+
+
+@router.put("/papeis", response_model=PapeisResponse,
+            summary="Perfis adicionais (admin, polo, escola); aluno, financeiro e logística são exclusivos")
+async def atualizar_papeis(
+    usuario_id: str,
+    dados: PapeisUpdate,
+    admin: UserResponse = Depends(require_admin_user),
+    service: AdminService = Depends(get_admin_service),
+    ip: Optional[str] = Depends(get_client_ip),
+) -> PapeisResponse:
+    return service.atualizar_papeis(usuario_id, dados, admin.id, ip)
 
 
 @router.put("/vinculo-aluno", response_model=UsuarioAdminResponse,
