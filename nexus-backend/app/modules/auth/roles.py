@@ -5,7 +5,7 @@ cadastro de polos e escolas. As comparações de perfil devem passar por aqui.
 """
 from __future__ import annotations
 
-from typing import Optional, Tuple
+from typing import Any, Dict, Iterable, Optional, Tuple
 
 from app.modules.auth.schemas import UserResponse
 
@@ -36,3 +36,24 @@ def nomes_equivalentes(nome: Optional[str]) -> Tuple[str, ...]:
     canonico = perfil_canonico(limpo)
     longos = [longo for longo, curto in _ALIASES.items() if curto == canonico]
     return tuple(dict.fromkeys([limpo, canonico, *longos]))
+
+
+# Coluna de escopo de cada papel: "escola:<id>" escolhe entre papéis do mesmo perfil.
+_COLUNA_ESCOPO = {"polo": "polo_id", "escola": "escola_id"}
+
+
+def escolher_perfil_ativo(header: Optional[str], linhas: Iterable[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    """Linha de ``usuario_perfis`` pedida no X-Perfil-Ativo ("perfil" ou "perfil:<id do polo/escola>").
+
+    Só devolve um papel que o usuário possui. Pedido sem correspondência, ou ambíguo (vários papéis do
+    mesmo perfil sem informar o escopo), devolve None: quem chama segue com o perfil principal.
+    """
+    nome, _, escopo = (header or "").strip().lower().partition(":")
+    alvo = perfil_canonico(nome)
+    if not alvo:
+        return None
+    candidatas = [l for l in linhas if perfil_canonico(l.get("perfil_nome")) == alvo]
+    if escopo:
+        coluna = _COLUNA_ESCOPO.get(alvo)
+        candidatas = [l for l in candidatas if coluna and str(l.get(coluna) or "").lower() == escopo.strip()]
+    return candidatas[0] if len(candidatas) == 1 else None

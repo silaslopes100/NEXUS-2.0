@@ -132,3 +132,24 @@ def test_mesmo_papel_com_o_mesmo_escopo_nao_se_repete_nem_com_escopo_nulo(banco)
     _adicionar(banco, usuario, "professor")
     with pytest.raises(errors.UniqueViolation):
         _adicionar(banco, usuario, "professor")
+
+
+def test_repositorio_de_auth_devolve_os_papeis_com_o_principal_primeiro(banco):
+    from app.modules.auth.repository import PostgresAuthRepository
+
+    usuario = _usuario(banco, "polo")
+    _adicionar(banco, usuario, "professor")
+    _adicionar(banco, usuario, "polo", principal=True)
+
+    linhas = PostgresAuthRepository().get_usuario_perfis(usuario)
+    assert [(l["perfil_nome"], l["principal"]) for l in linhas] == [("polo", True), ("professor", False)]
+    assert all(isinstance(l["perfil_id"], str) for l in linhas)
+
+
+def test_repositorio_de_auth_sem_a_tabela_devolve_vazio(banco):
+    """Código publicado antes da migração 053: a API segue de pé, sem papéis."""
+    from app.modules.auth.repository import PostgresAuthRepository
+
+    with banco.cursor() as cur:
+        cur.execute("DROP TABLE usuario_perfis CASCADE")
+    assert PostgresAuthRepository().get_usuario_perfis(_id()) == []

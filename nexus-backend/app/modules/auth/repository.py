@@ -6,6 +6,8 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional, Protocol
 
+from psycopg2 import errors as pg_errors
+
 from app.core.database import get_db_cursor
 
 
@@ -13,6 +15,7 @@ class AuthRepositoryInterface(Protocol):
     def get_user_by_email(self, email: str) -> Optional[Dict[str, Any]]: ...
     def get_user_by_id(self, user_id: str) -> Optional[Dict[str, Any]]: ...
     def get_usuario_permissoes(self, user_id: str) -> List[str]: ...
+    def get_usuario_perfis(self, user_id: str) -> List[Dict[str, Any]]: ...
     def update_user_password(
         self, user_id: str, senha_hash: str, senha_algoritmo: str = "argon2id"
     ) -> None: ...
@@ -108,6 +111,22 @@ class PostgresAuthRepository:
             cur.execute(sql, (str(user_id),))
             row = cur.fetchone()
             return dict(row) if row else None
+
+    def get_usuario_perfis(self, user_id: str) -> List[Dict[str, Any]]:
+        """Papéis do usuário (usuario_perfis), o principal primeiro. Sem a tabela (migração 053 pendente): vazio."""
+        sql = """
+            SELECT up.perfil_id::text AS perfil_id, p.nome AS perfil_nome, p.descricao AS perfil_descricao,
+                   up.polo_id::text AS polo_id, up.escola_id::text AS escola_id, up.principal
+            FROM usuario_perfis up JOIN perfis p ON p.id = up.perfil_id
+            WHERE up.usuario_id = %s
+            ORDER BY up.principal DESC, p.nome, up.criado_em
+        """
+        try:
+            with get_db_cursor() as cur:
+                cur.execute(sql, (str(user_id),))
+                return [dict(r) for r in cur.fetchall()]
+        except pg_errors.UndefinedTable:
+            return []
 
     def get_usuario_permissoes(self, user_id: str) -> List[str]:
         sql = """
@@ -293,6 +312,8 @@ class InMemoryAuthRepository:
             "perm-acad": {"id": "perm-acad", "chave": "academico", "descricao": "Acesso acadêmico"},
         }
         self.usuario_permissoes: List[Dict[str, str]] = []
+        # Linhas de usuario_perfis: usuario_id, perfil_id, perfil_nome, perfil_descricao, polo_id, escola_id, principal.
+        self.usuario_perfis: List[Dict[str, Any]] = []
         self.refresh_tokens: Dict[str, Dict[str, Any]] = {}  # token_hash -> dict
         self.password_reset: Dict[str, Dict[str, Any]] = {}  # token_hash -> dict
         self.login_tentativas: List[Dict[str, Any]] = []
@@ -320,6 +341,9 @@ class InMemoryAuthRepository:
             out["perfil_nome"] = self.perfis[perfil_id]["nome"]
             out["perfil_descricao"] = self.perfis[perfil_id]["descricao"]
         return out
+
+    def get_usuario_perfis(self, user_id: str) -> List[Dict[str, Any]]:
+        return [dict(l) for l in self.usuario_perfis if l["usuario_id"] == str(user_id)]
 
     def get_usuario_permissoes(self, user_id: str) -> List[str]:
         uid = str(user_id)
