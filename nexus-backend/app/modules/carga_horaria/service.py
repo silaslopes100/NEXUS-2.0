@@ -58,15 +58,23 @@ def datas_do_calendario(calendario: Dict[str, Any], inicio: date, fim: date) -> 
     )
 
 
-def datas_manuais(calendario: Dict[str, Any], inicio: date, fim: date) -> Dict[str, List[date]]:
-    """Datas escolhidas por disciplina, dentro do período da turma e da vigência do calendário."""
-    ini, end = max(inicio, calendario["data_inicio"]), min(fim, calendario["data_fim"])
-    por_disciplina = {
-        disc: sorted({d for d in (x if isinstance(x, date) else date.fromisoformat(str(x)[:10]) for x in datas)
-                      if ini <= d <= end})
-        for disc, datas in (calendario.get("datas_disciplinas") or {}).items()
-    }
-    return {k: v for k, v in por_disciplina.items() if v}
+def datas_por_periodo(
+    calendario: Dict[str, Any], inicio: date, fim: date, limite_aulas: Dict[str, int],
+) -> Dict[str, List[date]]:
+    """Datas letivas de cada disciplina que tem período no calendário, dentro do período da turma.
+    `limite_aulas` (id -> aulas) corta o excedente quando a quantidade vem do cadastro da disciplina."""
+    def _data(valor: Any) -> date:
+        return valor if isinstance(valor, date) else date.fromisoformat(str(valor)[:10])
+
+    resultado: Dict[str, List[date]] = {}
+    for disc, periodo in (calendario.get("periodos_disciplinas") or {}).items():
+        ini, end = max(_data(periodo["inicio"]), inicio), min(_data(periodo["fim"]), fim)
+        datas = datas_do_calendario(calendario, ini, end) if ini <= end else []
+        if limite_aulas.get(disc):
+            datas = datas[:limite_aulas[disc]]
+        if datas:
+            resultado[disc] = datas
+    return resultado
 
 
 def _planos(disciplinas: List[Dict[str, Any]]) -> List[cr.DisciplinaPlano]:
@@ -255,7 +263,9 @@ class CargaHorariaService:
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, detail="O curso da turma não tem disciplinas ativas.")
 
         datas = datas_do_calendario(calendario, turma["data_inicio"], turma["data_fim"])
-        manuais = datas_manuais(calendario, turma["data_inicio"], turma["data_fim"])
+        limite = {str(d["id"]): int(d["qtd_aulas_prevista"]) for d in disciplinas
+                  if regras.fonte_qtd_aulas == "disciplina" and d.get("qtd_aulas_prevista")}
+        manuais = datas_por_periodo(calendario, turma["data_inicio"], turma["data_fim"], limite)
         resultado = cr.gerar_cronograma(_planos(disciplinas), datas, regras, manuais)
         if not resultado.capacidade["cabe"] and regras.capacidade_insuficiente == "bloquear":
             raise HTTPException(status.HTTP_409_CONFLICT, detail=resultado.alertas[0])

@@ -36,8 +36,8 @@ export interface CalendarioInput {
   feriados: Feriado[];
   datas_excluidas: string[];
   datas_extras: string[];
-  /** Datas escolhidas à mão por disciplina (id -> datas); valem no lugar da distribuição automática. */
-  datas_disciplinas: Record<string, string[]>;
+  /** Período de cada disciplina (id -> início e fim): ela usa as datas letivas desse período. */
+  periodos_disciplinas: Record<string, { inicio: string; fim: string }>;
   regras: RegrasCalendario;
   ativo: boolean;
 }

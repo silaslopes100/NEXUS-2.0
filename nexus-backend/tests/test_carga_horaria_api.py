@@ -122,7 +122,7 @@ async def test_calendario_crud_permissoes_e_previa_de_datas(client, repos):
 
 
 @pytest.mark.asyncio
-async def test_datas_por_disciplina_no_calendario_valem_no_cronograma(client, repos):
+async def test_periodo_da_disciplina_no_calendario_vale_no_cronograma(client, repos):
     _, carga = repos
     carga.disciplinas["disc-2"] = {"nome": "Hermeneutica", "carga_horaria": 40, "qtd_aulas_prevista": 2, "curso_id": CURSO}
     res = await client.post("/calendarios-academicos", json=CALENDARIO, headers=_h("admin-1"))
@@ -133,18 +133,21 @@ async def test_datas_por_disciplina_no_calendario_valem_no_cronograma(client, re
     assert {d["id"] for d in lista} == {DISC, "disc-2"} and lista[0]["curso_nome"] == "Teologia"
 
     fora = await client.put(f"/calendarios-academicos/{cal['id']}", headers=_h("admin-1"),
-                            json={**CALENDARIO, "datas_disciplinas": {DISC: ["2027-01-02"]}})
+                            json={**CALENDARIO, "periodos_disciplinas": {DISC: {"inicio": "2026-03-01", "fim": "2027-01-02"}}})
     assert fora.status_code == 422  # fora da vigência do calendário
+    invertido = await client.put(f"/calendarios-academicos/{cal['id']}", headers=_h("admin-1"),
+                                 json={**CALENDARIO, "periodos_disciplinas": {DISC: {"inicio": "2026-03-20", "fim": "2026-03-01"}}})
+    assert invertido.status_code == 422
 
-    escolhidas = ["2026-03-14", "2026-03-28", "2026-03-14"]
+    periodo = {"inicio": "2026-03-10", "fim": "2026-03-31"}  # sábados 14, 21 e 28
     res = await client.put(f"/calendarios-academicos/{cal['id']}", headers=_h("admin-1"),
-                           json={**CALENDARIO, "datas_disciplinas": {DISC: escolhidas}})
+                           json={**CALENDARIO, "periodos_disciplinas": {DISC: periodo}})
     assert res.status_code == 200, res.text
-    assert res.json()["datas_disciplinas"] == {DISC: ["2026-03-14", "2026-03-28"]}
+    assert res.json()["periodos_disciplinas"] == {DISC: periodo}
 
     crono = (await client.post(f"/turmas/{TURMA}/cronograma/gerar", headers=_h("admin-1"))).json()
     datas = {d["disciplina_id"]: [a["data_prevista"] for a in d["aulas"]] for d in crono["disciplinas"]}
-    assert datas[DISC] == ["2026-03-14", "2026-03-28"]
+    assert datas[DISC] == ["2026-03-14", "2026-03-21", "2026-03-28"]
     assert not set(datas[DISC]) & set(datas["disc-2"])
 
 

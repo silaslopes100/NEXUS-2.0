@@ -76,6 +76,17 @@ class Feriado(BaseModel):
     descricao: Optional[str] = Field(default=None, max_length=255)
 
 
+class PeriodoDisciplina(BaseModel):
+    inicio: date
+    fim: date
+
+    @model_validator(mode="after")
+    def _ordem(self) -> "PeriodoDisciplina":
+        if self.fim < self.inicio:
+            raise ValueError("O fim do período da disciplina é anterior ao início")
+        return self
+
+
 class CalendarioWrite(BaseModel):
     nome: str = Field(min_length=2, max_length=255)
     descricao: Optional[str] = None
@@ -86,8 +97,8 @@ class CalendarioWrite(BaseModel):
     feriados: List[Feriado] = Field(default_factory=list)
     datas_excluidas: List[date] = Field(default_factory=list)
     datas_extras: List[date] = Field(default_factory=list)
-    # Datas escolhidas à mão por disciplina (id -> datas): valem no lugar da distribuição automática.
-    datas_disciplinas: Dict[str, List[date]] = Field(default_factory=dict)
+    # Período de cada disciplina (id -> início e fim): ela usa as datas letivas desse período.
+    periodos_disciplinas: Dict[str, PeriodoDisciplina] = Field(default_factory=dict)
     regras: RegrasCalendario = Field(default_factory=RegrasCalendario)
     ativo: bool = True
 
@@ -109,10 +120,8 @@ class CalendarioWrite(BaseModel):
     def _periodo(self) -> "CalendarioWrite":
         if self.data_fim < self.data_inicio:
             raise ValueError("data_fim anterior a data_inicio")
-        fora = sorted({d for ds in self.datas_disciplinas.values() for d in ds if not self.data_inicio <= d <= self.data_fim})
-        if fora:
-            raise ValueError(f"Data de disciplina fora da vigência do calendário: {fora[0].isoformat()}")
-        self.datas_disciplinas = {k: sorted(set(v)) for k, v in self.datas_disciplinas.items() if v}
+        if any(p.inicio < self.data_inicio or p.fim > self.data_fim for p in self.periodos_disciplinas.values()):
+            raise ValueError("O período de uma disciplina está fora da vigência do calendário")
         return self
 
 

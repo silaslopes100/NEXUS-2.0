@@ -15,7 +15,7 @@ from app.modules.carga_horaria.schemas import TIPOS_QUE_ABATEM
 
 _CAMPOS_CALENDARIO = (
     "nome", "descricao", "data_inicio", "data_fim", "dias_semana", "meses_recesso",
-    "feriados", "datas_excluidas", "datas_extras", "datas_disciplinas", "regras", "ativo",
+    "feriados", "datas_excluidas", "datas_extras", "periodos_disciplinas", "regras", "ativo",
 )
 
 
@@ -64,7 +64,7 @@ class CargaHorariaRepositoryInterface(Protocol):
 
 _SELECT_CALENDARIO = """
     SELECT c.id::text AS id, c.nome, c.descricao, c.data_inicio, c.data_fim, c.dias_semana,
-           c.meses_recesso, c.feriados, c.datas_excluidas, c.datas_extras, c.datas_disciplinas, c.regras, c.ativo,
+           c.meses_recesso, c.feriados, c.datas_excluidas, c.datas_extras, c.periodos_disciplinas, c.regras, c.ativo,
            c.criado_em, c.atualizado_em,
            (SELECT COUNT(*) FROM cursos cu WHERE cu.calendario_id = c.id) AS total_cursos
       FROM calendarios_academicos c
@@ -104,7 +104,7 @@ class PostgresCargaHorariaRepository:
     @staticmethod
     def _valores(dados: Dict[str, Any]) -> List[Any]:
         return [
-            Json(dados[c]) if c in ("feriados", "regras", "datas_disciplinas") else dados[c]
+            Json(dados[c]) if c in ("feriados", "regras", "periodos_disciplinas") else dados[c]
             for c in _CAMPOS_CALENDARIO
         ]
 
