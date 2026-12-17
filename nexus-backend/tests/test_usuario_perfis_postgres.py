@@ -266,6 +266,17 @@ def test_repositorio_de_auth_devolve_os_papeis_com_o_principal_primeiro(banco):
     assert all(isinstance(l["perfil_id"], str) for l in linhas)
 
 
+def test_repositorio_de_auth_traz_o_nome_do_polo_e_da_escola(banco):
+    from app.modules.auth.repository import PostgresAuthRepository
+
+    polo_a, _, escola_a, escola_b = _unidades(banco)
+    usuario = _usuario(banco, "polo", polo=polo_a)
+    _adicionar(banco, usuario, "escola", escola=escola_b)
+
+    linhas = {(l["perfil_nome"], l["polo_nome"], l["escola_nome"]) for l in PostgresAuthRepository().get_usuario_perfis(usuario)}
+    assert linhas == {("polo", "Polo A", None), ("escola", None, "Escola B")}
+
+
 def test_repositorio_de_auth_sem_a_tabela_devolve_vazio(banco):
     """Código publicado antes da migração 053: a API segue de pé, sem papéis."""
     from app.modules.auth.repository import PostgresAuthRepository
