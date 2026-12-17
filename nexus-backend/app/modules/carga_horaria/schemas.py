@@ -137,6 +137,20 @@ class DisciplinaDoCalendario(BaseModel):
     nome: str
     curso_nome: Optional[str] = None
     carga_horaria: float = 0
+    modulo: int = 1
+
+
+class ModuloCalendario(BaseModel):
+    modulo: int = Field(ge=1, le=50)
+    calendario_id: Optional[str] = None  # vazio: o módulo segue o calendário do curso
+
+
+class ModulosCalendario(BaseModel):
+    modulos: List[ModuloCalendario] = Field(default_factory=list, max_length=50)
+
+
+class ModulosCalendarioResponse(ModulosCalendario):
+    semestres: int = 3
 
 
 class MesLetivo(BaseModel):

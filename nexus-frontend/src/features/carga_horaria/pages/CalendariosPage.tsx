@@ -342,7 +342,7 @@ export const CalendariosPage: React.FC = () => {
                 <section>
                   <h3 className="mb-1 text-sm font-bold text-white">Período por disciplina</h3>
                   <p className="mb-2 text-xs text-slate-500">
-                    A disciplina com período usa as datas letivas de início a fim; as demais seguem a distribuição automática nas datas que sobrarem.
+                    Só aparecem as disciplinas dos módulos que usam este calendário. A disciplina com período usa as datas letivas de início a fim; as demais seguem a distribuição automática nas datas que sobrarem.
                     Preencha início e fim (dentro da vigência do calendário). Vale para as turmas abertas dos cursos deste calendário, depois de regerar o cronograma.
                   </p>
                   {!disciplinas.length ? (
@@ -351,7 +351,7 @@ export const CalendariosPage: React.FC = () => {
                     <div className="grid gap-3 md:grid-cols-2">
                       {disciplinas.map((d) => (
                         <div key={d.id} className="rounded-xl border border-slate-800 bg-slate-950/40 p-3">
-                          <p className={labelCls}>{d.nome}{d.curso_nome ? ` · ${d.curso_nome}` : ''}</p>
+                          <p className={labelCls}>{d.nome} · {d.curso_nome ? `${d.curso_nome} · ` : ''}Módulo {d.modulo}</p>
                           <div className="grid grid-cols-2 gap-2">
                             {(['inicio', 'fim'] as const).map((parte) => (
                               <label key={parte} className="text-[11px] text-slate-500">

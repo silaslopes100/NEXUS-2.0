@@ -86,6 +86,7 @@ export const TurmaDadosForm: React.FC<TurmaDadosFormProps> = ({
   const [form, setForm] = useState({
     nome: turma?.nome ?? '',
     curso_id: turma?.curso_id ?? '',
+    modulo_atual: turma?.modulo_atual ?? 1,
     modalidade: (turma?.modalidade ?? 'presencial') as ModalidadeTurma,
     polo_id: turma?.polo_id ?? '',
     escola_id: turma?.escola_id ?? '',
@@ -127,7 +128,7 @@ export const TurmaDadosForm: React.FC<TurmaDadosFormProps> = ({
     setErroSugestao('');
     turmasApi
       .sugestao({
-        curso_id: form.curso_id, modalidade: form.modalidade,
+        curso_id: form.curso_id, modalidade: form.modalidade, modulo: form.modulo_atual,
         polo_id: form.polo_id || undefined, escola_id: form.escola_id || undefined,
       })
       .then((s) => {
@@ -148,7 +149,7 @@ export const TurmaDadosForm: React.FC<TurmaDadosFormProps> = ({
     return () => {
       ativo = false;
     };
-  }, [form.curso_id, form.modalidade, form.polo_id, form.escola_id, turma]);
+  }, [form.curso_id, form.modulo_atual, form.modalidade, form.polo_id, form.escola_id, turma]);
 
   useEffect(() => {
     if (!form.polo_id && !form.escola_id) {
@@ -202,6 +203,7 @@ export const TurmaDadosForm: React.FC<TurmaDadosFormProps> = ({
     const payload: TurmaInput = {
       nome: form.nome.trim(),
       curso_id: form.curso_id,
+      modulo_atual: form.modulo_atual,
       modalidade: form.modalidade,
       polo_id: form.polo_id || null,
       escola_id: form.escola_id || null,
@@ -248,6 +250,16 @@ export const TurmaDadosForm: React.FC<TurmaDadosFormProps> = ({
             ))}
           </select>
         </Campo>
+
+        {(cursos.find((c) => c.id === form.curso_id)?.semestres ?? 1) > 1 && (
+          <Campo label="Módulo em andamento" className="sm:col-span-2">
+            <select className={inputCls} value={form.modulo_atual} onChange={(e) => atualizar('modulo_atual', Number(e.target.value))}>
+              {Array.from({ length: cursos.find((c) => c.id === form.curso_id)?.semestres ?? 1 }, (_, i) => i + 1).map((m) => (
+                <option key={m} value={m}>Módulo {m}</option>
+              ))}
+            </select>
+          </Campo>
+        )}
 
         <div className="sm:col-span-2 flex flex-wrap items-center gap-3 rounded-xl border border-slate-800 bg-slate-950/60 p-3 text-xs text-slate-300">
           <CalendarDays className="h-4 w-4 text-nexus-yellow" aria-hidden />

@@ -42,7 +42,11 @@ export interface CalendarioInput {
   ativo: boolean;
 }
 
-export interface DisciplinaDoCalendario { id: string; nome: string; curso_nome?: string | null; carga_horaria: number }
+export interface DisciplinaDoCalendario { id: string; nome: string; curso_nome?: string | null; carga_horaria: number; modulo: number }
+
+/** Calendário próprio de cada módulo do curso (calendario_id vazio: segue o calendário do curso). */
+export interface ModuloCalendario { modulo: number; calendario_id: string | null }
+export interface ModulosCalendario { semestres: number; modulos: ModuloCalendario[] }
 
 export interface Calendario extends CalendarioInput {
   id: string;
@@ -192,6 +196,10 @@ export const cargaHorariaApi = {
     (await apiClient.put<Calendario>(`/calendarios-academicos/${id}`, dados)).data,
   disciplinasDoCalendario: async (id: string) =>
     (await apiClient.get<DisciplinaDoCalendario[]>(`/calendarios-academicos/${id}/disciplinas`)).data,
+  calendariosDosModulos: async (cursoId: string) =>
+    (await apiClient.get<ModulosCalendario>(`/cursos/${cursoId}/calendarios-modulos`)).data,
+  salvarCalendariosDosModulos: async (cursoId: string, modulos: ModuloCalendario[]) =>
+    (await apiClient.put<ModulosCalendario>(`/cursos/${cursoId}/calendarios-modulos`, { modulos })).data,
   excluirCalendario: async (id: string) => { await apiClient.delete(`/calendarios-academicos/${id}`); },
   turmasAfetadas: async (id: string) =>
     (await apiClient.get<{ total: number }>(`/calendarios-academicos/${id}/turmas-afetadas`)).data.total,

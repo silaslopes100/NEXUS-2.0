@@ -15,6 +15,7 @@ export interface Turma {
   data_inicio?: string | null;
   data_fim?: string | null;
   situacao?: SituacaoTurma;
+  modulo_atual?: number;
   curso_nome?: string | null;
   polo_nome?: string | null;
   escola_nome?: string | null;
@@ -38,6 +39,7 @@ export interface Turma {
 export interface TurmaInput {
   nome: string;
   curso_id: string;
+  modulo_atual: number;
   polo_id: string | null;
   escola_id: string | null;
   modalidade: ModalidadeTurma;
@@ -154,7 +156,7 @@ export const turmasApi = {
   },
 
   sugestao: async (params: {
-    curso_id: string; modalidade: ModalidadeTurma; polo_id?: string; escola_id?: string;
+    curso_id: string; modalidade: ModalidadeTurma; modulo?: number; polo_id?: string; escola_id?: string;
   }): Promise<SugestaoTurma> => {
     const { data } = await apiClient.get<SugestaoTurma>('/turmas/sugestao', { params });
     return data;

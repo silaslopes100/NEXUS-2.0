@@ -15,6 +15,8 @@ from app.modules.carga_horaria.schemas import (
     CalendarioResponse,
     CalendarioWrite,
     DisciplinaDoCalendario,
+    ModulosCalendario,
+    ModulosCalendarioResponse,
     ConclusaoResponse,
     CronogramaResponse,
     DatasLetivasResponse,
@@ -116,6 +118,27 @@ async def disciplinas_do_calendario(
 ):
     """Disciplinas dos cursos que seguem este calendário, para escolher as datas de cada uma."""
     return service.disciplinas_do_calendario(str(calendario_id))
+
+
+@router.get("/cursos/{curso_id}/calendarios-modulos", response_model=ModulosCalendarioResponse,
+            dependencies=[Depends(require_role(_LEITURA))])
+async def calendarios_dos_modulos(
+    curso_id: uuid.UUID, service: CargaHorariaService = Depends(get_carga_horaria_service),
+):
+    """Calendário próprio de cada módulo do curso (vazio = segue o calendário do curso)."""
+    return service.modulos_do_curso(str(curso_id))
+
+
+@router.put("/cursos/{curso_id}/calendarios-modulos", response_model=ModulosCalendarioResponse,
+            dependencies=[Depends(require_role(_ADMIN))])
+async def salvar_calendarios_dos_modulos(
+    curso_id: uuid.UUID,
+    dados: ModulosCalendario,
+    current_user: UserResponse = Depends(get_current_user),
+    ip: Optional[str] = Depends(get_client_ip),
+    service: CargaHorariaService = Depends(get_carga_horaria_service),
+):
+    return service.salvar_modulos_do_curso(current_user, str(curso_id), dados, ip)
 
 
 @router.get("/calendarios-academicos/{calendario_id}/turmas-afetadas",
