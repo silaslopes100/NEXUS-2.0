@@ -14,6 +14,7 @@ from app.modules.carga_horaria.schemas import (
     AndamentoResponse,
     CalendarioResponse,
     CalendarioWrite,
+    DisciplinaDoCalendario,
     ConclusaoResponse,
     CronogramaResponse,
     DatasLetivasResponse,
@@ -105,6 +106,16 @@ async def datas_letivas(
     service: CargaHorariaService = Depends(get_carga_horaria_service),
 ):
     return service.datas_letivas(str(calendario_id), inicio, fim)
+
+
+@router.get("/calendarios-academicos/{calendario_id}/disciplinas", response_model=List[DisciplinaDoCalendario],
+            dependencies=[Depends(require_role(_LEITURA))])
+async def disciplinas_do_calendario(
+    calendario_id: uuid.UUID,
+    service: CargaHorariaService = Depends(get_carga_horaria_service),
+):
+    """Disciplinas dos cursos que seguem este calendário, para escolher as datas de cada uma."""
+    return service.disciplinas_do_calendario(str(calendario_id))
 
 
 @router.get("/calendarios-academicos/{calendario_id}/turmas-afetadas",

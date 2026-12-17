@@ -86,6 +86,8 @@ class CalendarioWrite(BaseModel):
     feriados: List[Feriado] = Field(default_factory=list)
     datas_excluidas: List[date] = Field(default_factory=list)
     datas_extras: List[date] = Field(default_factory=list)
+    # Datas escolhidas à mão por disciplina (id -> datas): valem no lugar da distribuição automática.
+    datas_disciplinas: Dict[str, List[date]] = Field(default_factory=dict)
     regras: RegrasCalendario = Field(default_factory=RegrasCalendario)
     ativo: bool = True
 
@@ -107,6 +109,10 @@ class CalendarioWrite(BaseModel):
     def _periodo(self) -> "CalendarioWrite":
         if self.data_fim < self.data_inicio:
             raise ValueError("data_fim anterior a data_inicio")
+        fora = sorted({d for ds in self.datas_disciplinas.values() for d in ds if not self.data_inicio <= d <= self.data_fim})
+        if fora:
+            raise ValueError(f"Data de disciplina fora da vigência do calendário: {fora[0].isoformat()}")
+        self.datas_disciplinas = {k: sorted(set(v)) for k, v in self.datas_disciplinas.items() if v}
         return self
 
 
@@ -115,6 +121,13 @@ class CalendarioResponse(CalendarioWrite):
     total_cursos: int = 0
     criado_em: Optional[datetime] = None
     atualizado_em: Optional[datetime] = None
+
+
+class DisciplinaDoCalendario(BaseModel):
+    id: str
+    nome: str
+    curso_nome: Optional[str] = None
+    carga_horaria: float = 0
 
 
 class MesLetivo(BaseModel):

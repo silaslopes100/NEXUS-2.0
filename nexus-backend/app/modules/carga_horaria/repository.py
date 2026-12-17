@@ -15,7 +15,7 @@ from app.modules.carga_horaria.schemas import TIPOS_QUE_ABATEM
 
 _CAMPOS_CALENDARIO = (
     "nome", "descricao", "data_inicio", "data_fim", "dias_semana", "meses_recesso",
-    "feriados", "datas_excluidas", "datas_extras", "regras", "ativo",
+    "feriados", "datas_excluidas", "datas_extras", "datas_disciplinas", "regras", "ativo",
 )
 
 
@@ -39,6 +39,7 @@ class CargaHorariaRepositoryInterface(Protocol):
     def criar_calendario(self, dados: Dict[str, Any]) -> str: ...
     def atualizar_calendario(self, calendario_id: str, dados: Dict[str, Any]) -> None: ...
     def contar_cursos_do_calendario(self, calendario_id: str) -> int: ...
+    def disciplinas_do_calendario(self, calendario_id: str) -> List[Dict[str, Any]]: ...
     def excluir_calendario(self, calendario_id: str) -> None: ...
 
     # Turma
@@ -63,7 +64,7 @@ class CargaHorariaRepositoryInterface(Protocol):
 
 _SELECT_CALENDARIO = """
     SELECT c.id::text AS id, c.nome, c.descricao, c.data_inicio, c.data_fim, c.dias_semana,
-           c.meses_recesso, c.feriados, c.datas_excluidas, c.datas_extras, c.regras, c.ativo,
+           c.meses_recesso, c.feriados, c.datas_excluidas, c.datas_extras, c.datas_disciplinas, c.regras, c.ativo,
            c.criado_em, c.atualizado_em,
            (SELECT COUNT(*) FROM cursos cu WHERE cu.calendario_id = c.id) AS total_cursos
       FROM calendarios_academicos c
@@ -103,7 +104,7 @@ class PostgresCargaHorariaRepository:
     @staticmethod
     def _valores(dados: Dict[str, Any]) -> List[Any]:
         return [
-            Json(dados[c]) if c in ("feriados", "regras") else dados[c]
+            Json(dados[c]) if c in ("feriados", "regras", "datas_disciplinas") else dados[c]
             for c in _CAMPOS_CALENDARIO
         ]
 
@@ -130,6 +131,19 @@ class PostgresCargaHorariaRepository:
         with get_db_cursor() as cur:
             cur.execute("SELECT COUNT(*) AS n FROM cursos WHERE calendario_id = %s", (str(calendario_id),))
             return int(cur.fetchone()["n"])
+
+    def disciplinas_do_calendario(self, calendario_id: str) -> List[Dict[str, Any]]:
+        with get_db_cursor() as cur:
+            cur.execute(
+                """
+                SELECT d.id::text AS id, d.nome, cu.nome AS curso_nome, COALESCE(d.carga_horaria, 0) AS carga_horaria
+                  FROM disciplinas d JOIN cursos cu ON cu.id = d.curso_id
+                 WHERE cu.calendario_id = %s AND COALESCE(d.ativo, true) AND NOT COALESCE(d.eh_extra_grade, false)
+                 ORDER BY cu.nome, d.semestre NULLS LAST, d.ordem, d.nome, d.id
+                """,
+                (str(calendario_id),),
+            )
+            return [_limpar(r) for r in cur.fetchall()]
 
     def excluir_calendario(self, calendario_id: str) -> None:
         with get_db_cursor() as cur:
@@ -443,6 +457,12 @@ class InMemoryCargaHorariaRepository:
 
     def contar_cursos_do_calendario(self, calendario_id: str) -> int:
         return sum(1 for c in self.cursos.values() if c.get("calendario_id") == str(calendario_id))
+
+    def disciplinas_do_calendario(self, calendario_id: str) -> List[Dict[str, Any]]:
+        return [{"id": k, "nome": v.get("nome"), "curso_nome": (self.cursos.get(str(v.get("curso_id"))) or {}).get("nome"),
+                 "carga_horaria": v.get("carga_horaria") or 0}
+                for k, v in self.disciplinas.items()
+                if (self.cursos.get(str(v.get("curso_id"))) or {}).get("calendario_id") == str(calendario_id)]
 
     def excluir_calendario(self, calendario_id: str) -> None:
         self.calendarios.pop(str(calendario_id), None)

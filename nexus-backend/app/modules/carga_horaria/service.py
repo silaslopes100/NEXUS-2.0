@@ -26,6 +26,7 @@ from app.modules.carga_horaria.schemas import (
     CronogramaResponse,
     DatasLetivasResponse,
     DisciplinaCronograma,
+    DisciplinaDoCalendario,
     FrequenciaResponse,
     HistoricoAluno,
     HistoricoDisciplina,
@@ -55,6 +56,17 @@ def datas_do_calendario(calendario: Dict[str, Any], inicio: date, fim: date) -> 
         ini, end, calendario["dias_semana"], calendario.get("meses_recesso") or [], feriados,
         calendario.get("datas_excluidas") or [], calendario.get("datas_extras") or [],
     )
+
+
+def datas_manuais(calendario: Dict[str, Any], inicio: date, fim: date) -> Dict[str, List[date]]:
+    """Datas escolhidas por disciplina, dentro do período da turma e da vigência do calendário."""
+    ini, end = max(inicio, calendario["data_inicio"]), min(fim, calendario["data_fim"])
+    por_disciplina = {
+        disc: sorted({d for d in (x if isinstance(x, date) else date.fromisoformat(str(x)[:10]) for x in datas)
+                      if ini <= d <= end})
+        for disc, datas in (calendario.get("datas_disciplinas") or {}).items()
+    }
+    return {k: v for k, v in por_disciplina.items() if v}
 
 
 def _planos(disciplinas: List[Dict[str, Any]]) -> List[cr.DisciplinaPlano]:
@@ -90,6 +102,10 @@ class CargaHorariaService:
         if not cal:
             raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Calendário não encontrado")
         return CalendarioResponse(**cal)
+
+    def disciplinas_do_calendario(self, calendario_id: str) -> List[DisciplinaDoCalendario]:
+        self.obter_calendario(calendario_id)
+        return [DisciplinaDoCalendario(**d) for d in self.repo.disciplinas_do_calendario(calendario_id)]
 
     def criar_calendario(self, user: UserResponse, dados: CalendarioWrite, ip: Optional[str]) -> CalendarioResponse:
         valores = dados.model_dump(mode="json")
@@ -239,7 +255,8 @@ class CargaHorariaService:
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, detail="O curso da turma não tem disciplinas ativas.")
 
         datas = datas_do_calendario(calendario, turma["data_inicio"], turma["data_fim"])
-        resultado = cr.gerar_cronograma(_planos(disciplinas), datas, regras)
+        manuais = datas_manuais(calendario, turma["data_inicio"], turma["data_fim"])
+        resultado = cr.gerar_cronograma(_planos(disciplinas), datas, regras, manuais)
         if not resultado.capacidade["cabe"] and regras.capacidade_insuficiente == "bloquear":
             raise HTTPException(status.HTTP_409_CONFLICT, detail=resultado.alertas[0])
 

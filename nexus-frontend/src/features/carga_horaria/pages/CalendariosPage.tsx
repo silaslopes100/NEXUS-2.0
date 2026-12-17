@@ -5,6 +5,7 @@ import {
   CalendarioInput,
   DIAS_SEMANA,
   DatasLetivas,
+  DisciplinaDoCalendario,
   MESES,
   RegrasCalendario,
   cargaHorariaApi,
@@ -91,6 +92,7 @@ const novoCalendario = (regras: RegrasCalendario): CalendarioInput => ({
   feriados: [],
   datas_excluidas: [],
   datas_extras: [],
+  datas_disciplinas: {},
   regras,
   ativo: true,
 });
@@ -128,6 +130,7 @@ export const CalendariosPage: React.FC = () => {
   const [salvando, setSalvando] = useState(false);
   const [erroForm, setErroForm] = useState('');
   const [previa, setPrevia] = useState<{ calendario: Calendario; datas: DatasLetivas } | null>(null);
+  const [disciplinas, setDisciplinas] = useState<DisciplinaDoCalendario[]>([]);
   const [novoFeriado, setNovoFeriado] = useState({ data: '', descricao: '' });
 
   const carregar = useCallback(async () => {
@@ -149,7 +152,9 @@ export const CalendariosPage: React.FC = () => {
   const abrirNovo = () => { if (regrasPadrao) { setForm(novoCalendario(regrasPadrao)); setEditandoId(null); setErroForm(''); } };
   const abrirEdicao = (c: Calendario) => {
     const { id, total_cursos: _total, ...dados } = c;
-    setForm({ ...dados, regras: { ...(regrasPadrao || {}), ...dados.regras } as RegrasCalendario });
+    setDisciplinas([]);
+    cargaHorariaApi.disciplinasDoCalendario(id).then(setDisciplinas).catch(() => setDisciplinas([]));
+    setForm({ ...dados, datas_disciplinas: dados.datas_disciplinas ?? {}, regras: { ...(regrasPadrao || {}), ...dados.regras } as RegrasCalendario });
     setEditandoId(id);
     setErroForm('');
   };
@@ -326,6 +331,29 @@ export const CalendariosPage: React.FC = () => {
                 <ListaDatas rotulo="Datas sem aula (exceções)" datas={form.datas_excluidas} onChange={(d) => setForm({ ...form, datas_excluidas: d })} />
                 <ListaDatas rotulo="Datas extras de aula" datas={form.datas_extras} onChange={(d) => setForm({ ...form, datas_extras: d })} />
               </section>
+
+              {editandoId && (
+                <section>
+                  <h3 className="mb-1 text-sm font-bold text-white">Datas por disciplina</h3>
+                  <p className="mb-2 text-xs text-slate-500">
+                    A disciplina com datas escolhidas aqui usa só elas no cronograma; as demais seguem a distribuição automática nas datas que sobrarem.
+                    Valem para as turmas abertas dos cursos deste calendário, depois de regerar o cronograma.
+                  </p>
+                  {!disciplinas.length ? (
+                    <p className="text-xs text-slate-500">Nenhum curso com disciplinas está vinculado a este calendário.</p>
+                  ) : (
+                    <div className="grid gap-3 md:grid-cols-2">
+                      {disciplinas.map((d) => (
+                        <div key={d.id} className="rounded-xl border border-slate-800 bg-slate-950/40 p-3">
+                          <ListaDatas rotulo={`${d.nome}${d.curso_nome ? ` · ${d.curso_nome}` : ''}`}
+                            datas={form.datas_disciplinas[d.id] ?? []}
+                            onChange={(datas) => setForm({ ...form, datas_disciplinas: { ...form.datas_disciplinas, [d.id]: datas } })} />
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </section>
+              )}
 
               {CAMPOS_REGRAS.map((g) => (
                 <section key={g.grupo}>

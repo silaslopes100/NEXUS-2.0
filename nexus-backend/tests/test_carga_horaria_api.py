@@ -122,6 +122,33 @@ async def test_calendario_crud_permissoes_e_previa_de_datas(client, repos):
 
 
 @pytest.mark.asyncio
+async def test_datas_por_disciplina_no_calendario_valem_no_cronograma(client, repos):
+    _, carga = repos
+    carga.disciplinas["disc-2"] = {"nome": "Hermeneutica", "carga_horaria": 40, "qtd_aulas_prevista": 2, "curso_id": CURSO}
+    res = await client.post("/calendarios-academicos", json=CALENDARIO, headers=_h("admin-1"))
+    cal = res.json()
+    carga.cursos[CURSO] = {"calendario_id": cal["id"], "nome": "Teologia"}
+
+    lista = (await client.get(f"/calendarios-academicos/{cal['id']}/disciplinas", headers=_h("admin-1"))).json()
+    assert {d["id"] for d in lista} == {DISC, "disc-2"} and lista[0]["curso_nome"] == "Teologia"
+
+    fora = await client.put(f"/calendarios-academicos/{cal['id']}", headers=_h("admin-1"),
+                            json={**CALENDARIO, "datas_disciplinas": {DISC: ["2027-01-02"]}})
+    assert fora.status_code == 422  # fora da vigência do calendário
+
+    escolhidas = ["2026-03-14", "2026-03-28", "2026-03-14"]
+    res = await client.put(f"/calendarios-academicos/{cal['id']}", headers=_h("admin-1"),
+                           json={**CALENDARIO, "datas_disciplinas": {DISC: escolhidas}})
+    assert res.status_code == 200, res.text
+    assert res.json()["datas_disciplinas"] == {DISC: ["2026-03-14", "2026-03-28"]}
+
+    crono = (await client.post(f"/turmas/{TURMA}/cronograma/gerar", headers=_h("admin-1"))).json()
+    datas = {d["disciplina_id"]: [a["data_prevista"] for a in d["aulas"]] for d in crono["disciplinas"]}
+    assert datas[DISC] == ["2026-03-14", "2026-03-28"]
+    assert not set(datas[DISC]) & set(datas["disc-2"])
+
+
+@pytest.mark.asyncio
 async def test_cronograma_respeita_calendario_e_escopo(client, repos):
     _, carga = repos
     sem_calendario = await client.post(f"/turmas/{TURMA}/cronograma/gerar", headers=_h("admin-1"))

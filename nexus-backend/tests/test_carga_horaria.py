@@ -69,6 +69,17 @@ def test_cronograma_paralelo_quatro_sabados_duas_disciplinas():
     assert res.alertas == []
 
 
+def test_datas_escolhidas_a_mao_substituem_a_distribuicao_so_daquela_disciplina():
+    datas = datas_letivas(date(2026, 2, 1), date(2026, 2, 28), [SABADO])  # 7, 14, 21, 28
+    manuais = {"d1": [date(2026, 2, 14), date(2026, 2, 28)]}
+    res = gerar_cronograma(_disciplinas(2), datas, RegrasCalendario(), manuais)
+    por = {d: [(a.numero, a.data.day, a.horas) for a in res.aulas if a.disciplina_id == d] for d in ("d1", "d2")}
+    assert por["d1"] == [(1, 14, 20), (2, 28, 20)]  # escolhidas à mão
+    assert por["d2"] == [(1, 7, 20), (2, 21, 20)]  # só as datas que sobraram
+    assert gerar_cronograma(_disciplinas(2), datas, RegrasCalendario(), {}).aulas == \
+        gerar_cronograma(_disciplinas(2), datas, RegrasCalendario()).aulas
+
+
 def test_cronograma_sequencial_usa_blocos():
     datas = datas_letivas(date(2026, 2, 1), date(2026, 2, 28), [SABADO])
     res = gerar_cronograma(_disciplinas(2), datas, RegrasCalendario(organizacao_disciplinas_mes="sequencial"))

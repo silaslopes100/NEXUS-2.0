@@ -36,9 +36,13 @@ export interface CalendarioInput {
   feriados: Feriado[];
   datas_excluidas: string[];
   datas_extras: string[];
+  /** Datas escolhidas à mão por disciplina (id -> datas); valem no lugar da distribuição automática. */
+  datas_disciplinas: Record<string, string[]>;
   regras: RegrasCalendario;
   ativo: boolean;
 }
+
+export interface DisciplinaDoCalendario { id: string; nome: string; curso_nome?: string | null; carga_horaria: number }
 
 export interface Calendario extends CalendarioInput {
   id: string;
@@ -186,6 +190,8 @@ export const cargaHorariaApi = {
   criarCalendario: async (dados: CalendarioInput) => (await apiClient.post<Calendario>('/calendarios-academicos', dados)).data,
   atualizarCalendario: async (id: string, dados: CalendarioInput) =>
     (await apiClient.put<Calendario>(`/calendarios-academicos/${id}`, dados)).data,
+  disciplinasDoCalendario: async (id: string) =>
+    (await apiClient.get<DisciplinaDoCalendario[]>(`/calendarios-academicos/${id}/disciplinas`)).data,
   excluirCalendario: async (id: string) => { await apiClient.delete(`/calendarios-academicos/${id}`); },
   turmasAfetadas: async (id: string) =>
     (await apiClient.get<{ total: number }>(`/calendarios-academicos/${id}/turmas-afetadas`)).data.total,
