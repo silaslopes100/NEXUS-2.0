@@ -20,6 +20,9 @@ import { VisualizadoresReais } from './admin/VisualizadoresReais';
 import { fmtData, fmtInt, fmtPct, ultimos12Meses, variacaoPct } from './admin/formato';
 import { AtalhosPeriodo, CHAVES_PERIODO } from '@/components/filters/AtalhosPeriodo';
 import { useModuloAtivo } from '@/stores/instalacaoStore';
+import { Rosca } from '@/components/charts/Rosca';
+import { Carregando, Secao } from '@/components/dashboard/DashboardUI';
+import { PainelBlocos } from '@/features/dashboards/blocos/PainelBlocos';
 
 /** Receita: mesmo endpoint e critério da tela de Vendas, no período resolvido pelo painel. */
 interface Receita {
@@ -127,10 +130,10 @@ export const AdminDashboardPage: React.FC = () => {
   return (
     <div className="max-w-7xl space-y-6">
       {/* Banner */}
-      <div className="glass relative overflow-hidden rounded-2xl border border-slate-800 bg-gradient-to-r from-slate-900 via-slate-900/90 to-blue-950/40 p-8 shadow-2xl">
+      <div className="relative overflow-hidden rounded-3xl border border-slate-800/70 bg-slate-900 p-8 shadow-sm">
         <div className="relative z-10 flex flex-col justify-between gap-6 md:flex-row md:items-center">
           <div>
-            <h1 className="text-3xl font-extrabold tracking-tight text-white">Bem-vindo, {user?.nome || 'Administrador'}!</h1>
+            <h1 className="text-3xl font-black tracking-tight text-white sm:text-4xl">Bem-vindo, {user?.nome || 'Administrador'}!</h1>
             <p className="mt-1 max-w-xl text-sm text-slate-400">
               Visão executiva do ecossistema: crescimento, receita, licenças, qualidade acadêmica e o que precisa de ação.
             </p>
@@ -162,60 +165,79 @@ export const AdminDashboardPage: React.FC = () => {
       </div>
       <PeriodoFiltros />
 
-      {/* KPIs com tendência */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-        <KpiVariacao
-          rotulo="Novos alunos" icone={TrendingUp} carregando={!cresc && !erroExecutivo}
-          valor={erroExecutivo ? '—' : fmtInt(cresc?.novos_alunos)} variacao={cresc?.variacao_novos_alunos_pct}
-          detalhe={cresc ? `${fmtInt(cresc.alunos_ativos)} alunos ativos hoje` : undefined} to="/admin/alunos"
-        />
-        <KpiVariacao
-          rotulo="Receita paga" icone={Wallet} carregando={!receita && !erroReceita}
-          valor={receita ? formatBRL(receita.atual.receita_paga) : '—'}
-          variacao={receita ? variacaoPct(receita.atual.receita_paga, receita.anterior.receita_paga) : undefined}
-          detalhe={receita ? `ticket médio ${formatBRL(receita.atual.ticket_medio)}` : undefined} to="/admin/vendas"
-        />
-        <KpiVariacao
-          rotulo="Inadimplência" icone={Percent} carregando={!receita && !erroReceita} subirEhRuim unidadeVariacao="p.p."
-          valor={receita ? fmtPct(inadimplencia) : '—'} variacao={receita ? deltaInadimplencia : undefined}
-          detalhe={receita ? `${formatBRL(receita.atual.vencido)} vencido` : undefined} to="/admin/financeiro?status=vencido"
-        />
-        <KpiVariacao
-          rotulo="Presença média" icone={Activity} carregando={!acad && !erroExecutivo} unidadeVariacao="p.p."
-          valor={erroExecutivo ? '—' : fmtPct(acad?.presenca_media_pct)} variacao={acad ? deltaPresenca : undefined}
-          detalhe={acad ? `${fmtInt(acad.registros_presenca)} registro(s) de chamada` : undefined} to="/admin/presencas"
-        />
-        <KpiVariacao
-          rotulo="Licenças consumidas" icone={KeyRound} carregando={!lic && !erroExecutivo}
-          valor={erroExecutivo ? '—' : fmtInt(lic?.consumo_periodo)} variacao={lic?.variacao_consumo_pct}
-          detalhe={lic ? (lic.cobertura_dias === null ? `${fmtInt(lic.estoque_disponivel)} em estoque` : `estoque para ${fmtInt(lic.cobertura_dias)} dias`) : undefined}
-          to="/admin/licencas"
-        />
-      </div>
-
-      <CentralPendencias pendencias={executivo?.pendencias || null} erro={erroExecutivo} />
-
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-        <BlocoCrescimento dados={cresc || null} erro={erroExecutivo} />
-        <BlocoReceita kpis={receita?.atual || null} serie={receita?.serie || []} erro={erroReceita} />
-      </div>
-
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-        <BlocoLicencas dados={lic || null} erro={erroExecutivo} />
-        <BlocoAcademico dados={acad || null} atividade={atividade} erro={erroExecutivo} />
-      </div>
-
-      <AtividadeDocentePainel atividade={atividade} erro={erroAtividade} inicioPeriodo={dataLocalMenosDias(DIAS_ATIVIDADE)} />
-
-      {presencial && (
-        <RankingPolos
-          ranking={ranking} erro={erroRanking} carregando={carregandoRanking}
-          ordenarPor={ordenarPor} onOrdenar={setOrdenarPor} filtros={filtrosPeriodo}
-          onPesosSalvos={() => setVersaoRanking((v) => v + 1)}
-        />
-      )}
-
-      <VisualizadoresReais metrics={metrics} executivo={executivo} ranking={ranking} filtros={filtros} />
+      <PainelBlocos painel="admin" blocos={[
+        { id: 'kpi_novos_alunos', titulo: 'Novos alunos', tamanho: 'M', render: () => (
+          <KpiVariacao
+            rotulo="Novos alunos" icone={TrendingUp} carregando={!cresc && !erroExecutivo}
+            valor={erroExecutivo ? '—' : fmtInt(cresc?.novos_alunos)} variacao={cresc?.variacao_novos_alunos_pct}
+            detalhe={cresc ? `${fmtInt(cresc.alunos_ativos)} alunos ativos hoje` : undefined} to="/admin/alunos"
+          />
+        ) },
+        { id: 'kpi_receita', titulo: 'Receita paga', tamanho: 'M', render: () => (
+          <KpiVariacao
+            rotulo="Receita paga" icone={Wallet} carregando={!receita && !erroReceita} variante="destaque"
+            valor={receita ? formatBRL(receita.atual.receita_paga) : '—'}
+            variacao={receita ? variacaoPct(receita.atual.receita_paga, receita.anterior.receita_paga) : undefined}
+            detalhe={receita ? `ticket médio ${formatBRL(receita.atual.ticket_medio)}` : undefined} to="/admin/vendas"
+          />
+        ) },
+        { id: 'kpi_inadimplencia', titulo: 'Inadimplência', tamanho: 'M', render: () => (
+          <KpiVariacao
+            rotulo="Inadimplência" icone={Percent} carregando={!receita && !erroReceita} subirEhRuim unidadeVariacao="p.p."
+            valor={receita ? fmtPct(inadimplencia) : '—'} variacao={receita ? deltaInadimplencia : undefined}
+            detalhe={receita ? `${formatBRL(receita.atual.vencido)} vencido` : undefined} to="/admin/financeiro?status=vencido"
+          />
+        ) },
+        { id: 'kpi_presenca', titulo: 'Presença média', tamanho: 'M', render: () => (
+          <KpiVariacao
+            rotulo="Presença média" icone={Activity} carregando={!acad && !erroExecutivo} unidadeVariacao="p.p." variante="primaria"
+            valor={erroExecutivo ? '—' : fmtPct(acad?.presenca_media_pct)} variacao={acad ? deltaPresenca : undefined}
+            detalhe={acad ? `${fmtInt(acad.registros_presenca)} registro(s) de chamada` : undefined} to="/admin/presencas"
+          />
+        ) },
+        { id: 'kpi_licencas', titulo: 'Licenças consumidas', tamanho: 'M', render: () => (
+          <KpiVariacao
+            rotulo="Licenças consumidas" icone={KeyRound} carregando={!lic && !erroExecutivo}
+            valor={erroExecutivo ? '—' : fmtInt(lic?.consumo_periodo)} variacao={lic?.variacao_consumo_pct}
+            detalhe={lic ? (lic.cobertura_dias === null ? `${fmtInt(lic.estoque_disponivel)} em estoque` : `estoque para ${fmtInt(lic.cobertura_dias)} dias`) : undefined}
+            to="/admin/licencas"
+          />
+        ) },
+        { id: 'carteira', titulo: 'Carteira do período', descricao: 'Recebido, a receber e vencido', tamanho: 'M', render: () => (
+          <Secao icone={Wallet} titulo="Carteira do período" to="/admin/financeiro" acao="Financeiro">
+            {!receita ? <Carregando texto={erroReceita ? 'Dados indisponíveis no momento.' : undefined} /> : (
+              <Rosca titulo="Carteira do período" formatar={formatBRL} rotuloCentro="inadimplência"
+                centro={fmtPct(inadimplencia, 0)}
+                itens={[
+                  { rotulo: 'Recebido', valor: receita.atual.receita_paga },
+                  { rotulo: 'A receber em dia', valor: Math.max(0, receita.atual.a_receber - receita.atual.vencido) },
+                  { rotulo: 'Vencido', valor: receita.atual.vencido, cor: 'rgb(244 63 94)' },
+                ]} />
+            )}
+          </Secao>
+        ) },
+        { id: 'pendencias', titulo: 'Central de pendências', tamanho: 'inteiro', tamanhos: ['G', 'inteiro'],
+          render: () => <CentralPendencias pendencias={executivo?.pendencias || null} erro={erroExecutivo} /> },
+        { id: 'crescimento', titulo: 'Crescimento da base', tamanho: 'G', tamanhos: ['G', 'inteiro'],
+          render: () => <BlocoCrescimento dados={cresc || null} erro={erroExecutivo} /> },
+        { id: 'receita', titulo: 'Receita', tamanho: 'G', tamanhos: ['G', 'inteiro'],
+          render: () => <BlocoReceita kpis={receita?.atual || null} serie={receita?.serie || []} erro={erroReceita} /> },
+        { id: 'licencas', titulo: 'Licenças', tamanho: 'G', tamanhos: ['M', 'G', 'inteiro'],
+          render: () => <BlocoLicencas dados={lic || null} erro={erroExecutivo} /> },
+        { id: 'academico', titulo: 'Qualidade acadêmica', tamanho: 'G', tamanhos: ['G', 'inteiro'],
+          render: () => <BlocoAcademico dados={acad || null} atividade={atividade} erro={erroExecutivo} /> },
+        { id: 'atividade_docente', titulo: 'Atividade docente', tamanho: 'inteiro', tamanhos: ['G', 'inteiro'],
+          render: () => <AtividadeDocentePainel atividade={atividade} erro={erroAtividade} inicioPeriodo={dataLocalMenosDias(DIAS_ATIVIDADE)} /> },
+        { id: 'ranking_polos', titulo: 'Ranking de polos', tamanho: 'inteiro', tamanhos: ['inteiro'], disponivel: presencial, render: () => (
+          <RankingPolos
+            ranking={ranking} erro={erroRanking} carregando={carregandoRanking}
+            ordenarPor={ordenarPor} onOrdenar={setOrdenarPor} filtros={filtrosPeriodo}
+            onPesosSalvos={() => setVersaoRanking((v) => v + 1)}
+          />
+        ) },
+        { id: 'visualizadores', titulo: 'Visualizadores', tamanho: 'inteiro', tamanhos: ['inteiro'],
+          render: () => <VisualizadoresReais metrics={metrics} executivo={executivo} ranking={ranking} filtros={filtros} /> },
+      ]} />
     </div>
   );
 };

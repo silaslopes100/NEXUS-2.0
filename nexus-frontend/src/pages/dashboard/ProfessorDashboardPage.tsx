@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CalendarClock, CalendarRange, ClipboardList } from 'lucide-react';
 import { useAuthStore } from '@/stores/authStore';
@@ -8,6 +8,8 @@ import { ProfessorPainel } from '@/components/dashboard/ProfessorPainel';
 import { AtalhosPeriodo, resolverPeriodo } from '@/components/filters/AtalhosPeriodo';
 import { PeriodoFiltros, useFiltrosUrl } from '@/components/filters/PeriodoFiltros';
 import { ProfessorDetalhe } from '@/types/dashboards';
+import { dashboardsApi } from '@/features/dashboards/api';
+import { PainelBlocos } from '@/features/dashboards/blocos/PainelBlocos';
 import { fmtData } from './admin/formato';
 
 const diaSemana = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString('pt-BR', { weekday: 'short' });
@@ -17,7 +19,19 @@ export const ProfessorDashboardPage: React.FC = () => {
   const { filtros } = useFiltrosUrl();
   const periodo = useMemo(() => resolverPeriodo(filtros), [filtros]);
   const [detalhe, setDetalhe] = useState<ProfessorDetalhe | null>(null);
+  const [erro, setErro] = useState<string | null>(null);
   const [versao, setVersao] = useState(0);
+
+  // Carregado aqui (e não no ProfessorPainel) para "Próximas aulas" funcionar mesmo com o painel oculto.
+  useEffect(() => {
+    let vivo = true;
+    setErro(null);
+    setDetalhe(null);
+    dashboardsApi.professorDetalhe('me', periodo)
+      .then((d) => vivo && setDetalhe(d))
+      .catch((e) => vivo && setErro(e?.response?.status === 404 ? 'Cadastro de professor não encontrado para este usuário.' : 'Não foi possível carregar os dados do professor.'));
+    return () => { vivo = false; };
+  }, [periodo.data_inicio, periodo.data_fim, versao]); // eslint-disable-line react-hooks/exhaustive-deps
   // Professor EAD não usa o Diário: a presença é o avanço do aluno no AVA.
   const professorEad = user?.professor_tipo === 'ead';
 
@@ -33,8 +47,19 @@ export const ProfessorDashboardPage: React.FC = () => {
         </Link>}
       </Banner>
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Secao icone={CalendarClock} titulo="Próximas aulas" subtitulo="Próximos 7 dias" to={professorEad ? undefined : '/professor/aulas'} acao={professorEad ? undefined : 'Registrar aula'}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="flex items-center gap-2 text-sm text-slate-300">
+          <CalendarRange className="h-4 w-4 text-nexus-yellow" />
+          <strong className="text-white">{fmtData(periodo.data_inicio)} a {fmtData(periodo.data_fim)}</strong>
+          {periodo.padrao && <span className="text-slate-500">(padrão: últimos 30 dias)</span>}
+        </p>
+        <AtalhosPeriodo />
+      </div>
+      <PeriodoFiltros mostrarUnidade={false} />
+
+      <PainelBlocos painel="professor" blocos={[
+        { id: 'proximas_aulas', titulo: 'Próximas aulas', descricao: 'Próximos 7 dias', tamanho: 'G', render: () => (
+          <Secao icone={CalendarClock} titulo="Próximas aulas" subtitulo="Próximos 7 dias" to={professorEad ? undefined : '/professor/aulas'} acao={professorEad ? undefined : 'Registrar aula'}>
           {!detalhe ? <p className="text-sm text-slate-500">Carregando...</p> : detalhe.proximas_aulas.length === 0 ? <Vazio>Nenhuma aula prevista para os próximos 7 dias.</Vazio> : (
             <ul className="max-h-80 space-y-1.5 overflow-y-auto pr-1">
               {detalhe.proximas_aulas.map((a) => (
@@ -54,20 +79,12 @@ export const ProfessorDashboardPage: React.FC = () => {
             </ul>
           )}
         </Secao>
-        <CalendarioAulas escopo="professor" titulo="Meu calendário" />
-      </div>
-
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="flex items-center gap-2 text-sm text-slate-300">
-          <CalendarRange className="h-4 w-4 text-nexus-yellow" />
-          <strong className="text-white">{fmtData(periodo.data_inicio)} a {fmtData(periodo.data_fim)}</strong>
-          {periodo.padrao && <span className="text-slate-500">(padrão: últimos 30 dias)</span>}
-        </p>
-        <AtalhosPeriodo />
-      </div>
-      <PeriodoFiltros mostrarUnidade={false} />
-
-      <ProfessorPainel key={versao} professorId="me" periodo={periodo} completo onCarregado={setDetalhe} />
+        ) },
+        { id: 'calendario', titulo: 'Meu calendário', tamanho: 'G', tamanhos: ['G', 'inteiro'], render: () => <CalendarioAulas escopo="professor" titulo="Meu calendário" /> },
+        { id: 'painel', titulo: 'Aulas, presença, atas e materiais', tamanho: 'inteiro', tamanhos: ['inteiro'], render: () => (
+          <ProfessorPainel professorId="me" periodo={periodo} completo detalhe={detalhe} erroExterno={erro} />
+        ) },
+      ]} />
     </div>
   );
 };

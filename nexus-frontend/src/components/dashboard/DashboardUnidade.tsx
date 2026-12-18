@@ -15,6 +15,8 @@ import { AlertaItem } from '@/types/polos';
 import { Banner, Carregando, Erro, Mini, Secao, StatCard, Vazio, tabela, tomFrequencia } from './DashboardUI';
 import { ListaAlunos, ListaProfessores } from './ListasUnidade';
 import { ListaTurmasFormacao } from './ListaTurmasFormacao';
+import { LinhaSuave } from '@/components/charts/LinhaSuave';
+import { PainelBlocos } from '@/features/dashboards/blocos/PainelBlocos';
 
 interface Props {
   unidade: Unidade;
@@ -104,30 +106,42 @@ export const DashboardUnidade: React.FC<Props> = ({ unidade, titulo, subtitulo }
 
       {erroResumo && <Erro>Não foi possível carregar os indicadores. Tente recarregar.</Erro>}
 
-      {/* Indicadores principais */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard rotulo="Alunos matriculados" icone={Users} carregando={carregando} valor={fmtInt(r?.alunos_matriculados)}
-          detalhe={r && <>{fmtInt(r.alunos_em_turma)} em turma · +{fmtInt(r.novos_alunos)} no período</>} onClick={() => { setSomenteRisco(false); ir(refAlunos); }} />
-        <StatCard rotulo="Alunos ativos" icone={UserCheck} tom="bom" carregando={carregando} valor={fmtInt(r?.alunos_ativos)}
-          detalhe={r && <>{fmtInt(r.desistencias)} desistência(s) · evasão {fmtPct(r.taxa_evasao_pct)}</>} />
-        <StatCard rotulo="Frequência dos alunos" icone={Percent} tom={tomFrequencia(r?.frequencia_pct, minimo)} carregando={carregando} valor={fmtPct(r?.frequencia_pct)}
-          detalhe={r && <>{fmtInt(r.alunos_em_risco)} aluno(s) abaixo de {minimo}%</>} onClick={() => { setSomenteRisco(true); ir(refAlunos); }} />
-        <StatCard rotulo="Turmas ativas" icone={School} carregando={carregando} valor={fmtInt(r?.turmas_ativas)}
-          detalhe={r && <>{fmtInt(r.turmas_planejadas)} planejada(s) · {fmtInt(r.turmas_atrasadas)} com aula atrasada</>} onClick={() => ir(refTurmas)} />
-        <StatCard rotulo="Aulas para formação" icone={BookOpenCheck} carregando={carregando} valor={fmtInt(r?.aulas_restantes_formacao)}
-          detalhe="aulas previstas ainda sem ata nas turmas abertas" onClick={() => ir(refTurmas)} />
-        <StatCard rotulo="Formaturas em 60 dias" icone={GraduationCap} tom={r?.turmas_prazo_vencido ? 'alerta' : 'padrao'} carregando={carregando} valor={fmtInt(r?.formaturas_60d)}
-          detalhe={r && (r.turmas_prazo_vencido ? <span className="text-amber-300">{fmtInt(r.turmas_prazo_vencido)} turma(s) com prazo vencido</span> : 'nenhuma turma com prazo vencido')} onClick={() => ir(refTurmas)} />
-        <StatCard rotulo="Licenças disponíveis" icone={KeyRound} carregando={carregando} valor={fmtInt(r?.licencas_disponiveis)}
-          detalhe={r && <>{fmtInt(r.licencas_vendidas)} vendidas · distribuição {fmtPct(r.taxa_distribuicao_licencas_pct)}</>} />
-        <StatCard rotulo={ehPolo ? 'Professores e escolas' : 'Professores ativos'} icone={UsersRound} carregando={carregando}
-          valor={ehPolo ? <>{fmtInt(r?.professores_ativos)} <span className="text-base font-semibold text-slate-400">/ {fmtInt(r?.escolas_ativas)} escola(s)</span></> : fmtInt(r?.professores_ativos)}
-          detalhe="clique para ver os professores" onClick={() => ir(refProfessores)} />
-      </div>
-
-      {/* Cronograma + alertas */}
-      <div className="grid gap-4 lg:grid-cols-3">
-        <Secao icone={ClipboardCheck} titulo="Cumprimento do cronograma" subtitulo="Aulas previstas até hoje dentro do período" className="lg:col-span-2">
+      <PainelBlocos painel={unidade.tipo} blocos={[
+        { id: 'kpi_matriculados', titulo: 'Alunos matriculados', tamanho: 'P', render: () => (
+          <StatCard rotulo="Alunos matriculados" icone={Users} carregando={carregando} valor={fmtInt(r?.alunos_matriculados)} variante="destaque"
+            detalhe={r && <>{fmtInt(r.alunos_em_turma)} em turma · +{fmtInt(r.novos_alunos)} no período</>} onClick={() => { setSomenteRisco(false); ir(refAlunos); }} />
+        ) },
+        { id: 'kpi_ativos', titulo: 'Alunos ativos', tamanho: 'P', render: () => (
+          <StatCard rotulo="Alunos ativos" icone={UserCheck} tom="bom" carregando={carregando} valor={fmtInt(r?.alunos_ativos)}
+            detalhe={r && <>{fmtInt(r.desistencias)} desistência(s) · evasão {fmtPct(r.taxa_evasao_pct)}</>} />
+        ) },
+        { id: 'kpi_frequencia', titulo: 'Frequência dos alunos', tamanho: 'P', render: () => (
+          <StatCard rotulo="Frequência dos alunos" icone={Percent} tom={tomFrequencia(r?.frequencia_pct, minimo)} carregando={carregando} valor={fmtPct(r?.frequencia_pct)}
+            variante="primaria" detalhe={r && <>{fmtInt(r.alunos_em_risco)} aluno(s) abaixo de {minimo}%</>} onClick={() => { setSomenteRisco(true); ir(refAlunos); }} />
+        ) },
+        { id: 'kpi_turmas', titulo: 'Turmas ativas', tamanho: 'P', render: () => (
+          <StatCard rotulo="Turmas ativas" icone={School} carregando={carregando} valor={fmtInt(r?.turmas_ativas)}
+            detalhe={r && <>{fmtInt(r.turmas_planejadas)} planejada(s) · {fmtInt(r.turmas_atrasadas)} com aula atrasada</>} onClick={() => ir(refTurmas)} />
+        ) },
+        { id: 'kpi_aulas_formacao', titulo: 'Aulas para formação', tamanho: 'P', render: () => (
+          <StatCard rotulo="Aulas para formação" icone={BookOpenCheck} carregando={carregando} valor={fmtInt(r?.aulas_restantes_formacao)}
+            detalhe="aulas previstas ainda sem ata nas turmas abertas" onClick={() => ir(refTurmas)} />
+        ) },
+        { id: 'kpi_formaturas', titulo: 'Formaturas em 60 dias', tamanho: 'P', render: () => (
+          <StatCard rotulo="Formaturas em 60 dias" icone={GraduationCap} tom={r?.turmas_prazo_vencido ? 'alerta' : 'padrao'} carregando={carregando} valor={fmtInt(r?.formaturas_60d)}
+            detalhe={r && (r.turmas_prazo_vencido ? <span className="text-amber-300">{fmtInt(r.turmas_prazo_vencido)} turma(s) com prazo vencido</span> : 'nenhuma turma com prazo vencido')} onClick={() => ir(refTurmas)} />
+        ) },
+        { id: 'kpi_licencas', titulo: 'Licenças disponíveis', tamanho: 'P', render: () => (
+          <StatCard rotulo="Licenças disponíveis" icone={KeyRound} carregando={carregando} valor={fmtInt(r?.licencas_disponiveis)}
+            detalhe={r && <>{fmtInt(r.licencas_vendidas)} vendidas · distribuição {fmtPct(r.taxa_distribuicao_licencas_pct)}</>} />
+        ) },
+        { id: 'kpi_professores', titulo: ehPolo ? 'Professores e escolas' : 'Professores ativos', tamanho: 'P', render: () => (
+          <StatCard rotulo={ehPolo ? 'Professores e escolas' : 'Professores ativos'} icone={UsersRound} carregando={carregando}
+            valor={ehPolo ? <>{fmtInt(r?.professores_ativos)} <span className="text-base font-semibold text-slate-400">/ {fmtInt(r?.escolas_ativas)} escola(s)</span></> : fmtInt(r?.professores_ativos)}
+            detalhe="clique para ver os professores" onClick={() => ir(refProfessores)} />
+        ) },
+        { id: 'cronograma', titulo: 'Cumprimento do cronograma', tamanho: 'G', render: () => (
+          <Secao icone={ClipboardCheck} titulo="Cumprimento do cronograma" subtitulo="Aulas previstas até hoje dentro do período">
           {carregando ? <Carregando /> : r && (
             <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
               <Mini rotulo="Previstas" valor={fmtInt(r.aulas_previstas_periodo)} />
@@ -138,7 +152,9 @@ export const DashboardUnidade: React.FC<Props> = ({ unidade, titulo, subtitulo }
             </div>
           )}
         </Secao>
-        <Secao icone={AlertTriangle} titulo="Alertas">
+        ) },
+        { id: 'alertas', titulo: 'Alertas', tamanho: 'G', render: () => (
+          <Secao icone={AlertTriangle} titulo="Alertas">
           <ul className="space-y-2 text-sm">
             {r && r.turmas_atrasadas > 0 && <li className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-2 text-amber-100">{fmtInt(r.turmas_atrasadas)} turma(s) com aulas passadas sem ata.</li>}
             {r && r.turmas_prazo_vencido > 0 && <li className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-2 text-rose-100">{fmtInt(r.turmas_prazo_vencido)} turma(s) passaram do prazo de formação e não foram concluídas.</li>}
@@ -153,24 +169,22 @@ export const DashboardUnidade: React.FC<Props> = ({ unidade, titulo, subtitulo }
             )}
           </ul>
         </Secao>
-      </div>
-
-      {/* Evolução */}
-      <div className="grid gap-4 lg:grid-cols-2">
-        {serie === null ? <Carregando /> : (
-          <GraficoBarrasMensal titulo="Matrículas e desistências" subtitulo="Últimos 12 meses" dados={serie}
-            series={[{ chave: 'novos_alunos', rotulo: 'Novos alunos' }, { chave: 'desistencias', rotulo: 'Desistências' }]} />
-        )}
-        {serie === null ? <Carregando /> : (
-          <GraficoBarrasMensal titulo="Frequência mensal" subtitulo={`Presença nas chamadas · mínimo ${minimo}%`} dados={serie}
-            series={[{ chave: 'frequencia_pct', rotulo: 'Frequência' }]} formatar={(v) => fmtPct(v, 0)}
-            detalhe={(l) => `${fmtInt(Number(l.aulas))} aula(s) no mês`} />
-        )}
-      </div>
-
-      {/* Escolas do polo */}
-      {ehPolo && (
-        <Secao icone={Building2} titulo="Escolas do polo" subtitulo="Clique em uma escola para filtrar todo o painel"
+        ) },
+        { id: 'serie_matriculas', titulo: 'Matrículas e desistências', descricao: 'Últimos 12 meses', tamanho: 'G', tamanhos: ['G', 'inteiro'], render: () => (
+          serie === null ? <Carregando /> : (
+            <GraficoBarrasMensal titulo="Matrículas e desistências" subtitulo="Últimos 12 meses" dados={serie}
+              series={[{ chave: 'novos_alunos', rotulo: 'Novos alunos' }, { chave: 'desistencias', rotulo: 'Desistências' }]} />
+          )
+        ) },
+        { id: 'serie_frequencia', titulo: 'Frequência mensal', descricao: 'Últimos 12 meses', tamanho: 'G', tamanhos: ['G', 'inteiro'], render: () => (
+          serie === null ? <Carregando /> : (
+            <LinhaSuave titulo="Frequência mensal" subtitulo={`Presença nas chamadas · mínimo ${minimo}%`} dados={serie}
+              series={[{ chave: 'frequencia_pct', rotulo: 'Frequência' }]} formatar={(v) => fmtPct(v, 0)}
+              detalhe={(l) => `${fmtInt(Number(l.aulas))} aula(s) no mês`} />
+          )
+        ) },
+        { id: 'escolas', titulo: 'Escolas do polo', tamanho: 'inteiro', tamanhos: ['inteiro'], disponivel: ehPolo, render: () => (
+          <Secao icone={Building2} titulo="Escolas do polo" subtitulo="Clique em uma escola para filtrar todo o painel"
           extra={escolaId && <button type="button" onClick={() => filtrarEscola('')} className="text-xs font-semibold text-nexus-yellow hover:underline">Ver todas</button>}>
           {escolas === null ? <Carregando /> : escolas.length === 0 ? <Vazio>Nenhuma escola cadastrada neste polo.</Vazio> : (
             <div className={tabela.wrap}>
@@ -203,10 +217,9 @@ export const DashboardUnidade: React.FC<Props> = ({ unidade, titulo, subtitulo }
             </div>
           )}
         </Secao>
-      )}
-
-      {/* Turmas e formação */}
-      <div ref={refTurmas} className="scroll-mt-4">
+        ) },
+        { id: 'turmas', titulo: 'Turmas e prazos de formação', tamanho: 'inteiro', tamanhos: ['inteiro'], render: () => (
+          <div ref={refTurmas} className="h-full scroll-mt-4">
         <Secao icone={GraduationCap} titulo="Turmas e prazos de formação" subtitulo="Aulas que faltam para cada turma se formar e o prazo de término">
           {proximasFormaturas.length > 0 && (
             <div className="mb-4 flex flex-wrap gap-2">
@@ -220,23 +233,25 @@ export const DashboardUnidade: React.FC<Props> = ({ unidade, titulo, subtitulo }
           {turmas === null ? <Carregando /> : <ListaTurmasFormacao turmas={turmas} mostrarEscola={ehPolo && !escolaId} frequenciaMinima={minimo} />}
         </Secao>
       </div>
-
-      {/* Calendário */}
-      <CalendarioAulas largo titulo="Calendário de aulas" {...(ehPolo ? { polo_id: unidade.id, escola_id: escolaId } : { escola_id: unidade.id })} />
-
-      {/* Professores */}
-      <div ref={refProfessores} className="scroll-mt-4">
+        ) },
+        { id: 'calendario', titulo: 'Calendário de aulas', tamanho: 'inteiro', tamanhos: ['G', 'inteiro'], render: () => (
+          <CalendarioAulas largo titulo="Calendário de aulas" {...(ehPolo ? { polo_id: unidade.id, escola_id: escolaId } : { escola_id: unidade.id })} />
+        ) },
+        { id: 'professores', titulo: 'Professores', tamanho: 'inteiro', tamanhos: ['inteiro'], render: () => (
+          <div ref={refProfessores} className="h-full scroll-mt-4">
         <Secao icone={UsersRound} titulo="Professores" subtitulo="Aulas e horas no período. Clique em um professor para ver perfil, materiais, atas e chamadas.">
           <ListaProfessores unidade={unidade} periodo={periodo} escolaId={escolaId} minimo={minimo} />
         </Secao>
       </div>
-
-      {/* Alunos */}
-      <div ref={refAlunos} className="scroll-mt-4">
+        ) },
+        { id: 'alunos', titulo: ehPolo ? 'Alunos do polo' : 'Lista de alunos da escola', tamanho: 'inteiro', tamanhos: ['inteiro'], render: () => (
+          <div ref={refAlunos} className="h-full scroll-mt-4">
         <Secao icone={Users} titulo={ehPolo ? 'Alunos do polo' : 'Lista de alunos da escola'} subtitulo="Frequência e faltas no período selecionado">
           <ListaAlunos unidade={unidade} periodo={periodo} escolaId={escolaId} minimo={minimo} mostrarEscola={ehPolo && !escolaId} somenteRiscoInicial={somenteRisco} />
         </Secao>
       </div>
+        ) },
+      ]} />
     </div>
   );
 };

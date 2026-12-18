@@ -50,7 +50,7 @@ export const CentralPendencias: React.FC<{ pendencias: DashboardExecutivo['pende
   const total = itens.reduce((s, i) => s + (i.to ? i.valor : 0), 0);
 
   return (
-    <section className="glass rounded-2xl border border-slate-800 bg-slate-900/80 p-5">
+    <section className="rounded-3xl border border-slate-800/70 bg-slate-900 p-6 shadow-sm">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <h2 className="flex items-center gap-2 text-base font-bold text-white">
           <AlertTriangle className="h-5 w-5 text-amber-400" /> Central de pendências

@@ -5,7 +5,6 @@ import {
   RefreshCcw, Timer, Truck,
 } from 'lucide-react';
 import { useAuthStore } from '@/stores/authStore';
-import { GraficoBarrasMensal } from '@/components/charts/GraficoBarrasMensal';
 import { Banner, Carregando, Erro, Mini, Secao, StatCard, Vazio, tabela } from '@/components/dashboard/DashboardUI';
 import { Distribuicao } from '@/components/dashboard/Distribuicao';
 import { AtalhosPeriodo } from '@/components/filters/AtalhosPeriodo';
@@ -14,6 +13,9 @@ import { dashboardsApi } from '@/features/dashboards/api';
 import { TIPO_PEDIDO, TipoPedido, formatBRL } from '@/features/financeiro/types';
 import { DashboardLogistica, PedidoFila, SerieLogistica } from '@/types/dashboards';
 import { fmtData, fmtInt } from './admin/formato';
+import { LinhaSuave } from '@/components/charts/LinhaSuave';
+import { Rosca } from '@/components/charts/Rosca';
+import { PainelBlocos } from '@/features/dashboards/blocos/PainelBlocos';
 
 const CHAVES = ['data_inicio', 'data_fim', 'mes', 'semestre', 'ano', 'polo_id', 'escola_id'] as const;
 const MOTIVOS: Record<string, string> = {
@@ -79,40 +81,48 @@ export const LogisticaDashboardPage: React.FC = () => {
 
       {erro && <Erro>Não foi possível carregar o painel de logística. Tente recarregar.</Erro>}
 
-      {/* KPIs */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-        <StatCard rotulo="Fila de envio" icone={PackageOpen} carregando={carregando} valor={fmtInt(d?.fila_total)} to="/admin/logistica/pendentes"
-          detalhe={d && <>{fmtInt(d.etiquetas_pendentes)} sem etiqueta · mais antigo há {fmtInt(d.fila_dias_mais_antigo ?? 0)} dia(s)</>} />
-        <StatCard rotulo="Na fila há +7 dias" icone={AlertTriangle} carregando={carregando} valor={fmtInt(d?.fila_mais_7)}
-          tom={d?.fila_mais_7 ? 'perigo' : 'bom'} detalhe="contando da data do pagamento" to="/admin/logistica/pendentes" />
-        <StatCard rotulo="Em trânsito" icone={Truck} carregando={carregando} valor={fmtInt(d?.transito_total)}
-          tom={d?.transito_mais_15 ? 'alerta' : 'padrao'} detalhe={d && <>{fmtInt(d.transito_mais_15)} há mais de 15 dias · média {dias(d.transito_dias_medio)}</>} />
-        <StatCard rotulo="Entregues no período" icone={CheckCircle2} tom="bom" carregando={carregando} valor={fmtInt(d?.entregues)}
-          detalhe={d && <>{fmtInt(d.enviados)} enviado(s) · {fmtInt(d.trocas_concluidas)} troca(s) concluída(s)</>} to="/admin/logistica/historico" />
-        <StatCard rotulo="Pagamento → envio" icone={Timer} carregando={carregando} valor={dias(d?.dias_pago_envio)}
-          detalhe={d && <>mediana {dias(d.mediana_pago_envio)} · entrega em {dias(d.dias_envio_entrega)}</>} />
-      </div>
-
-      {/* Fila */}
-      <div className="grid gap-4 lg:grid-cols-3">
-        <Secao icone={Clock} titulo="Envelhecimento da fila" subtitulo="Dias desde o pagamento">
-          {!d ? <Carregando /> : (
-            <div className="space-y-5">
-              <Distribuicao vazio="Fila vazia. 👏" itens={[
-                { rotulo: 'Até 2 dias', valor: d.fila_ate_2, tom: 'bom' },
-                { rotulo: '3 a 7 dias', valor: d.fila_3_7, tom: 'alerta' },
-                { rotulo: 'Mais de 7 dias', valor: d.fila_mais_7, tom: 'perigo' },
-              ]} />
-              <div className="grid grid-cols-2 gap-2">
-                <Mini rotulo="Livros" valor={fmtInt(d.fila_livro)} />
-                <Mini rotulo="Kits" valor={fmtInt(d.fila_kit)} />
-                <Mini rotulo="EAD + livro" valor={fmtInt(d.fila_ead_livro)} />
-                <Mini rotulo="Trocas" valor={fmtInt(d.fila_troca)} />
+      <PainelBlocos painel="logistica" blocos={[
+        { id: 'kpi_fila', titulo: 'Fila de envio', tamanho: 'M', render: () => (
+          <StatCard rotulo="Fila de envio" icone={PackageOpen} carregando={carregando} valor={fmtInt(d?.fila_total)} to="/admin/logistica/pendentes" variante="destaque"
+            detalhe={d && <>{fmtInt(d.etiquetas_pendentes)} sem etiqueta · mais antigo há {fmtInt(d.fila_dias_mais_antigo ?? 0)} dia(s)</>} />
+        ) },
+        { id: 'kpi_fila_7', titulo: 'Na fila há +7 dias', tamanho: 'M', render: () => (
+          <StatCard rotulo="Na fila há +7 dias" icone={AlertTriangle} carregando={carregando} valor={fmtInt(d?.fila_mais_7)}
+            tom={d?.fila_mais_7 ? 'perigo' : 'bom'} detalhe="contando da data do pagamento" to="/admin/logistica/pendentes" />
+        ) },
+        { id: 'kpi_transito', titulo: 'Em trânsito', tamanho: 'M', render: () => (
+          <StatCard rotulo="Em trânsito" icone={Truck} carregando={carregando} valor={fmtInt(d?.transito_total)} variante="primaria"
+            tom={d?.transito_mais_15 ? 'alerta' : 'padrao'} detalhe={d && <>{fmtInt(d.transito_mais_15)} há mais de 15 dias · média {dias(d.transito_dias_medio)}</>} />
+        ) },
+        { id: 'kpi_entregues', titulo: 'Entregues no período', tamanho: 'M', render: () => (
+          <StatCard rotulo="Entregues no período" icone={CheckCircle2} tom="bom" carregando={carregando} valor={fmtInt(d?.entregues)}
+            detalhe={d && <>{fmtInt(d.enviados)} enviado(s) · {fmtInt(d.trocas_concluidas)} troca(s) concluída(s)</>} to="/admin/logistica/historico" />
+        ) },
+        { id: 'kpi_pago_envio', titulo: 'Pagamento → envio', tamanho: 'M', render: () => (
+          <StatCard rotulo="Pagamento → envio" icone={Timer} carregando={carregando} valor={dias(d?.dias_pago_envio)}
+            detalhe={d && <>mediana {dias(d.mediana_pago_envio)} · entrega em {dias(d.dias_envio_entrega)}</>} />
+        ) },
+        { id: 'envelhecimento', titulo: 'Envelhecimento da fila', tamanho: 'M', render: () => (
+          <Secao icone={Clock} titulo="Envelhecimento da fila" subtitulo="Dias desde o pagamento">
+            {!d ? <Carregando /> : (
+              <div className="space-y-5">
+                <Rosca titulo="Envelhecimento da fila" rotuloCentro="na fila" vazio="Fila vazia." itens={[
+                  { rotulo: 'Até 2 dias', valor: d.fila_ate_2, cor: 'rgb(16 185 129)' },
+                  { rotulo: '3 a 7 dias', valor: d.fila_3_7, cor: 'rgb(251 191 36)' },
+                  { rotulo: 'Mais de 7 dias', valor: d.fila_mais_7, cor: 'rgb(244 63 94)' },
+                ]} />
+                <div className="grid grid-cols-2 gap-2">
+                  <Mini rotulo="Livros" valor={fmtInt(d.fila_livro)} />
+                  <Mini rotulo="Kits" valor={fmtInt(d.fila_kit)} />
+                  <Mini rotulo="EAD + livro" valor={fmtInt(d.fila_ead_livro)} />
+                  <Mini rotulo="Trocas" valor={fmtInt(d.fila_troca)} />
+                </div>
               </div>
-            </div>
-          )}
-        </Secao>
-        <Secao icone={History} titulo="Pedidos mais antigos na fila" to="/admin/logistica/pendentes" acao="Despachar" className="lg:col-span-2">
+            )}
+          </Secao>
+        ) },
+        { id: 'mais_antigos', titulo: 'Pedidos mais antigos na fila', tamanho: 'inteiro', tamanhos: ['G', 'inteiro'], render: () => (
+          <Secao icone={History} titulo="Pedidos mais antigos na fila" to="/admin/logistica/pendentes" acao="Despachar">
           {!d ? <Carregando /> : d.mais_antigos.length === 0 ? <Vazio>Nenhum pedido aguardando envio.</Vazio> : (
             <div className={tabela.wrap}>
               <table className={tabela.table}>
@@ -133,11 +143,10 @@ export const LogisticaDashboardPage: React.FC = () => {
             </div>
           )}
         </Secao>
-      </div>
-
-      {/* Trânsito atrasado */}
-      {d && d.transito_atrasado.length > 0 && (
-        <Secao icone={AlertTriangle} titulo="Em trânsito há mais de 15 dias" subtitulo="Confirme a entrega ou verifique com a transportadora" to="/admin/logistica/historico?status=enviado" acao="Ver enviados">
+        ) },
+        { id: 'transito_atrasado', titulo: 'Em trânsito há mais de 15 dias', tamanho: 'inteiro', tamanhos: ['G', 'inteiro'], render: () => (
+          <Secao icone={AlertTriangle} titulo="Em trânsito há mais de 15 dias" subtitulo="Confirme a entrega ou verifique com a transportadora" to="/admin/logistica/historico?status=enviado" acao="Ver enviados">
+          {!d ? <Carregando /> : d.transito_atrasado.length === 0 ? <Vazio>Nenhum pedido em trânsito há mais de 15 dias.</Vazio> : (
           <div className={tabela.wrap}>
             <table className={tabela.table}>
               <thead><tr><th className={tabela.th}>Pedido</th><th className={tabela.th}>Destino</th><th className={tabela.th}>Transportadora</th><th className={tabela.th}>Enviado em</th><th className={tabela.th}>Dias</th></tr></thead>
@@ -154,18 +163,18 @@ export const LogisticaDashboardPage: React.FC = () => {
               </tbody>
             </table>
           </div>
+          )}
         </Secao>
-      )}
-
-      {/* Série */}
-      {serie === null ? <Carregando /> : (
-        <GraficoBarrasMensal titulo="Enviados × entregues" subtitulo="Últimos 12 meses, pelas datas de envio e de entrega" dados={serie}
-          series={[{ chave: 'enviados', rotulo: 'Enviados' }, { chave: 'entregues', rotulo: 'Entregues' }]}
-          detalhe={(l) => (Number(l.dias_pago_envio) ? `Pagamento → envio: ${dias(Number(l.dias_pago_envio))}` : null)} />
-      )}
-
-      {/* Estoque */}
-      <Secao icone={PackageX} titulo="Estoque de livros e ruptura" subtitulo="Ruptura = livros pedidos na fila de envio acima do saldo em estoque" to="/admin/estoque" acao="Gerenciar estoque">
+        ) },
+        { id: 'serie', titulo: 'Enviados × entregues', descricao: 'Últimos 12 meses', tamanho: 'inteiro', tamanhos: ['G', 'inteiro'], render: () => (
+          serie === null ? <Carregando /> : (
+            <LinhaSuave titulo="Enviados × entregues" subtitulo="Últimos 12 meses, pelas datas de envio e de entrega" dados={serie}
+              series={[{ chave: 'enviados', rotulo: 'Enviados' }, { chave: 'entregues', rotulo: 'Entregues' }]}
+              detalhe={(l) => (Number(l.dias_pago_envio) ? `Pagamento → envio: ${dias(Number(l.dias_pago_envio))}` : null)} />
+          )
+        ) },
+        { id: 'estoque', titulo: 'Estoque de livros e ruptura', tamanho: 'inteiro', tamanhos: ['G', 'inteiro'], render: () => (
+          <Secao icone={PackageX} titulo="Estoque de livros e ruptura" subtitulo="Ruptura = livros pedidos na fila de envio acima do saldo em estoque" to="/admin/estoque" acao="Gerenciar estoque">
         {!est ? <Carregando /> : (
           <div className="space-y-4">
             <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
@@ -213,38 +222,42 @@ export const LogisticaDashboardPage: React.FC = () => {
           </div>
         )}
       </Secao>
-
-      {/* Transportadoras, destinos, trocas */}
-      <div className="grid gap-4 lg:grid-cols-3">
-        <Secao icone={Truck} titulo="Transportadoras" subtitulo="Envios no período">
+        ) },
+        { id: 'transportadoras', titulo: 'Transportadoras', tamanho: 'M', render: () => (
+          <Secao icone={Truck} titulo="Transportadoras" subtitulo="Envios no período">
           {!d ? <Carregando /> : <Distribuicao vazio="Nenhum envio no período." itens={d.transportadoras.map((t) => ({
             rotulo: t.transportadora, valor: t.envios,
             detalhe: `${fmtInt(t.envios)} envio(s) · ${fmtInt(t.volumes)} vol.${t.peso_g ? ` · ${new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 }).format(t.peso_g / 1000)} kg` : ''}`,
           }))} />}
         </Secao>
-        <Secao icone={MapPin} titulo="Principais destinos" subtitulo="Envios no período">
+        ) },
+        { id: 'destinos', titulo: 'Principais destinos', tamanho: 'M', render: () => (
+          <Secao icone={MapPin} titulo="Principais destinos" subtitulo="Envios no período">
           {!d ? <Carregando /> : <Distribuicao vazio="Nenhum envio no período." itens={d.destinos.map((x) => ({ rotulo: `${x.cidade}/${x.uf}`, valor: x.envios }))} />}
         </Secao>
-        <Secao icone={RefreshCcw} titulo="Trocas por motivo" subtitulo="Solicitadas no período">
+        ) },
+        { id: 'trocas', titulo: 'Trocas por motivo', tamanho: 'M', render: () => (
+          <Secao icone={RefreshCcw} titulo="Trocas por motivo" subtitulo="Solicitadas no período">
           {!d ? <Carregando /> : <Distribuicao vazio="Nenhuma troca no período." itens={d.trocas_por_motivo.map((t) => ({
             rotulo: MOTIVOS[t.motivo] || t.motivo, valor: t.trocas, detalhe: `${fmtInt(t.trocas)} troca(s) · ${fmtInt(t.livros)} livro(s)`,
           }))} />}
         </Secao>
-      </div>
-
-      {/* Atalhos */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        ) },
+        { id: 'atalhos', titulo: 'Atalhos', tamanho: 'inteiro', tamanhos: ['G', 'inteiro'], render: () => (
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         {[
           { to: '/admin/logistica/pendentes', rotulo: 'Pendentes de envio', icone: Truck },
           { to: '/admin/logistica/historico', rotulo: 'Histórico de pedidos', icone: History },
           { to: '/admin/estoque', rotulo: 'Estoque de livros', icone: Package },
         ].map(({ to, rotulo, icone: Icone }) => (
-          <Link key={to} to={to} className="glass flex items-center justify-between rounded-2xl border border-slate-800 bg-slate-900/80 p-4 text-sm font-semibold text-white hover:border-nexus-yellow/40">
+          <Link key={to} to={to} className="flex items-center justify-between rounded-3xl border border-slate-800/70 bg-slate-900 p-5 shadow-sm text-sm font-semibold text-white hover:border-nexus-yellow/40">
             <span className="flex items-center gap-2"><Icone className="h-4 w-4 text-nexus-yellow" /> {rotulo}</span>
             <ArrowRight className="h-4 w-4 text-slate-500" />
           </Link>
         ))}
       </div>
+        ) },
+      ]} />
     </div>
   );
 };

@@ -163,7 +163,7 @@ export const CalendarioAulas: React.FC<CalendarioAulasProps> = ({ polo_id, escol
   const mudarMes = (novo: string) => { setMes(novo); setDia(novo === mesAtual() ? isoLocal(new Date()) : null); };
 
   return (
-    <section className="glass rounded-2xl border border-slate-800 bg-slate-900/80 p-5">
+    <section className="rounded-3xl border border-slate-800/70 bg-slate-900 p-6 shadow-sm">
       <h2 className="mb-4 flex items-center gap-2 text-base font-bold text-white">
         <CalendarDays className="h-5 w-5 text-nexus-yellow" /> {titulo}
         {carregando && <span className="text-xs font-normal text-slate-500">carregando…</span>}

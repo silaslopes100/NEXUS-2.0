@@ -9,6 +9,7 @@ import { Banner, BarraProgresso, Carregando, Erro, Secao, StatCard, Vazio, tomFr
 import { textoPrazo } from '@/components/dashboard/ListaTurmasFormacao';
 import { dashboardsApi } from '@/features/dashboards/api';
 import { ResumoAluno } from '@/types/dashboards';
+import { PainelBlocos } from '@/features/dashboards/blocos/PainelBlocos';
 import { fmtData, fmtInt, fmtPct } from './admin/formato';
 
 const fmtNota = (v: number | null) => (v === null || v === undefined ? '—' : new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(v));
@@ -61,18 +62,24 @@ export const AlunoDashboardPage: React.FC = () => {
         </Erro>
       )}
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard rotulo="Minha frequência" icone={Percent} valor={fmtPct(dados.frequencia_pct)} tom={tomFrequencia(dados.frequencia_pct, minimo)}
+      <PainelBlocos painel="aluno" blocos={[
+        { id: 'kpi_frequencia', titulo: 'Minha frequência', tamanho: 'P', render: () => (
+          <StatCard variante="destaque" rotulo="Minha frequência" icone={Percent} valor={fmtPct(dados.frequencia_pct)} tom={tomFrequencia(dados.frequencia_pct, minimo)}
           detalhe={<>{fmtInt(dados.presencas)} presenças · {fmtInt(dados.faltas)} faltas · mínimo {minimo}%</>} />
-        <StatCard rotulo="Progresso do curso" icone={GraduationCap} valor={fmtPct(turmaPrincipal?.andamento_pct ?? null, 0)}
+        ) },
+        { id: 'kpi_progresso', titulo: 'Progresso do curso', tamanho: 'P', render: () => (
+          <StatCard variante="primaria" rotulo="Progresso do curso" icone={GraduationCap} valor={fmtPct(turmaPrincipal?.andamento_pct ?? null, 0)}
           detalhe={turmaPrincipal ? <>{fmtInt(turmaPrincipal.aulas_cumpridas)} de {fmtInt(turmaPrincipal.aulas_previstas)} aulas · {textoPrazo(turmaPrincipal)}</> : 'Sem turma vinculada'} />
-        <StatCard rotulo="Média geral" icone={Star} valor={fmtNota(dados.media_geral)}
+        ) },
+        { id: 'kpi_media', titulo: 'Média geral', tamanho: 'P', render: () => (
+          <StatCard rotulo="Média geral" icone={Star} valor={fmtNota(dados.media_geral)}
           detalhe={<>{fmtInt(dados.disciplinas_aprovadas)} aprovada(s) · {fmtInt(dados.disciplinas_cursando)} cursando</>} />
-        <StatCard rotulo="Certificados" icone={Award} valor={fmtInt(dados.certificados_total)} detalhe={dados.certificados_total ? 'emitidos' : 'nenhum emitido ainda'} />
-      </div>
-
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Secao icone={Percent} titulo="Frequência por disciplina" subtitulo={`A linha marca o mínimo de ${minimo}%`}>
+        ) },
+        { id: 'kpi_certificados', titulo: 'Certificados emitidos', tamanho: 'P', render: () => (
+          <StatCard rotulo="Certificados" icone={Award} valor={fmtInt(dados.certificados_total)} detalhe={dados.certificados_total ? 'emitidos' : 'nenhum emitido ainda'} />
+        ) },
+        { id: 'frequencia_disciplina', titulo: 'Frequência por disciplina', tamanho: 'G', render: () => (
+          <Secao icone={Percent} titulo="Frequência por disciplina" subtitulo={`A linha marca o mínimo de ${minimo}%`}>
           {dados.por_disciplina.length === 0 ? <Vazio>Nenhuma chamada registrada ainda.</Vazio> : (
             <ul className="space-y-3">
               {dados.por_disciplina.map((d) => (
@@ -95,8 +102,9 @@ export const AlunoDashboardPage: React.FC = () => {
             </ul>
           )}
         </Secao>
-
-        <Secao icone={CalendarClock} titulo="Próximas aulas" subtitulo="Próximos 14 dias">
+        ) },
+        { id: 'proximas_aulas', titulo: 'Próximas aulas', descricao: 'Próximos 14 dias', tamanho: 'G', render: () => (
+          <Secao icone={CalendarClock} titulo="Próximas aulas" subtitulo="Próximos 14 dias">
           {dados.proximas_aulas.length === 0 ? <Vazio>Nenhuma aula prevista nos próximos dias.</Vazio> : (
             <ul className="max-h-96 space-y-1.5 overflow-y-auto pr-1">
               {dados.proximas_aulas.map((a, i) => (
@@ -114,9 +122,9 @@ export const AlunoDashboardPage: React.FC = () => {
             </ul>
           )}
         </Secao>
-      </div>
-
-      <Secao icone={GraduationCap} titulo="Minhas turmas" subtitulo="Andamento até a formação">
+        ) },
+        { id: 'turmas', titulo: 'Minhas turmas', tamanho: 'inteiro', tamanhos: ['G', 'inteiro'], render: () => (
+          <Secao icone={GraduationCap} titulo="Minhas turmas" subtitulo="Andamento até a formação">
         {dados.turmas.length === 0 ? <Vazio>Você ainda não está matriculado em uma turma.</Vazio> : (
           <div className="grid gap-3 md:grid-cols-2">
             {dados.turmas.map((t) => (
@@ -143,11 +151,12 @@ export const AlunoDashboardPage: React.FC = () => {
           </div>
         )}
       </Secao>
-
-      <CalendarioAulas escopo="aluno" titulo="Calendário das minhas aulas" largo />
-
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Secao icone={KeyRound} titulo="Licenças e livros ativos">
+        ) },
+        { id: 'calendario', titulo: 'Calendário das minhas aulas', tamanho: 'inteiro', tamanhos: ['G', 'inteiro'], render: () => (
+          <CalendarioAulas escopo="aluno" titulo="Calendário das minhas aulas" largo />
+        ) },
+        { id: 'licencas', titulo: 'Licenças e livros ativos', tamanho: 'G', render: () => (
+          <Secao icone={KeyRound} titulo="Licenças e livros ativos">
           {dados.licencas.length === 0 ? <Vazio>Nenhuma licença ativa.</Vazio> : (
             <ul className="space-y-1.5">
               {dados.licencas.map((l) => (
@@ -159,7 +168,9 @@ export const AlunoDashboardPage: React.FC = () => {
             </ul>
           )}
         </Secao>
-        <Secao icone={Award} titulo="Certificados">
+        ) },
+        { id: 'certificados', titulo: 'Certificados', tamanho: 'G', render: () => (
+          <Secao icone={Award} titulo="Certificados">
           {dados.certificados.length === 0 ? <Vazio>Seus certificados aparecerão aqui quando forem emitidos.</Vazio> : (
             <ul className="space-y-1.5">
               {dados.certificados.map((c) => (
@@ -174,7 +185,8 @@ export const AlunoDashboardPage: React.FC = () => {
             </ul>
           )}
         </Secao>
-      </div>
+        ) },
+      ]} />
     </div>
   );
 };

@@ -14,7 +14,7 @@ export const AtividadeDocentePainel: React.FC<{
   inicioPeriodo: string;
 }> = ({ atividade, erro, inicioPeriodo }) => (
   <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-    <section className="glass rounded-2xl border border-slate-800 bg-slate-900/80 p-6">
+    <section className="rounded-3xl border border-slate-800/70 bg-slate-900 p-6 shadow-sm">
       <div className="mb-4 flex items-center justify-between gap-2">
         <h2 className="flex items-center gap-2 text-base font-bold text-white">
           <ClipboardList className="h-5 w-5 text-cyan-400" />
@@ -50,7 +50,7 @@ export const AtividadeDocentePainel: React.FC<{
       )}
     </section>
 
-    <section className="glass rounded-2xl border border-slate-800 bg-slate-900/80 p-6">
+    <section className="rounded-3xl border border-slate-800/70 bg-slate-900 p-6 shadow-sm">
       <h2 className="mb-1 flex items-center gap-2 text-base font-bold text-white">
         <AlertTriangle className="h-5 w-5 text-amber-400" />
         Polos sem aula registrada há {DIAS_SEM_REGISTRO} dias

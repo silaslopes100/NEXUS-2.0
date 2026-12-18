@@ -41,17 +41,20 @@ img, video, iframe { max-width: 100%; }
   .rolagem-sem-barra::-webkit-scrollbar { display: none; }
 }
 
-/* Cores categóricas dos gráficos (ordem fixa, validadas para daltonismo nos
-   dois temas). O tema escuro é o padrão; o claro usa os mesmos matizes ajustados. */
+/* Cores categóricas dos gráficos (ordem fixa). As duas primeiras seguem a marca da instalação
+   (primária e destaque, trocadas em tempo de execução por src/lib/tema.ts); no tema claro, tons
+   mais escuros para manter contraste de 3:1 contra o cartão branco. */
 :root {
-  --serie-1: #3987e5;
-  --serie-2: #d95926;
+  --serie-1: rgb(var(--marca-400));
+  --serie-2: rgb(var(--destaque));
   --serie-3: #199e70;
+  --serie-4: #a78bfa;
 }
 html[data-theme='light'] {
-  --serie-1: #2a78d6;
-  --serie-2: #eb6834;
+  --serie-1: rgb(var(--marca-600));
+  --serie-2: rgb(var(--destaque-texto-claro));
   --serie-3: #1baf7a;
+  --serie-4: #7c3aed;
 }
 
 /* Tema claro: o amarelo da marca como texto/ícone fica ilegível sobre branco;

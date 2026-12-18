@@ -152,7 +152,7 @@ export const RankingPolos: React.FC<Props> = ({ ranking, erro, carregando, orden
   };
 
   return (
-    <section className="glass overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/80">
+    <section className="overflow-hidden rounded-3xl border border-slate-800/70 bg-slate-900 shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 p-5">
         <div>
           <h2 className="flex items-center gap-2 text-base font-bold text-white">

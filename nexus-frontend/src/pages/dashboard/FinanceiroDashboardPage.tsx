@@ -14,6 +14,8 @@ import { dashboardsApi } from '@/features/dashboards/api';
 import { STATUS_PEDIDO, StatusPedido, formatBRL } from '@/features/financeiro/types';
 import { DashboardFinanceiro, SerieFinanceira } from '@/types/dashboards';
 import { KpiVariacao } from './admin/KpiVariacao';
+import { Rosca } from '@/components/charts/Rosca';
+import { PainelBlocos } from '@/features/dashboards/blocos/PainelBlocos';
 import { fmtData, fmtInt, fmtPct } from './admin/formato';
 
 const CHAVES = ['data_inicio', 'data_fim', 'mes', 'semestre', 'ano', 'polo_id', 'escola_id'] as const;
@@ -85,34 +87,52 @@ export const FinanceiroDashboardPage: React.FC = () => {
 
       {erro && <Erro>Não foi possível carregar o painel financeiro. Tente recarregar.</Erro>}
 
-      {/* KPIs */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-        <KpiVariacao rotulo="Receita vendida" icone={TrendingUp} carregando={carregando} valor={formatBRL(v?.receita_paga)}
-          variacao={dados?.variacao.receita_paga} detalhe={v ? `${fmtInt(v.pedidos_pagos)} pedido(s) pago(s) · data do pedido` : undefined} to="/admin/vendas" />
-        <KpiVariacao rotulo="Recebido no caixa" icone={Banknote} carregando={carregando} valor={formatBRL(cx?.recebido)}
-          variacao={dados?.variacao.recebido} detalhe={cx ? `${fmtInt(cx.pagamentos)} pagamento(s) · data do pagamento` : undefined} />
-        <KpiVariacao rotulo="A receber" icone={Wallet} carregando={carregando} valor={formatBRL(cr?.total_aberto)}
-          detalhe={cr ? `${fmtInt(cr.cobrancas_abertas)} cobrança(s) em aberto hoje` : undefined} to="/admin/financeiro?status=pendente" />
-        <KpiVariacao rotulo="Vencido" icone={AlertTriangle} carregando={carregando} valor={formatBRL(cr?.vencido_total)}
-          detalhe={dados ? `Inadimplência ${fmtPct(dados.inadimplencia_pct)} · ${fmtInt(cr?.cobrancas_vencidas)} cobrança(s)` : undefined} to="/admin/financeiro?status=vencido" />
-        <KpiVariacao rotulo="Ticket médio" icone={ShoppingCart} carregando={carregando} valor={formatBRL(v?.ticket_medio)}
-          variacao={dados?.variacao.ticket_medio} detalhe={v ? `${fmtInt(v.licencas_vendidas)} licença(s) · ${fmtInt(v.livros_vendidos)} livro(s)` : undefined} />
-      </div>
-
-      {/* Série */}
-      {serie === null ? <Carregando /> : (
-        <GraficoBarrasMensal
-          titulo="Vendido × recebido × vencido"
-          subtitulo="Últimos 12 meses · vendido pela data do pedido, recebido pela data do pagamento, vencido pela data de vencimento"
-          dados={serie}
-          series={[{ chave: 'vendido', rotulo: 'Vendido' }, { chave: 'recebido', rotulo: 'Recebido' }, { chave: 'vencido', rotulo: 'Vencido' }]}
-          formatar={brlCurto}
-        />
-      )}
-
-      {/* Contas a receber + caixa */}
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Secao icone={Hourglass} titulo="Contas a receber por vencimento" subtitulo="Cobranças em aberto hoje" to="/admin/financeiro" acao="Ver cobranças">
+      <PainelBlocos painel="financeiro" blocos={[
+        { id: 'kpi_receita', titulo: 'Receita vendida', tamanho: 'M', render: () => (
+          <KpiVariacao rotulo="Receita vendida" icone={TrendingUp} carregando={carregando} valor={formatBRL(v?.receita_paga)} variante="destaque"
+            variacao={dados?.variacao.receita_paga} detalhe={v ? `${fmtInt(v.pedidos_pagos)} pedido(s) pago(s) · data do pedido` : undefined} to="/admin/vendas" />
+        ) },
+        { id: 'kpi_recebido', titulo: 'Recebido no caixa', tamanho: 'M', render: () => (
+          <KpiVariacao rotulo="Recebido no caixa" icone={Banknote} carregando={carregando} valor={formatBRL(cx?.recebido)}
+            variacao={dados?.variacao.recebido} detalhe={cx ? `${fmtInt(cx.pagamentos)} pagamento(s) · data do pagamento` : undefined} />
+        ) },
+        { id: 'kpi_a_receber', titulo: 'A receber', tamanho: 'M', render: () => (
+          <KpiVariacao rotulo="A receber" icone={Wallet} carregando={carregando} valor={formatBRL(cr?.total_aberto)} variante="primaria"
+            detalhe={cr ? `${fmtInt(cr.cobrancas_abertas)} cobrança(s) em aberto hoje` : undefined} to="/admin/financeiro?status=pendente" />
+        ) },
+        { id: 'kpi_vencido', titulo: 'Vencido', tamanho: 'M', render: () => (
+          <KpiVariacao rotulo="Vencido" icone={AlertTriangle} carregando={carregando} valor={formatBRL(cr?.vencido_total)}
+            detalhe={dados ? `Inadimplência ${fmtPct(dados.inadimplencia_pct)} · ${fmtInt(cr?.cobrancas_vencidas)} cobrança(s)` : undefined} to="/admin/financeiro?status=vencido" />
+        ) },
+        { id: 'kpi_ticket', titulo: 'Ticket médio', tamanho: 'M', render: () => (
+          <KpiVariacao rotulo="Ticket médio" icone={ShoppingCart} carregando={carregando} valor={formatBRL(v?.ticket_medio)}
+            variacao={dados?.variacao.ticket_medio} detalhe={v ? `${fmtInt(v.licencas_vendidas)} licença(s) · ${fmtInt(v.livros_vendidos)} livro(s)` : undefined} />
+        ) },
+        { id: 'receita_tipo', titulo: 'Receita por tipo de venda', tamanho: 'M', render: () => (
+          <Secao icone={TrendingUp} titulo="Receita por tipo" subtitulo="Pedidos pagos, pela data do pedido">
+            {!v ? <Carregando /> : (
+              <Rosca titulo="Receita por tipo de venda" formatar={brlCurto} itens={[
+                { rotulo: 'Kits', valor: v.receita_kits ?? 0, detalhe: formatBRL(v.receita_kits ?? 0) },
+                { rotulo: 'Livros', valor: v.receita_livros ?? 0, detalhe: formatBRL(v.receita_livros ?? 0) },
+                { rotulo: 'Licenças', valor: v.receita_licencas ?? 0, detalhe: formatBRL(v.receita_licencas ?? 0) },
+                { rotulo: `EAD (${fmtInt(v.vendas_ead)} venda(s))`, valor: v.receita_ead ?? 0, detalhe: formatBRL(v.receita_ead ?? 0) },
+              ]} />
+            )}
+          </Secao>
+        ) },
+        { id: 'serie', titulo: 'Vendido × recebido × vencido', descricao: 'Últimos 12 meses', tamanho: 'inteiro', tamanhos: ['G', 'inteiro'], render: () => (
+          serie === null ? <Carregando /> : (
+            <GraficoBarrasMensal
+              titulo="Vendido × recebido × vencido"
+              subtitulo="Últimos 12 meses · vendido pela data do pedido, recebido pela data do pagamento, vencido pela data de vencimento"
+              dados={serie}
+              series={[{ chave: 'vendido', rotulo: 'Vendido' }, { chave: 'recebido', rotulo: 'Recebido' }, { chave: 'vencido', rotulo: 'Vencido' }]}
+              formatar={brlCurto}
+            />
+          )
+        ) },
+        { id: 'contas_receber', titulo: 'Contas a receber por vencimento', tamanho: 'G', render: () => (
+          <Secao icone={Hourglass} titulo="Contas a receber por vencimento" subtitulo="Cobranças em aberto hoje" to="/admin/financeiro" acao="Ver cobranças">
           {!cr ? <Carregando /> : (
             <div className="space-y-4">
               <div className="grid grid-cols-3 gap-2">
@@ -128,7 +148,9 @@ export const FinanceiroDashboardPage: React.FC = () => {
             </div>
           )}
         </Secao>
-        <Secao icone={CircleDollarSign} titulo="Caixa do período" subtitulo="Pela data em que o pagamento entrou">
+        ) },
+        { id: 'caixa', titulo: 'Caixa do período', tamanho: 'G', render: () => (
+          <Secao icone={CircleDollarSign} titulo="Caixa do período" subtitulo="Pela data em que o pagamento entrou">
           {!cx ? <Carregando /> : (
             <div className="space-y-4">
               <div className="grid grid-cols-3 gap-2">
@@ -149,21 +171,9 @@ export const FinanceiroDashboardPage: React.FC = () => {
             </div>
           )}
         </Secao>
-      </div>
-
-      {/* Receita por tipo + status */}
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Secao icone={TrendingUp} titulo="Receita por tipo de venda" subtitulo="Pedidos pagos, pela data do pedido">
-          {!v ? <Carregando /> : (
-            <Distribuicao formatar={formatBRL} itens={[
-              { rotulo: 'Kits (livro + licença)', valor: v.receita_kits ?? 0 },
-              { rotulo: 'Livros', valor: v.receita_livros ?? 0 },
-              { rotulo: 'Licenças', valor: v.receita_licencas ?? 0 },
-              { rotulo: `EAD (${fmtInt(v.vendas_ead)} venda(s))`, valor: v.receita_ead ?? 0 },
-            ]} />
-          )}
-        </Secao>
-        <Secao icone={Receipt} titulo="Pedidos por status" subtitulo="Pedidos criados no período" to="/admin/pedidos" acao="Ver pedidos">
+        ) },
+        { id: 'pedidos_status', titulo: 'Pedidos por status', tamanho: 'G', render: () => (
+          <Secao icone={Receipt} titulo="Pedidos por status" subtitulo="Pedidos criados no período" to="/admin/pedidos" acao="Ver pedidos">
           {!v ? <Carregando /> : (
             <Distribuicao itens={v.por_status.map((s) => ({
               rotulo: STATUS_PEDIDO[s.status as StatusPedido]?.label || s.status,
@@ -173,16 +183,16 @@ export const FinanceiroDashboardPage: React.FC = () => {
             }))} />
           )}
         </Secao>
-      </div>
-
-      {/* Polos */}
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Secao icone={Landmark} titulo="Polos que mais compraram" subtitulo="Receita paga no período">
+        ) },
+        { id: 'top_polos', titulo: 'Polos que mais compraram', tamanho: 'G', render: () => (
+          <Secao icone={Landmark} titulo="Polos que mais compraram" subtitulo="Receita paga no período">
           {!v ? <Carregando /> : v.top_polos.length === 0 ? <Vazio>Nenhuma venda paga no período.</Vazio> : (
             <Distribuicao formatar={formatBRL} itens={v.top_polos.map((p) => ({ rotulo: p.polo_nome || 'Sem polo', valor: p.receita, detalhe: `${formatBRL(p.receita)} · ${p.pedidos_pagos} ped.` }))} />
           )}
         </Secao>
-        <Secao icone={AlertOctagon} titulo="Polos inadimplentes" subtitulo="Cobranças vencidas em aberto hoje">
+        ) },
+        { id: 'inadimplentes', titulo: 'Polos inadimplentes', tamanho: 'G', render: () => (
+          <Secao icone={AlertOctagon} titulo="Polos inadimplentes" subtitulo="Cobranças vencidas em aberto hoje">
           {!cr ? <Carregando /> : cr.devedores.length === 0 ? <Vazio>Nenhuma cobrança vencida. 👏</Vazio> : (
             <div className={tabela.wrap}>
               <table className={`${tabela.table} min-w-0`}>
@@ -203,22 +213,21 @@ export const FinanceiroDashboardPage: React.FC = () => {
             </div>
           )}
         </Secao>
-      </div>
-
-      {/* UF + disciplinas */}
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Secao icone={MapPin} titulo="Receita por estado" subtitulo="UF de entrega (ou do polo)">
+        ) },
+        { id: 'por_uf', titulo: 'Receita por estado', tamanho: 'G', render: () => (
+          <Secao icone={MapPin} titulo="Receita por estado" subtitulo="UF de entrega (ou do polo)">
           {!dados ? <Carregando /> : <Distribuicao formatar={formatBRL} itens={dados.por_uf.map((u) => ({ rotulo: u.uf, valor: u.receita, detalhe: `${formatBRL(u.receita)} · ${u.pedidos} ped.` }))} />}
         </Secao>
-        <Secao icone={ShoppingCart} titulo="Disciplinas que mais venderam" subtitulo="Receita dos itens pagos">
+        ) },
+        { id: 'por_disciplina', titulo: 'Disciplinas que mais venderam', tamanho: 'G', render: () => (
+          <Secao icone={ShoppingCart} titulo="Disciplinas que mais venderam" subtitulo="Receita dos itens pagos">
           {!dados ? <Carregando /> : <Distribuicao formatar={formatBRL} itens={dados.por_disciplina.map((d) => ({ rotulo: d.nome || 'Item sem disciplina', valor: d.receita, detalhe: `${formatBRL(d.receita)} · ${fmtInt(d.quantidade)} un.` }))} />}
         </Secao>
-      </div>
-
-      {/* Ocorrências */}
-      <Secao icone={FileWarning} titulo="Ocorrências do período" subtitulo="Cancelamentos, segundas vias, estornos e falhas de integração">
+        ) },
+        { id: 'ocorrencias', titulo: 'Ocorrências do período', tamanho: 'G', tamanhos: ['G', 'inteiro'], render: () => (
+          <Secao icone={FileWarning} titulo="Ocorrências do período" subtitulo="Cancelamentos, segundas vias, estornos e falhas de integração">
         {!oc ? <Carregando /> : (
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             <Mini rotulo="Pedidos cancelados" valor={fmtInt(oc.pedidos_cancelados)} detalhe={formatBRL(oc.valor_cancelado)} tom={oc.pedidos_cancelados ? 'alerta' : undefined} />
             <Mini rotulo="Cobranças canceladas" valor={fmtInt(oc.cobrancas_canceladas)} />
             <Mini rotulo="Segundas vias" valor={fmtInt(oc.segundas_vias)} />
@@ -228,21 +237,23 @@ export const FinanceiroDashboardPage: React.FC = () => {
           </div>
         )}
       </Secao>
-
-      {/* Atalhos */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        ) },
+        { id: 'atalhos', titulo: 'Atalhos', tamanho: 'inteiro', tamanhos: ['G', 'inteiro'], render: () => (
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {[
           { to: '/admin/vendas', rotulo: 'Vendas', icone: TrendingUp },
           { to: '/admin/financeiro?status=vencido', rotulo: 'Boletos vencidos', icone: Clock },
           { to: '/admin/regras-pagamento', rotulo: 'Regras de pagamento', icone: Settings2 },
           { to: '/admin/gateways', rotulo: 'Gateways', icone: Landmark },
         ].map(({ to, rotulo, icone: Icone }) => (
-          <Link key={to} to={to} className="glass flex items-center justify-between rounded-2xl border border-slate-800 bg-slate-900/80 p-4 text-sm font-semibold text-white hover:border-nexus-yellow/40">
+          <Link key={to} to={to} className="flex items-center justify-between rounded-3xl border border-slate-800/70 bg-slate-900 p-5 shadow-sm text-sm font-semibold text-white hover:border-nexus-yellow/40">
             <span className="flex items-center gap-2"><Icone className="h-4 w-4 text-nexus-yellow" /> {rotulo}</span>
             <ArrowRight className="h-4 w-4 text-slate-500" />
           </Link>
         ))}
       </div>
+        ) },
+      ]} />
     </div>
   );
 };

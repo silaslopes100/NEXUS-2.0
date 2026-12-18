@@ -47,17 +47,24 @@ interface Props {
   completo?: boolean;
   /** Recebe o detalhe carregado (para a página montar seções extras). */
   onCarregado?: (d: ProfessorDetalhe) => void;
+  /** Dados já carregados pela página (`null` = carregando): o painel não busca de novo. */
+  detalhe?: ProfessorDetalhe | null;
+  erroExterno?: string | null;
 }
 
-export const ProfessorPainel: React.FC<Props> = ({ professorId, periodo, completo = false, onCarregado }) => {
-  const [dados, setDados] = useState<ProfessorDetalhe | null>(null);
-  const [erro, setErro] = useState<string | null>(null);
+export const ProfessorPainel: React.FC<Props> = ({ professorId, periodo, completo = false, onCarregado, detalhe, erroExterno }) => {
+  const externo = detalhe !== undefined;
+  const [interno, setDados] = useState<ProfessorDetalhe | null>(null);
+  const [erroInterno, setErro] = useState<string | null>(null);
+  const dados = externo ? detalhe : interno;
+  const erro = externo ? erroExterno ?? null : erroInterno;
   const [aba, setAba] = useState<Aba>('materia');
   const [aberta, setAberta] = useState<string | null>(null);
   const [chamadas, setChamadas] = useState<Record<string, ChamadaAula | 'erro' | 'carregando'>>({});
   const [baixando, setBaixando] = useState<string | null>(null);
 
   useEffect(() => {
+    if (externo) return undefined;
     let vivo = true;
     setErro(null);
     setDados(null);
@@ -65,7 +72,7 @@ export const ProfessorPainel: React.FC<Props> = ({ professorId, periodo, complet
       .then((d) => { if (vivo) { setDados(d); onCarregado?.(d); } })
       .catch((e) => vivo && setErro(e?.response?.status === 404 ? 'Cadastro de professor não encontrado para este usuário.' : 'Não foi possível carregar os dados do professor.'));
     return () => { vivo = false; };
-  }, [professorId, periodo.data_inicio, periodo.data_fim]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [professorId, periodo.data_inicio, periodo.data_fim, externo]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const atas = useMemo(() => (dados?.aulas || []).filter((a) => a.ata && a.ata.trim()), [dados]);
 

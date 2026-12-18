@@ -12,7 +12,7 @@ import { useInstalacaoStore } from '@/stores/instalacaoStore';
 export const COBERTURA_MINIMA_DIAS = 30;
 
 const Mini: React.FC<{ rotulo: string; valor: string; detalhe?: string }> = ({ rotulo, valor, detalhe }) => (
-  <div className="rounded-xl border border-slate-800 bg-slate-950/40 p-3">
+  <div className="rounded-2xl bg-slate-950/60 p-3">
     <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">{rotulo}</p>
     <p className="mt-1 text-lg font-black text-white">{valor}</p>
     {detalhe && <p className="text-[11px] text-slate-500">{detalhe}</p>}
@@ -38,7 +38,7 @@ const Estado: React.FC<{ erro: boolean }> = ({ erro }) => (
   <p className="py-6 text-sm text-slate-500">{erro ? 'Dados indisponíveis no momento.' : 'Carregando...'}</p>
 );
 
-const cardCls = 'glass rounded-2xl border border-slate-800 bg-slate-900/80 p-5';
+const cardCls = 'rounded-3xl border border-slate-800/70 bg-slate-900 p-6 shadow-sm';
 
 export const BlocoCrescimento: React.FC<{ dados: DashboardExecutivo['crescimento'] | null; erro: boolean }> = ({ dados, erro }) => (
   <section className={cardCls}>

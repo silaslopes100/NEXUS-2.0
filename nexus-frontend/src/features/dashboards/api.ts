@@ -20,7 +20,18 @@ export interface FiltroAlunos extends Partial<Periodo> {
 export type Unidade = { tipo: 'polo' | 'escola'; id: string };
 const base = (u: Unidade) => `/dashboards/${u.tipo}/${u.id}`;
 
+/** Layout pessoal de um painel (só ids de blocos, ordem, tamanho e visibilidade). */
+export type Painel = 'admin' | 'financeiro' | 'logistica' | 'polo' | 'escola' | 'professor' | 'aluno';
+export type Tamanho = 'P' | 'M' | 'G' | 'inteiro';
+export interface ItemLayout { id: string; tamanho: Tamanho; oculto: boolean }
+
 export const dashboardsApi = {
+  layout: {
+    obter: async (painel: Painel) => (await apiClient.get<{ itens: ItemLayout[] } | null>(`/dashboards/layout/${painel}`)).data,
+    salvar: async (painel: Painel, itens: ItemLayout[]) => { await apiClient.put(`/dashboards/layout/${painel}`, { itens }); },
+    restaurar: async (painel: Painel) => { await apiClient.delete(`/dashboards/layout/${painel}`); },
+  },
+
   resumo: async (u: Unidade, params: Partial<Periodo> & { escola_id?: string }) =>
     (await apiClient.get<ResumoUnidade>(`${base(u)}/resumo`, { params })).data,
 
