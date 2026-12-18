@@ -364,7 +364,11 @@ export const DisciplinasPage: React.FC = () => {
                 <tr>
                   <th className="p-4">Disciplina</th>
                   <th className="p-4">SKU</th>
+<<<<<<< HEAD
                   <th className="p-4">Curso / semestre</th>
+=======
+                  <th className="p-4">Curso / módulo</th>
+>>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
                   <th className="p-4">Carga horária</th>
                   <th className="p-4">Aulas previstas</th>
                   <th className="p-4">Tipo</th>
@@ -395,7 +399,7 @@ export const DisciplinasPage: React.FC = () => {
                     <td className="p-4">
                       <p>{cursoPorId.get(disciplina.curso_id || '') || 'Sem curso'}</p>
                       <p className="text-xs text-slate-500">
-                        {disciplina.semestre == null ? 'Sem semestre' : `Semestre ${disciplina.semestre}`}
+                        {disciplina.semestre == null ? 'Sem módulo' : `Módulo ${disciplina.semestre}`}
                       </p>
                     </td>
                     <td className="p-4">
@@ -547,7 +551,7 @@ export const DisciplinasPage: React.FC = () => {
                   {editing ? 'Editar disciplina' : 'Cadastrar disciplina'}
                 </h2>
                 <p className="mt-1 text-sm text-slate-400">
-                  Curso e semestre são opcionais.
+                  Curso e módulo são opcionais (sem módulo, vale o módulo 1).
                 </p>
               </div>
               <button
@@ -599,7 +603,7 @@ export const DisciplinasPage: React.FC = () => {
                 </select>
               </label>
               <label className="space-y-1.5 text-sm text-slate-300">
-                <span>Semestre (opcional)</span>
+                <span>Módulo do curso (opcional)</span>
                 <input
                   type="number"
                   min={0}

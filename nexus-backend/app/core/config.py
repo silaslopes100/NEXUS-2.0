@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import secrets
 from pathlib import Path
 from dotenv import load_dotenv
 
@@ -25,7 +26,9 @@ class Settings:
     _secret_key: str = os.getenv("JWT_SECRET") or os.getenv("SECRET_KEY", "")
     if ENVIRONMENT.lower() == "production" and not _secret_key:
         raise RuntimeError("JWT_SECRET or SECRET_KEY must be configured in production.")
-    SECRET_KEY: str = _secret_key or "nexus-2.0-secret-key-change-in-production-2026"
+    # Sem segredo configurado (só fora de produção): chave aleatória por processo, nunca um valor público.
+    # Efeito: os tokens de acesso deixam de valer a cada reinício; defina JWT_SECRET para fixar.
+    SECRET_KEY: str = _secret_key or secrets.token_urlsafe(48)
     ALGORITHM: str = os.getenv("JWT_ALGORITHM", "HS256")
     ACCESS_TOKEN_EXPIRE_MINUTES: int = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "15"))
     REFRESH_TOKEN_EXPIRE_DAYS: int = int(os.getenv("REFRESH_TOKEN_EXPIRE_DAYS", "7"))
@@ -34,6 +37,13 @@ class Settings:
     # --- Bloqueio de Login por Tentativas ---
     MAX_LOGIN_ATTEMPTS: int = int(os.getenv("MAX_LOGIN_ATTEMPTS", "5"))
     LOGIN_ATTEMPTS_WINDOW_MINUTES: int = int(os.getenv("LOGIN_ATTEMPTS_WINDOW_MINUTES", "15"))
+
+    # X-Forwarded-For só é confiável atrás de um proxy que o reescreve (a Vercel faz isso).
+    # Fora dela qualquer cliente forja o header; ative com TRUST_FORWARDED_FOR=1 só atrás de proxy próprio.
+    TRUST_FORWARDED_FOR: bool = (
+        os.getenv("VERCEL") == "1"
+        or os.getenv("TRUST_FORWARDED_FOR", "").strip().lower() in ("1", "true", "sim")
+    )
 
     # --- Banco de dados ---
     PG_DSN: str = os.getenv("PG_DSN", os.getenv("DATABASE_URL", ""))

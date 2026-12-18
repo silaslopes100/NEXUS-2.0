@@ -76,6 +76,20 @@ class Feriado(BaseModel):
     descricao: Optional[str] = Field(default=None, max_length=255)
 
 
+<<<<<<< HEAD
+=======
+class PeriodoDisciplina(BaseModel):
+    inicio: date
+    fim: date
+
+    @model_validator(mode="after")
+    def _ordem(self) -> "PeriodoDisciplina":
+        if self.fim < self.inicio:
+            raise ValueError("O fim do período da disciplina é anterior ao início")
+        return self
+
+
+>>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
 class CalendarioWrite(BaseModel):
     nome: str = Field(min_length=2, max_length=255)
     descricao: Optional[str] = None
@@ -86,6 +100,11 @@ class CalendarioWrite(BaseModel):
     feriados: List[Feriado] = Field(default_factory=list)
     datas_excluidas: List[date] = Field(default_factory=list)
     datas_extras: List[date] = Field(default_factory=list)
+<<<<<<< HEAD
+=======
+    # Período de cada disciplina (id -> início e fim): ela usa as datas letivas desse período.
+    periodos_disciplinas: Dict[str, PeriodoDisciplina] = Field(default_factory=dict)
+>>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
     regras: RegrasCalendario = Field(default_factory=RegrasCalendario)
     ativo: bool = True
 
@@ -107,6 +126,11 @@ class CalendarioWrite(BaseModel):
     def _periodo(self) -> "CalendarioWrite":
         if self.data_fim < self.data_inicio:
             raise ValueError("data_fim anterior a data_inicio")
+<<<<<<< HEAD
+=======
+        if any(p.inicio < self.data_inicio or p.fim > self.data_fim for p in self.periodos_disciplinas.values()):
+            raise ValueError("O período de uma disciplina está fora da vigência do calendário")
+>>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
         return self
 
 
@@ -117,6 +141,30 @@ class CalendarioResponse(CalendarioWrite):
     atualizado_em: Optional[datetime] = None
 
 
+<<<<<<< HEAD
+=======
+class DisciplinaDoCalendario(BaseModel):
+    id: str
+    nome: str
+    curso_nome: Optional[str] = None
+    carga_horaria: float = 0
+    modulo: int = 1
+
+
+class ModuloCalendario(BaseModel):
+    modulo: int = Field(ge=1, le=50)
+    calendario_id: Optional[str] = None  # vazio: o módulo segue o calendário do curso
+
+
+class ModulosCalendario(BaseModel):
+    modulos: List[ModuloCalendario] = Field(default_factory=list, max_length=50)
+
+
+class ModulosCalendarioResponse(ModulosCalendario):
+    semestres: int = 3
+
+
+>>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
 class MesLetivo(BaseModel):
     mes: str  # AAAA-MM
     datas: List[date]

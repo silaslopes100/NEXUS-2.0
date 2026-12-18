@@ -17,7 +17,11 @@ from app.core.security import (
     verify_password,
 )
 from app.modules.auth.repository import AuthRepositoryInterface, get_auth_repository
+<<<<<<< HEAD
 from app.modules.auth.roles import PERFIS_TAMBEM_PROFESSOR, perfil_canonico
+=======
+from app.modules.auth.roles import PERFIS_TAMBEM_PROFESSOR, perfil_canonico, perfis_atribuidos
+>>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
 from app.modules.instalacao.acesso import exigir_perfil_disponivel, perfil_disponivel
 from app.modules.auth.schemas import (
     LoginResponse,
@@ -210,6 +214,9 @@ class AuthService:
         # 6. Carrega permissões e monta o usuário
         permissoes = self.repo.get_usuario_permissoes(str(user["id"]))
         user_response = self._build_user_response(user, permissoes)
+        # O seletor de perfil do frontend precisa da lista já no login (o principal começa ativo).
+        papeis = self.repo.get_usuario_perfis(str(user["id"]))
+        user_response.perfis_disponiveis = perfis_atribuidos(papeis, next((l for l in papeis if l["principal"]), None))
 
         # 7. Gera tokens
         token_data = {

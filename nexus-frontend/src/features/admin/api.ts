@@ -31,6 +31,11 @@ import {
   PodeExcluir,
   VinculoAlunoPayload,
   VinculoProfessorPayload,
+<<<<<<< HEAD
+=======
+  PapelEntrada,
+  PapelUsuario,
+>>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
 } from '@/types/admin';
 
 /** Seções editáveis da ficha cadastral (PUT /admin/usuarios/{id}/{secao}). */
@@ -207,6 +212,19 @@ export const adminApi = {
     return response.data;
   },
 
+<<<<<<< HEAD
+=======
+  async listarPapeis(id: string): Promise<PapelUsuario[]> {
+    const response = await apiClient.get<{ papeis: PapelUsuario[] }>(`/admin/usuarios/${id}/papeis`);
+    return response.data.papeis;
+  },
+
+  async salvarPapeis(id: string, papeis: PapelEntrada[]): Promise<PapelUsuario[]> {
+    const response = await apiClient.put<{ papeis: PapelUsuario[] }>(`/admin/usuarios/${id}/papeis`, { papeis });
+    return response.data.papeis;
+  },
+
+>>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
   async inativarUsuario(id: string, motivo: string, status: 'inativo' | 'bloqueado'): Promise<UsuarioAdmin> {
     const response = await apiClient.post<UsuarioAdmin>(`/admin/usuarios/${id}/inativar`, { motivo, status });
     return response.data;

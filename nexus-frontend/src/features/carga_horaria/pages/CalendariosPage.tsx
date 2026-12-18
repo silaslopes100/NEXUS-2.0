@@ -5,6 +5,10 @@ import {
   CalendarioInput,
   DIAS_SEMANA,
   DatasLetivas,
+<<<<<<< HEAD
+=======
+  DisciplinaDoCalendario,
+>>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
   MESES,
   RegrasCalendario,
   cargaHorariaApi,
@@ -91,6 +95,10 @@ const novoCalendario = (regras: RegrasCalendario): CalendarioInput => ({
   feriados: [],
   datas_excluidas: [],
   datas_extras: [],
+<<<<<<< HEAD
+=======
+  periodos_disciplinas: {},
+>>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
   regras,
   ativo: true,
 });
@@ -128,6 +136,10 @@ export const CalendariosPage: React.FC = () => {
   const [salvando, setSalvando] = useState(false);
   const [erroForm, setErroForm] = useState('');
   const [previa, setPrevia] = useState<{ calendario: Calendario; datas: DatasLetivas } | null>(null);
+<<<<<<< HEAD
+=======
+  const [disciplinas, setDisciplinas] = useState<DisciplinaDoCalendario[]>([]);
+>>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
   const [novoFeriado, setNovoFeriado] = useState({ data: '', descricao: '' });
 
   const carregar = useCallback(async () => {
@@ -149,7 +161,13 @@ export const CalendariosPage: React.FC = () => {
   const abrirNovo = () => { if (regrasPadrao) { setForm(novoCalendario(regrasPadrao)); setEditandoId(null); setErroForm(''); } };
   const abrirEdicao = (c: Calendario) => {
     const { id, total_cursos: _total, ...dados } = c;
+<<<<<<< HEAD
     setForm({ ...dados, regras: { ...(regrasPadrao || {}), ...dados.regras } as RegrasCalendario });
+=======
+    setDisciplinas([]);
+    cargaHorariaApi.disciplinasDoCalendario(id).then(setDisciplinas).catch(() => setDisciplinas([]));
+    setForm({ ...dados, periodos_disciplinas: dados.periodos_disciplinas ?? {}, regras: { ...(regrasPadrao || {}), ...dados.regras } as RegrasCalendario });
+>>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
     setEditandoId(id);
     setErroForm('');
   };
@@ -200,6 +218,15 @@ export const CalendariosPage: React.FC = () => {
     }
   };
 
+<<<<<<< HEAD
+=======
+  const setPeriodo = (disciplinaId: string, parte: Partial<{ inicio: string; fim: string }>) => {
+    if (!form) return;
+    const { [disciplinaId]: atual, ...resto } = form.periodos_disciplinas;
+    const novo = { ...(atual ?? { inicio: '', fim: '' }), ...parte };
+    setForm({ ...form, periodos_disciplinas: novo.inicio || novo.fim ? { ...resto, [disciplinaId]: novo } : resto });
+  };
+>>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
   const setRegra = (chave: keyof RegrasCalendario, valor: unknown) =>
     form && setForm({ ...form, regras: { ...form.regras, [chave]: valor } });
   const alternar = (lista: number[], valor: number) =>
@@ -327,6 +354,44 @@ export const CalendariosPage: React.FC = () => {
                 <ListaDatas rotulo="Datas extras de aula" datas={form.datas_extras} onChange={(d) => setForm({ ...form, datas_extras: d })} />
               </section>
 
+<<<<<<< HEAD
+=======
+              {editandoId && (
+                <section>
+                  <h3 className="mb-1 text-sm font-bold text-white">Período por disciplina</h3>
+                  <p className="mb-2 text-xs text-slate-500">
+                    Só aparecem as disciplinas dos módulos que usam este calendário. A disciplina com período usa as datas letivas de início a fim; as demais seguem a distribuição automática nas datas que sobrarem.
+                    Preencha início e fim (dentro da vigência do calendário). Vale para as turmas abertas dos cursos deste calendário, depois de regerar o cronograma.
+                  </p>
+                  {!disciplinas.length ? (
+                    <p className="text-xs text-slate-500">Nenhum curso com disciplinas está vinculado a este calendário.</p>
+                  ) : (
+                    <div className="grid gap-3 md:grid-cols-2">
+                      {disciplinas.map((d) => (
+                        <div key={d.id} className="rounded-xl border border-slate-800 bg-slate-950/40 p-3">
+                          <p className={labelCls}>{d.nome} · {d.curso_nome ? `${d.curso_nome} · ` : ''}Módulo {d.modulo}</p>
+                          <div className="grid grid-cols-2 gap-2">
+                            {(['inicio', 'fim'] as const).map((parte) => (
+                              <label key={parte} className="text-[11px] text-slate-500">
+                                {parte === 'inicio' ? 'Início' : 'Fim'}
+                                <input type="date" required={Boolean(form.periodos_disciplinas[d.id])} className={inputCls}
+                                  min={form.data_inicio} max={form.data_fim}
+                                  value={form.periodos_disciplinas[d.id]?.[parte] ?? ''}
+                                  onChange={(e) => setPeriodo(d.id, { [parte]: e.target.value })} />
+                              </label>
+                            ))}
+                          </div>
+                          {form.periodos_disciplinas[d.id] && (
+                            <button type="button" onClick={() => setPeriodo(d.id, { inicio: '', fim: '' })} className="mt-2 text-[11px] text-slate-400 underline">Limpar período</button>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </section>
+              )}
+
+>>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
               {CAMPOS_REGRAS.map((g) => (
                 <section key={g.grupo}>
                   <h3 className="mb-2 text-sm font-bold text-white">{g.grupo}</h3>

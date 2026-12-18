@@ -12,6 +12,18 @@ export interface Permissao {
   descricao?: string | null;
 }
 
+/** Um papel do usuário (perfil + polo/escola), para o seletor de perfil. */
+export interface PerfilAtribuido {
+  nome: string;
+  polo_id?: string | null;
+  polo_nome?: string | null;
+  escola_id?: string | null;
+  escola_nome?: string | null;
+  principal: boolean;
+  /** O papel em uso nesta requisição (o principal, se nenhum outro foi escolhido). */
+  ativo: boolean;
+}
+
 export interface User {
   id: string;
   nome: string;
@@ -38,8 +50,15 @@ export interface User {
   tambem_escola?: boolean;
   /** Polo/Escola com cadastro ativo no Corpo Docente: pode alternar para o perfil professor. */
   tambem_professor?: boolean;
+<<<<<<< HEAD
   /** Em modo professor: o perfil original ('polo' ou 'escola'). */
   perfil_principal?: string | null;
+=======
+  /** Quando outro papel está ativo: o perfil original do usuário. */
+  perfil_principal?: string | null;
+  /** Papéis que o usuário pode assumir (X-Perfil-Ativo). */
+  perfis_disponiveis?: PerfilAtribuido[];
+>>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
 }
 
 export interface LoginResponse {

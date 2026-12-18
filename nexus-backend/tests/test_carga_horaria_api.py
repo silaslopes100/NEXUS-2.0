@@ -16,6 +16,10 @@ from app.modules.carga_horaria.repository import InMemoryCargaHorariaRepository,
 V_ANA = "11111111-1111-1111-1111-111111111111"
 TURMA = "33333333-3333-3333-3333-333333333333"
 CURSO = "curso-1"
+<<<<<<< HEAD
+=======
+CURSO_UUID = "44444444-4444-4444-4444-444444444444"
+>>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
 DISC = "disc-1"
 
 CALENDARIO = {
@@ -122,6 +126,80 @@ async def test_calendario_crud_permissoes_e_previa_de_datas(client, repos):
 
 
 @pytest.mark.asyncio
+<<<<<<< HEAD
+=======
+async def test_periodo_da_disciplina_no_calendario_vale_no_cronograma(client, repos):
+    _, carga = repos
+    carga.disciplinas["disc-2"] = {"nome": "Hermeneutica", "carga_horaria": 40, "qtd_aulas_prevista": 2, "curso_id": CURSO}
+    res = await client.post("/calendarios-academicos", json=CALENDARIO, headers=_h("admin-1"))
+    cal = res.json()
+    carga.cursos[CURSO] = {"calendario_id": cal["id"], "nome": "Teologia"}
+
+    lista = (await client.get(f"/calendarios-academicos/{cal['id']}/disciplinas", headers=_h("admin-1"))).json()
+    assert {d["id"] for d in lista} == {DISC, "disc-2"} and lista[0]["curso_nome"] == "Teologia"
+
+    fora = await client.put(f"/calendarios-academicos/{cal['id']}", headers=_h("admin-1"),
+                            json={**CALENDARIO, "periodos_disciplinas": {DISC: {"inicio": "2026-03-01", "fim": "2027-01-02"}}})
+    assert fora.status_code == 422  # fora da vigência do calendário
+    invertido = await client.put(f"/calendarios-academicos/{cal['id']}", headers=_h("admin-1"),
+                                 json={**CALENDARIO, "periodos_disciplinas": {DISC: {"inicio": "2026-03-20", "fim": "2026-03-01"}}})
+    assert invertido.status_code == 422
+
+    periodo = {"inicio": "2026-03-10", "fim": "2026-03-31"}  # sábados 14, 21 e 28
+    res = await client.put(f"/calendarios-academicos/{cal['id']}", headers=_h("admin-1"),
+                           json={**CALENDARIO, "periodos_disciplinas": {DISC: periodo}})
+    assert res.status_code == 200, res.text
+    assert res.json()["periodos_disciplinas"] == {DISC: periodo}
+
+    crono = (await client.post(f"/turmas/{TURMA}/cronograma/gerar", headers=_h("admin-1"))).json()
+    datas = {d["disciplina_id"]: [a["data_prevista"] for a in d["aulas"]] for d in crono["disciplinas"]}
+    assert datas[DISC] == ["2026-03-14", "2026-03-21", "2026-03-28"]
+    assert not set(datas[DISC]) & set(datas["disc-2"])
+
+
+@pytest.mark.asyncio
+async def test_calendario_por_modulo_lista_so_as_disciplinas_do_modulo_e_o_cronograma_segue_o_modulo_da_turma(client, repos):
+    _, carga = repos
+    carga.turmas[TURMA]["curso_id"] = CURSO_UUID  # as rotas de curso exigem UUID
+    carga.disciplinas[DISC].update(semestre=1, curso_id=CURSO_UUID)
+    carga.disciplinas["disc-2"] = {"nome": "Hermeneutica", "carga_horaria": 40, "qtd_aulas_prevista": 2,
+                                   "curso_id": CURSO_UUID, "semestre": 2}
+    cal_a = (await client.post("/calendarios-academicos", json=CALENDARIO, headers=_h("admin-1"))).json()
+    cal_b = (await client.post("/calendarios-academicos", headers=_h("admin-1"), json={
+        **CALENDARIO, "nome": "Modulo 2", "data_inicio": "2026-04-01", "data_fim": "2026-05-31"})).json()
+    carga.cursos[CURSO_UUID] = {"calendario_id": cal_a["id"], "nome": "Teologia", "semestres": 3}
+
+    assert (await client.put(f"/cursos/{CURSO_UUID}/calendarios-modulos", headers=_h("ana"), json={"modulos": []})).status_code == 403
+    assert (await client.put(f"/cursos/{CURSO_UUID}/calendarios-modulos", headers=_h("admin-1"),
+                             json={"modulos": [{"modulo": 4, "calendario_id": cal_b["id"]}]})).status_code == 422
+    res = await client.put(f"/cursos/{CURSO_UUID}/calendarios-modulos", headers=_h("admin-1"),
+                           json={"modulos": [{"modulo": 2, "calendario_id": cal_b["id"]}]})
+    assert res.status_code == 200, res.text
+    assert [m["calendario_id"] for m in res.json()["modulos"]] == [None, cal_b["id"], None]
+
+    def _lista(cal):
+        return client.get(f"/calendarios-academicos/{cal['id']}/disciplinas", headers=_h("admin-1"))
+
+    assert [(d["id"], d["modulo"]) for d in (await _lista(cal_a)).json()] == [(DISC, 1)]
+    assert [(d["id"], d["modulo"]) for d in (await _lista(cal_b)).json()] == [("disc-2", 2)]
+    assert (await client.delete(f"/calendarios-academicos/{cal_b['id']}", headers=_h("admin-1"))).status_code == 409
+
+    crono1 = (await client.post(f"/turmas/{TURMA}/cronograma/gerar", headers=_h("admin-1"))).json()
+    assert [d["disciplina_id"] for d in crono1["disciplinas"]] == [DISC]
+
+    carga.turmas[TURMA]["modulo_atual"] = 2  # a turma avança de módulo
+    res = await client.put(f"/cursos/{CURSO_UUID}/calendarios-modulos", headers=_h("admin-1"),
+                           json={"modulos": [{"modulo": 2, "calendario_id": cal_b["id"]}]})
+    assert res.status_code == 200
+    assert carga.turmas[TURMA]["data_inicio"] == date(2026, 4, 1)  # datas da turma seguem o calendário do módulo
+    crono2 = (await client.post(f"/turmas/{TURMA}/cronograma/gerar", headers=_h("admin-1"))).json()
+    assert [d["disciplina_id"] for d in crono2["disciplinas"]] == ["disc-2", DISC]  # a do módulo 1 segue visível (tem aulas)
+    datas = {d["disciplina_id"]: [a["data_prevista"] for a in d["aulas"]] for d in crono2["disciplinas"]}
+    assert datas["disc-2"] and all("2026-04-01" <= x <= "2026-05-31" for x in datas["disc-2"])
+
+
+@pytest.mark.asyncio
+>>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
 async def test_cronograma_respeita_calendario_e_escopo(client, repos):
     _, carga = repos
     sem_calendario = await client.post(f"/turmas/{TURMA}/cronograma/gerar", headers=_h("admin-1"))

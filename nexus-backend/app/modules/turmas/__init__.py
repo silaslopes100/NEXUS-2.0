@@ -47,6 +47,10 @@ class TurmaSchema(BaseModel):
     data_inicio: Optional[date] = None
     data_fim: Optional[date] = None
     situacao: str = "em_andamento"
+<<<<<<< HEAD
+=======
+    modulo_atual: int = 1
+>>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
 
 
 class TurmaDetalheSchema(TurmaSchema):
@@ -70,8 +74,14 @@ class TurmaDetalheSchema(TurmaSchema):
 
 
 class TurmaWriteSchema(BaseModel):
+<<<<<<< HEAD
     """Início e fim não são enviados: vêm da vigência do calendário do curso."""
     curso_id: uuid.UUID
+=======
+    """Início e fim não são enviados: vêm da vigência do calendário do módulo em andamento."""
+    curso_id: uuid.UUID
+    modulo_atual: int = Field(default=1, ge=1, le=50)
+>>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
     polo_id: Optional[uuid.UUID] = None
     escola_id: Optional[uuid.UUID] = None
     nome: NomeTurma
@@ -161,21 +171,33 @@ _ANDAMENTO_SQL = """
 _TURMA_SELECT = f"""
     SELECT t.id, t.codigo, t.curso_id, t.polo_id, t.escola_id, t.nome, t.modalidade, t.data_inicio, t.data_fim,
            t.turno, t.horario_inicio, t.horario_fim, t.vagas, t.local_aulas, t.responsavel_id,
+<<<<<<< HEAD
            t.concluida_em, t.cancelada_em, t.motivo_cancelamento,
+=======
+           t.concluida_em, t.cancelada_em, t.motivo_cancelamento, t.modulo_atual,
+>>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
            c.nome AS curso_nome, p.nome AS polo_nome, e.nome AS escola_nome, ca.nome AS calendario_nome,
            NULLIF(TRIM(CONCAT_WS(' ', r.nome, r.sobrenome)), '') AS responsavel_nome,
            {_ALUNOS_ATIVOS_SQL} AS total_alunos,
            {_ANDAMENTO_SQL} AS andamento_pct
     FROM turmas t
     LEFT JOIN cursos c ON c.id = t.curso_id
+<<<<<<< HEAD
     LEFT JOIN calendarios_academicos ca ON ca.id = c.calendario_id
+=======
+    LEFT JOIN calendarios_academicos ca ON ca.id = public.calendario_do_modulo(t.curso_id, t.modulo_atual)
+>>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
     LEFT JOIN polos p ON p.id = t.polo_id
     LEFT JOIN escolas e ON e.id = t.escola_id
     LEFT JOIN usuarios r ON r.id = t.responsavel_id
 """
 
 _CAMPOS_ESCRITA = (
+<<<<<<< HEAD
     "curso_id", "polo_id", "escola_id", "nome", "modalidade", "data_inicio", "data_fim",
+=======
+    "curso_id", "polo_id", "escola_id", "nome", "modalidade", "data_inicio", "data_fim", "modulo_atual",
+>>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
     "turno", "horario_inicio", "horario_fim", "vagas", "local_aulas", "responsavel_id",
 )
 
@@ -356,12 +378,25 @@ def _condicoes_turma(
 
 # ---------- Regras de gravação ----------
 
+<<<<<<< HEAD
 def _vigencia_do_curso(curso_id: str) -> Dict[str, Any]:
     vig = _carga_repo().vigencia_do_curso(curso_id)
     if vig is None:
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail="O curso não tem Calendário Acadêmico: vincule um calendário ao curso antes de criar a turma.",
+=======
+def _vigencia_do_curso(curso_id: str, modulo: int = 1) -> Dict[str, Any]:
+    repo = _carga_repo()
+    semestres = repo.semestres_do_curso(curso_id)
+    if semestres and modulo > semestres:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, detail=f"O curso tem {semestres} módulo(s).")
+    vig = repo.vigencia_do_curso(curso_id, modulo)
+    if vig is None:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="O módulo não tem Calendário Acadêmico: vincule um calendário ao curso (ou ao módulo) antes de criar a turma.",
+>>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
         )
     return vig
 
@@ -416,7 +451,11 @@ def _dados_turma(user: UserResponse, dados: TurmaWriteSchema) -> Dict[str, Any]:
     if dados.modalidade == "presencial" and not polo_id:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Turma presencial precisa de um polo.")
     curso_id = str(dados.curso_id)
+<<<<<<< HEAD
     vig = _vigencia_do_curso(curso_id)
+=======
+    vig = _vigencia_do_curso(curso_id, dados.modulo_atual)
+>>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
     responsavel_id = _texto(dados.responsavel_id)
     if responsavel_id and not _responsavel_valido(_usuario_basico(responsavel_id), polo_id, escola_id):
         raise HTTPException(
@@ -429,6 +468,10 @@ def _dados_turma(user: UserResponse, dados: TurmaWriteSchema) -> Dict[str, Any]:
         "escola_id": escola_id,
         "nome": dados.nome,
         "modalidade": dados.modalidade,
+<<<<<<< HEAD
+=======
+        "modulo_atual": dados.modulo_atual,
+>>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
         "data_inicio": vig["data_inicio"],
         "data_fim": vig["data_fim"],
         "turno": dados.turno,
@@ -541,13 +584,21 @@ async def list_turmas_paginadas(
 async def sugestao_turma(
     curso_id: uuid.UUID,
     modalidade: Modalidade = "presencial",
+<<<<<<< HEAD
+=======
+    modulo: int = Query(1, ge=1, le=50),
+>>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
     polo_id: Optional[uuid.UUID] = None,
     escola_id: Optional[uuid.UUID] = None,
     current_user: UserResponse = Depends(get_current_user),
 ) -> SugestaoTurmaSchema:
     """Código previsto, nome sugerido e datas do calendário do curso (assistente de criação)."""
     polo, escola = _resolver_vinculo(current_user, polo_id, escola_id)
+<<<<<<< HEAD
     vig = _vigencia_do_curso(str(curso_id))
+=======
+    vig = _vigencia_do_curso(str(curso_id), modulo)
+>>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
     sigla = regras.sigla_curso(_nome_curso(str(curso_id)))
     ano = (vig["data_inicio"] or date.today()).year
     unidade = None

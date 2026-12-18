@@ -11,6 +11,10 @@ from typing import Any, Dict, List, Optional, Sequence
 from fastapi import HTTPException, status
 
 from app.core.documentos import cpf_valido
+<<<<<<< HEAD
+=======
+from app.modules.auth.roles import PERFIS_COMBINAVEIS, PERFIS_EXCLUSIVOS, nomes_equivalentes, perfil_canonico
+>>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
 from app.modules.admin.ficha_schemas import (
     AbaHistorico,
     AcessoUpdate,
@@ -21,6 +25,13 @@ from app.modules.admin.ficha_schemas import (
     HistoricoResponse,
     IdentificacaoUpdate,
     InativarRequest,
+<<<<<<< HEAD
+=======
+    PapeisResponse,
+    PapeisUpdate,
+    PapelEntrada,
+    PapelResponse,
+>>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
     PodeExcluirResponse,
     VinculoAlunoUpdate,
     VinculoProfessorUpdate,
@@ -206,6 +217,87 @@ class FichaServiceMixin:
             client_ip=client_ip,
         )
 
+<<<<<<< HEAD
+=======
+    # ---------- Papéis (perfis acumulados) ----------
+
+    def listar_papeis(self, user_id: str) -> PapeisResponse:
+        self._require_user(user_id)
+        return PapeisResponse(papeis=[PapelResponse(**l) for l in self.repo.list_papeis(user_id)])
+
+    def _perfil_do_papel(self, nome: str) -> Dict[str, Any]:
+        perfil = next((p for n in nomes_equivalentes(nome) if (p := self.repo.get_perfil_by_nome(n))), None)
+        if not perfil:
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=f"Perfil '{nome}' não encontrado")
+        return perfil
+
+    def _validar_papel(self, papel: PapelEntrada) -> tuple:
+        """(perfil, polo_id, escola_id) de um papel adicional, ou HTTPException."""
+        nome = perfil_canonico(papel.perfil_nome)
+        if nome in PERFIS_EXCLUSIVOS:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY,
+                                detail=f"O perfil '{nome}' é exclusivo: não pode ser acrescentado a outro perfil.")
+        if nome == "professor":
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY,
+                                detail="O perfil professor vem do Corpo Docente: cadastre o professor lá.")
+        if nome not in PERFIS_COMBINAVEIS:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, detail=f"Perfil '{papel.perfil_nome}' não acumula com outros.")
+        perfil = self._perfil_do_papel(nome)
+        self._exigir_perfil_contratado(perfil["id"])
+        if nome == "admin":
+            if papel.polo_id or papel.escola_id:
+                raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, detail="O perfil admin não tem polo nem escola.")
+            return perfil, None, None
+        if nome == "polo":
+            if not papel.polo_id or papel.escola_id:
+                raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, detail="O perfil polo exige o polo (e não a escola).")
+            from app.modules.polos_escolas.repository import get_polos_escolas_repository
+
+            if not get_polos_escolas_repository().get_polo(papel.polo_id):
+                raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Polo não encontrado")
+            return perfil, papel.polo_id, None
+        if not papel.escola_id:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, detail="O perfil escola exige a escola.")
+        polo_id, escola_id = self._resolver_unidade(papel.polo_id, papel.escola_id)
+        return perfil, polo_id, escola_id
+
+    def atualizar_papeis(
+        self, user_id: str, dados: PapeisUpdate, actor_user_id: Optional[str], client_ip: Optional[str]
+    ) -> PapeisResponse:
+        """Substitui os papéis adicionais ('manual'). Perfil exclusivo (aluno, financeiro, logistica) não acumula."""
+        user = self._require_user(user_id)
+        principal = self.repo.get_perfil_by_id(str(user["perfil_id"])) if user.get("perfil_id") else None
+        nome_principal = perfil_canonico(principal.get("nome") if principal else None)
+        if dados.papeis and not principal:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Defina o perfil principal do usuário antes.")
+        if dados.papeis and nome_principal in PERFIS_EXCLUSIVOS:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY,
+                                detail=f"O perfil '{nome_principal}' é exclusivo: o usuário não acumula outros perfis.")
+
+        chave_principal = (str(user["perfil_id"]), user.get("polo_id"), user.get("escola_id"))
+        escolhidos: Dict[tuple, Dict[str, Any]] = {}
+        for papel in dados.papeis:
+            perfil, polo_id, escola_id = self._validar_papel(papel)
+            chave = (str(perfil["id"]), polo_id, escola_id)
+            if chave != chave_principal:  # igual ao principal: já existe
+                escolhidos[chave] = {"perfil_id": str(perfil["id"]), "perfil_nome": perfil["nome"],
+                                     "polo_id": polo_id, "escola_id": escola_id}
+
+        def _resumo(linhas):
+            return sorted(({"perfil": l["perfil_nome"], "polo_id": l.get("polo_id"), "escola_id": l.get("escola_id")}
+                           for l in linhas), key=lambda x: (x["perfil"], x["polo_id"] or "", x["escola_id"] or ""))
+
+        antes = _resumo(l for l in self.repo.list_papeis(user_id) if l.get("origem") == "manual")
+        depois = _resumo(escolhidos.values())
+        if antes != depois:
+            self.repo.set_papeis_manuais(user_id, list(escolhidos.values()), actor_user_id)
+            self.repo.record_audit_log(
+                usuario_id=actor_user_id, acao="usuario_papeis_atualizados", entidade="usuarios", entidade_id=str(user_id),
+                dados_antes={"papeis": antes}, dados_depois={"papeis": depois}, ip=client_ip,
+            )
+        return self.listar_papeis(user_id)
+
+>>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
     def atualizar_vinculo_aluno(
         self, user_id: str, dados: VinculoAlunoUpdate, actor_user_id: Optional[str], client_ip: Optional[str]
     ) -> UsuarioAdminResponse:

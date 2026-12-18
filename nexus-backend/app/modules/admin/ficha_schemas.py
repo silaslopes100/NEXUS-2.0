@@ -2,6 +2,10 @@
 from __future__ import annotations
 
 import re
+<<<<<<< HEAD
+=======
+import uuid
+>>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
 from datetime import date, datetime
 from typing import Any, Dict, List, Literal, Optional
 
@@ -267,3 +271,43 @@ class HistoricoResponse(BaseModel):
     limit: int
     offset: int
     items: List[HistoricoItem]
+<<<<<<< HEAD
+=======
+
+
+class PapelEntrada(BaseModel):
+    """Papel adicional do usuário. polo exige polo_id; escola exige escola_id; admin não tem escopo."""
+    perfil_nome: str = Field(min_length=1, max_length=32)
+    polo_id: Optional[str] = None
+    escola_id: Optional[str] = None
+
+    @field_validator("polo_id", "escola_id")
+    @classmethod
+    def _uuid(cls, v: Optional[str]) -> Optional[str]:
+        if not v:
+            return None
+        try:
+            return str(uuid.UUID(v.strip()))
+        except ValueError:
+            raise ValueError("Identificador inválido")
+
+
+class PapeisUpdate(BaseModel):
+    """Substitui os papéis adicionais lançados na ficha (o perfil principal e o Corpo Docente não entram aqui)."""
+    papeis: List[PapelEntrada] = Field(default_factory=list, max_length=20)
+
+
+class PapelResponse(BaseModel):
+    perfil_nome: str
+    polo_id: Optional[str] = None
+    polo_nome: Optional[str] = None
+    escola_id: Optional[str] = None
+    escola_nome: Optional[str] = None
+    principal: bool = False
+    # "legado": derivado do perfil, das escolas extras ou do Corpo Docente; "manual": lançado aqui.
+    origem: str = "manual"
+
+
+class PapeisResponse(BaseModel):
+    papeis: List[PapelResponse] = Field(default_factory=list)
+>>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8

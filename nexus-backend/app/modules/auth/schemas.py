@@ -22,6 +22,18 @@ class PermissaoResponse(BaseModel):
     descricao: Optional[str] = None
 
 
+class PerfilAtribuido(BaseModel):
+    """Um papel do usuário (linha de usuario_perfis), para o seletor de perfil do frontend."""
+
+    nome: str
+    polo_id: Optional[str] = None
+    polo_nome: Optional[str] = None
+    escola_id: Optional[str] = None
+    escola_nome: Optional[str] = None
+    principal: bool = False
+    ativo: bool = False
+
+
 class UserResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -54,6 +66,11 @@ class UserResponse(BaseModel):
     tambem_professor: bool = False
     # Em modo professor (header X-Perfil-Ativo), o perfil original do usuário ("polo" ou "escola").
     perfil_principal: Optional[str] = None
+<<<<<<< HEAD
+=======
+    # Papéis que o usuário pode assumir (X-Perfil-Ativo). Vazio enquanto usuario_perfis não existe/preenchida.
+    perfis_disponiveis: List[PerfilAtribuido] = Field(default_factory=list)
+>>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
 
 
 class EscolaExtra(BaseModel):

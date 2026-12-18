@@ -13,8 +13,13 @@ interface AuthState {
   isInitialized: boolean;
   /** Sessão aberta pelo número da licença: só prova/disciplinas, sem editar perfil. */
   viaLicenca: boolean;
+<<<<<<< HEAD
   /** Polo/Escola agindo como professor: a API recebe o header X-Perfil-Ativo. */
   modoProfessor: boolean;
+=======
+  /** Papel assumido em vez do principal ("professor", "escola:<id>", "polo:<id>"...): vai no header X-Perfil-Ativo. */
+  perfilAtivo: string | null;
+>>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
 
   // Ações
   setSession: (
@@ -28,7 +33,11 @@ interface AuthState {
   setUser: (user: User, perfil?: Perfil | null, permissoes?: string[]) => void;
   setLoading: (isLoading: boolean) => void;
   setViaLicenca: (viaLicenca: boolean) => void;
+<<<<<<< HEAD
   setModoProfessor: (modoProfessor: boolean) => void;
+=======
+  setPerfilAtivo: (perfilAtivo: string | null) => void;
+>>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
   setInitialized: (isInitialized: boolean) => void;
   logout: () => void;
 
@@ -83,7 +92,11 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   isLoading: false,
   isInitialized: false,
   viaLicenca: false,
+<<<<<<< HEAD
   modoProfessor: false,
+=======
+  perfilAtivo: null,
+>>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
 
   setSession: (accessToken, refreshToken, user, perfil, permissoes = []) => {
     const activePerfil = perfil || user.perfil || null;
@@ -100,7 +113,11 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       isLoading: false,
       isInitialized: true,
       viaLicenca: false,
+<<<<<<< HEAD
       modoProfessor: false,
+=======
+      perfilAtivo: null,
+>>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
     });
   },
 
@@ -128,7 +145,11 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
   setViaLicenca: (viaLicenca) => set({ viaLicenca }),
 
+<<<<<<< HEAD
   setModoProfessor: (modoProfessor) => set({ modoProfessor }),
+=======
+  setPerfilAtivo: (perfilAtivo) => set({ perfilAtivo }),
+>>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
 
   setInitialized: (isInitialized) => set({ isInitialized }),
 
@@ -144,7 +165,11 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       isLoading: false,
       isInitialized: true,
       viaLicenca: false,
+<<<<<<< HEAD
       modoProfessor: false,
+=======
+      perfilAtivo: null,
+>>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
     });
   },
 

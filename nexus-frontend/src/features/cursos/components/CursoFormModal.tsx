@@ -78,6 +78,11 @@ export const CursoFormModal: React.FC<CursoFormModalProps> = ({ curso: editing, 
   const [buscaDisciplina, setBuscaDisciplina] = useState('');
   const [calendarios, setCalendarios] = useState<Calendario[]>([]);
   const [nomesCursos, setNomesCursos] = useState<Map<string, string>>(new Map());
+<<<<<<< HEAD
+=======
+  // Calendário próprio de cada módulo (vazio: segue o do curso); só existe com o curso já salvo.
+  const [calModulos, setCalModulos] = useState<Record<number, string>>({});
+>>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
 
   useEffect(() => {
     let active = true;
@@ -101,6 +106,14 @@ export const CursoFormModal: React.FC<CursoFormModalProps> = ({ curso: editing, 
         if (active) setDisciplinasLoading(false);
       });
     cargaHorariaApi.listarCalendarios().then((c) => active && setCalendarios(c)).catch(() => active && setCalendarios([]));
+<<<<<<< HEAD
+=======
+    if (editing) {
+      cargaHorariaApi.calendariosDosModulos(editing.id)
+        .then((r) => active && setCalModulos(Object.fromEntries(r.modulos.filter((m) => m.calendario_id).map((m) => [m.modulo, m.calendario_id as string]))))
+        .catch(() => undefined);
+    }
+>>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
     // Nomes dos cursos para mostrar onde cada disciplina está vinculada hoje.
     cursosApi
       .listar()
@@ -171,13 +184,27 @@ export const CursoFormModal: React.FC<CursoFormModalProps> = ({ curso: editing, 
           ...(!disciplinasCarregadas && { disciplina_ids: undefined }),
           ...(capaRemovida && !capa && { remover_capa: true }),
         };
+<<<<<<< HEAD
         onSaved(await cursosApi.atualizar(editing.id, payload), form.disciplina_ids.length);
+=======
+        const salvo = await cursosApi.atualizar(editing.id, payload);
+        await cargaHorariaApi.salvarCalendariosDosModulos(editing.id, Array.from({ length: form.semestres }, (_, i) => (
+          { modulo: i + 1, calendario_id: calModulos[i + 1] || null }
+        ))).catch((err: unknown) => { throw new Error(`O curso foi salvo, mas os calendários dos módulos não: ${cursosApiErrorMessage(err, 'tente novamente.')}`); });
+        onSaved(salvo, form.disciplina_ids.length);
+>>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
       } else {
         onSaved(await cursosApi.criar(dados), form.disciplina_ids.length);
       }
     } catch (err) {
       setFormError(
+<<<<<<< HEAD
         cursosApiErrorMessage(err, editing ? 'Não foi possível atualizar o curso.' : 'Não foi possível cadastrar o curso.')
+=======
+        err instanceof Error && err.message.startsWith('O curso foi salvo')
+          ? err.message
+          : cursosApiErrorMessage(err, editing ? 'Não foi possível atualizar o curso.' : 'Não foi possível cadastrar o curso.')
+>>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
       );
       setIsSaving(false);
     }
@@ -382,7 +409,11 @@ export const CursoFormModal: React.FC<CursoFormModalProps> = ({ curso: editing, 
           </div>
 
           <label className="space-y-1.5 text-sm text-slate-300">
+<<<<<<< HEAD
             <span>Semestres *</span>
+=======
+            <span>Módulos *</span>
+>>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
             <input
               required
               type="number"
@@ -394,6 +425,35 @@ export const CursoFormModal: React.FC<CursoFormModalProps> = ({ curso: editing, 
             />
           </label>
 
+<<<<<<< HEAD
+=======
+          {editing && form.semestres > 1 && (
+            <fieldset className="space-y-2 text-sm text-slate-300 sm:col-span-2">
+              <legend className="mb-1">Calendário de cada módulo</legend>
+              {Array.from({ length: Math.min(form.semestres, 50) }, (_, i) => i + 1).map((modulo) => (
+                <label key={modulo} className="flex items-center gap-3">
+                  <span className="w-20 shrink-0 text-xs text-slate-400">Módulo {modulo}</span>
+                  <select
+                    className={inputClass}
+                    value={calModulos[modulo] ?? ''}
+                    onChange={(event) => setCalModulos({ ...calModulos, [modulo]: event.target.value })}
+                  >
+                    <option value="">Segue o calendário do curso</option>
+                    {calendarios.map((c) => (
+                      <option key={c.id} value={c.id} disabled={!c.ativo && c.id !== calModulos[modulo]}>
+                        {c.nome}{c.ativo ? '' : ' (inativo)'}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ))}
+              <span className="block text-xs text-slate-500">
+                A turma segue o calendário do módulo em que está; o cronograma lista só as disciplinas desse módulo.
+              </span>
+            </fieldset>
+          )}
+
+>>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
           <label className="space-y-1.5 text-sm text-slate-300">
             <span>Status *</span>
             <select

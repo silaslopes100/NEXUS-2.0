@@ -226,7 +226,11 @@ export const DisciplinaDetalhePage: React.FC = () => {
                 <Link to={`/admin/cursos/${disciplina.curso_id}`} className="hover:text-nexus-yellow">{cursoNome || 'Ver curso'}</Link>
               ) : 'Sem curso'}
               {' · '}
+<<<<<<< HEAD
               {disciplina.semestre == null ? 'Sem semestre' : `Semestre ${disciplina.semestre}`}
+=======
+              {disciplina.semestre == null ? 'Sem módulo' : `Módulo ${disciplina.semestre}`}
+>>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
             </p>
             <h1 className="mt-1 break-words text-2xl font-extrabold text-white">{disciplina.nome}</h1>
             <span className={`mt-2 inline-flex rounded-full border px-2 py-0.5 text-[11px] font-semibold ${

@@ -14,6 +14,12 @@ from app.modules.carga_horaria.schemas import (
     AndamentoResponse,
     CalendarioResponse,
     CalendarioWrite,
+<<<<<<< HEAD
+=======
+    DisciplinaDoCalendario,
+    ModulosCalendario,
+    ModulosCalendarioResponse,
+>>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
     ConclusaoResponse,
     CronogramaResponse,
     DatasLetivasResponse,
@@ -107,6 +113,40 @@ async def datas_letivas(
     return service.datas_letivas(str(calendario_id), inicio, fim)
 
 
+<<<<<<< HEAD
+=======
+@router.get("/calendarios-academicos/{calendario_id}/disciplinas", response_model=List[DisciplinaDoCalendario],
+            dependencies=[Depends(require_role(_LEITURA))])
+async def disciplinas_do_calendario(
+    calendario_id: uuid.UUID,
+    service: CargaHorariaService = Depends(get_carga_horaria_service),
+):
+    """Disciplinas dos cursos que seguem este calendário, para escolher as datas de cada uma."""
+    return service.disciplinas_do_calendario(str(calendario_id))
+
+
+@router.get("/cursos/{curso_id}/calendarios-modulos", response_model=ModulosCalendarioResponse,
+            dependencies=[Depends(require_role(_LEITURA))])
+async def calendarios_dos_modulos(
+    curso_id: uuid.UUID, service: CargaHorariaService = Depends(get_carga_horaria_service),
+):
+    """Calendário próprio de cada módulo do curso (vazio = segue o calendário do curso)."""
+    return service.modulos_do_curso(str(curso_id))
+
+
+@router.put("/cursos/{curso_id}/calendarios-modulos", response_model=ModulosCalendarioResponse,
+            dependencies=[Depends(require_role(_ADMIN))])
+async def salvar_calendarios_dos_modulos(
+    curso_id: uuid.UUID,
+    dados: ModulosCalendario,
+    current_user: UserResponse = Depends(get_current_user),
+    ip: Optional[str] = Depends(get_client_ip),
+    service: CargaHorariaService = Depends(get_carga_horaria_service),
+):
+    return service.salvar_modulos_do_curso(current_user, str(curso_id), dados, ip)
+
+
+>>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
 @router.get("/calendarios-academicos/{calendario_id}/turmas-afetadas",
             dependencies=[Depends(require_role(_ADMIN))])
 async def turmas_afetadas(

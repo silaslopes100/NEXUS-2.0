@@ -7,3 +7,9 @@ relatorios/
 *.log
 # Logos e ícones gravados localmente pela instalação em desenvolvimento (em produção vão para o Blob).
 uploads/instalacao/
+<<<<<<< HEAD
+=======
+
+# Uploads locais (fotos, materiais, marca): em producao vao para o Blob. Nunca versionar dados de usuarios.
+uploads/
+>>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8

@@ -69,6 +69,31 @@ def test_cronograma_paralelo_quatro_sabados_duas_disciplinas():
     assert res.alertas == []
 
 
+<<<<<<< HEAD
+=======
+def test_datas_escolhidas_a_mao_substituem_a_distribuicao_so_daquela_disciplina():
+    datas = datas_letivas(date(2026, 2, 1), date(2026, 2, 28), [SABADO])  # 7, 14, 21, 28
+    manuais = {"d1": [date(2026, 2, 14), date(2026, 2, 28)]}
+    res = gerar_cronograma(_disciplinas(2), datas, RegrasCalendario(), manuais)
+    por = {d: [(a.numero, a.data.day, a.horas) for a in res.aulas if a.disciplina_id == d] for d in ("d1", "d2")}
+    assert por["d1"] == [(1, 14, 20), (2, 28, 20)]  # escolhidas à mão
+    assert por["d2"] == [(1, 7, 20), (2, 21, 20)]  # só as datas que sobraram
+    assert gerar_cronograma(_disciplinas(2), datas, RegrasCalendario(), {}).aulas == \
+        gerar_cronograma(_disciplinas(2), datas, RegrasCalendario()).aulas
+
+
+def test_periodo_da_disciplina_vira_as_datas_letivas_dele_e_respeita_o_limite_de_aulas():
+    from app.modules.carga_horaria.service import datas_por_periodo
+
+    cal = {"data_inicio": date(2026, 2, 1), "data_fim": date(2026, 2, 28), "dias_semana": [SABADO],
+           "periodos_disciplinas": {"d1": {"inicio": "2026-02-10", "fim": "2026-02-28"}, "d2": {"inicio": "2026-02-01", "fim": "2026-02-28"}}}
+    res = datas_por_periodo(cal, date(2026, 2, 1), date(2026, 2, 28), {"d2": 2})
+    assert [d.day for d in res["d1"]] == [14, 21, 28]
+    assert [d.day for d in res["d2"]] == [7, 14]  # cortado em 2 aulas
+    assert datas_por_periodo(cal, date(2026, 3, 1), date(2026, 3, 31), {}) == {}  # turma fora do período
+
+
+>>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
 def test_cronograma_sequencial_usa_blocos():
     datas = datas_letivas(date(2026, 2, 1), date(2026, 2, 28), [SABADO])
     res = gerar_cronograma(_disciplinas(2), datas, RegrasCalendario(organizacao_disciplinas_mes="sequencial"))
