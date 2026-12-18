@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { ChevronLeft, ChevronRight, Download, ExternalLink, FileText, X } from 'lucide-react';
 import { urlArquivo } from '@/lib/uploadDireto';
 import {
@@ -39,7 +40,7 @@ export const Lightbox: React.FC<{ fotos: ArquivoEstagio[]; inicial: number; onFe
     return () => window.removeEventListener('keydown', tecla);
   }, [onFechar, total]);
   const foto = fotos[i];
-  return (
+  return createPortal(
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/90 p-4" onClick={onFechar} role="dialog" aria-modal="true">
       <button type="button" aria-label="Fechar" onClick={onFechar} className="absolute right-4 top-4 rounded-full bg-white/10 p-2 text-white hover:bg-white/20">
         <X size={20} />
@@ -63,7 +64,8 @@ export const Lightbox: React.FC<{ fotos: ArquivoEstagio[]; inicial: number; onFe
           <ChevronRight size={24} />
         </button>
       )}
-    </div>
+    </div>,
+    document.body
   );
 };
 

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Ban, CheckCircle2, Loader2, MapPin, Wallet, X } from 'lucide-react';
 import { financeiroApi } from '@/features/financeiro/api';
 import { CobrancaPedido } from '@/features/financeiro/components/CobrancaPedido';
@@ -84,7 +85,8 @@ export const PedidoDetalheDrawer: React.FC<Props> = ({ pedidoId, podeAlterarStat
     : [];
   const end = pedido?.endereco;
 
-  return (
+  // Portal: dentro de um pai com backdrop-filter (.glass), o `fixed` ficaria preso ao pai.
+  return createPortal(
     <div className="fixed inset-0 z-50 flex justify-end bg-black/60" onClick={onClose}>
       <aside onClick={(e) => e.stopPropagation()} className="h-full w-full max-w-xl overflow-y-auto border-l border-slate-800 bg-slate-900 p-6 shadow-2xl">
         <div className="mb-5 flex items-start justify-between">
@@ -247,6 +249,7 @@ export const PedidoDetalheDrawer: React.FC<Props> = ({ pedidoId, podeAlterarStat
           </div>
         )}
       </aside>
-    </div>
+    </div>,
+    document.body,
   );
 };

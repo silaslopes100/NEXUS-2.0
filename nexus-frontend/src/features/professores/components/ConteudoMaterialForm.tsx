@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Loader2, Save, X } from 'lucide-react';
 import { apiErrorMessage, professoresApi } from '@/features/professores/api';
 import { ProfessorConteudoItem, ProfessorMaterialResumo } from '@/types/professor';
@@ -105,7 +106,7 @@ export const ConteudoMaterialForm: React.FC<ConteudoMaterialFormProps> = ({
     }
   };
 
-  return (
+  return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
       <section
         role="dialog"
@@ -294,6 +295,7 @@ export const ConteudoMaterialForm: React.FC<ConteudoMaterialFormProps> = ({
           </footer>
         </form>
       </section>
-    </div>
+    </div>,
+    document.body
   );
 };
