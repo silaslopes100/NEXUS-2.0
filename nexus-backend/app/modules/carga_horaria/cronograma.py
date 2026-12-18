@@ -149,12 +149,8 @@ def horas_das_aulas(carga: float, n_aulas: int, regras: RegrasCalendario) -> Lis
 
 
 def gerar_cronograma(
-<<<<<<< HEAD
-    disciplinas: Sequence[DisciplinaPlano], datas: Sequence[date], regras: RegrasCalendario
-=======
     disciplinas: Sequence[DisciplinaPlano], datas: Sequence[date], regras: RegrasCalendario,
     manuais: Optional[Dict[str, Sequence[date]]] = None,
->>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
 ) -> ResultadoCronograma:
     """Distribui as disciplinas do curso nas datas letivas da turma.
 
@@ -163,8 +159,6 @@ def gerar_cronograma(
       com `quinta_semana=aula_extra`, as 5ªs ocorrências do mês viram aulas a mais.
     - Modo `disciplina`: a disciplina segue nos meses seguintes até `qtd_aulas_prevista`.
     """
-<<<<<<< HEAD
-=======
     # Disciplina com datas escolhidas à mão usa só elas; as demais dividem as datas que sobram.
     manuais = {k: sorted(set(v)) for k, v in (manuais or {}).items() if v}
     fixas = [d for d in disciplinas if d.id in manuais]
@@ -180,7 +174,6 @@ def gerar_cronograma(
             )
         return resultado
 
->>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
     resultado = ResultadoCronograma()
     meses = agrupar_por_mes(datas)
     resultado.capacidade = capacidade(len(disciplinas), len(meses), regras)

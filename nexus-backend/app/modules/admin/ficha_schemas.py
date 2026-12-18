@@ -2,10 +2,7 @@
 from __future__ import annotations
 
 import re
-<<<<<<< HEAD
-=======
 import uuid
->>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
 from datetime import date, datetime
 from typing import Any, Dict, List, Literal, Optional
 
@@ -271,8 +268,6 @@ class HistoricoResponse(BaseModel):
     limit: int
     offset: int
     items: List[HistoricoItem]
-<<<<<<< HEAD
-=======
 
 
 class PapelEntrada(BaseModel):
@@ -310,4 +305,3 @@ class PapelResponse(BaseModel):
 
 class PapeisResponse(BaseModel):
     papeis: List[PapelResponse] = Field(default_factory=list)
->>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8

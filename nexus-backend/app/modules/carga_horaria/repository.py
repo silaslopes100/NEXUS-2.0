@@ -15,11 +15,7 @@ from app.modules.carga_horaria.schemas import TIPOS_QUE_ABATEM
 
 _CAMPOS_CALENDARIO = (
     "nome", "descricao", "data_inicio", "data_fim", "dias_semana", "meses_recesso",
-<<<<<<< HEAD
-    "feriados", "datas_excluidas", "datas_extras", "regras", "ativo",
-=======
     "feriados", "datas_excluidas", "datas_extras", "periodos_disciplinas", "regras", "ativo",
->>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
 )
 
 
@@ -43,13 +39,10 @@ class CargaHorariaRepositoryInterface(Protocol):
     def criar_calendario(self, dados: Dict[str, Any]) -> str: ...
     def atualizar_calendario(self, calendario_id: str, dados: Dict[str, Any]) -> None: ...
     def contar_cursos_do_calendario(self, calendario_id: str) -> int: ...
-<<<<<<< HEAD
-=======
     def disciplinas_do_calendario(self, calendario_id: str) -> List[Dict[str, Any]]: ...
     def calendarios_dos_modulos(self, curso_id: str) -> Dict[int, str]: ...
     def salvar_calendarios_modulos(self, curso_id: str, mapa: Dict[int, Optional[str]]) -> None: ...
     def semestres_do_curso(self, curso_id: str) -> Optional[int]: ...
->>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
     def excluir_calendario(self, calendario_id: str) -> None: ...
 
     # Turma
@@ -59,12 +52,8 @@ class CargaHorariaRepositoryInterface(Protocol):
     def disciplinas_do_curso(self, curso_id: str) -> List[Dict[str, Any]]: ...
     def listar_aulas_previstas(self, turma_id: str) -> List[Dict[str, Any]]: ...
     def obter_aula_prevista(self, aula_prevista_id: str) -> Optional[Dict[str, Any]]: ...
-<<<<<<< HEAD
-    def substituir_pendentes(self, turma_id: str, novas: Sequence[AulaPlanejada]) -> None: ...
-=======
     def substituir_pendentes(self, turma_id: str, novas: Sequence[AulaPlanejada],
                              disciplina_ids: Optional[Sequence[str]] = None) -> None: ...
->>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
     def listar_atas_turma(self, turma_id: str) -> List[Dict[str, Any]]: ...
     def listar_presencas_turma(self, turma_id: str) -> List[Dict[str, Any]]: ...
     def alunos_turma(self, turma_id: str) -> List[Dict[str, Any]]: ...
@@ -79,16 +68,10 @@ class CargaHorariaRepositoryInterface(Protocol):
 
 _SELECT_CALENDARIO = """
     SELECT c.id::text AS id, c.nome, c.descricao, c.data_inicio, c.data_fim, c.dias_semana,
-<<<<<<< HEAD
-           c.meses_recesso, c.feriados, c.datas_excluidas, c.datas_extras, c.regras, c.ativo,
-           c.criado_em, c.atualizado_em,
-           (SELECT COUNT(*) FROM cursos cu WHERE cu.calendario_id = c.id) AS total_cursos
-=======
            c.meses_recesso, c.feriados, c.datas_excluidas, c.datas_extras, c.periodos_disciplinas, c.regras, c.ativo,
            c.criado_em, c.atualizado_em,
            (SELECT COUNT(DISTINCT x.curso_id) FROM (SELECT id AS curso_id FROM cursos WHERE calendario_id = c.id
                    UNION SELECT curso_id FROM curso_modulos WHERE calendario_id = c.id) x) AS total_cursos
->>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
       FROM calendarios_academicos c
 """
 
@@ -126,11 +109,7 @@ class PostgresCargaHorariaRepository:
     @staticmethod
     def _valores(dados: Dict[str, Any]) -> List[Any]:
         return [
-<<<<<<< HEAD
-            Json(dados[c]) if c in ("feriados", "regras") else dados[c]
-=======
             Json(dados[c]) if c in ("feriados", "regras", "periodos_disciplinas") else dados[c]
->>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
             for c in _CAMPOS_CALENDARIO
         ]
 
@@ -155,11 +134,6 @@ class PostgresCargaHorariaRepository:
 
     def contar_cursos_do_calendario(self, calendario_id: str) -> int:
         with get_db_cursor() as cur:
-<<<<<<< HEAD
-            cur.execute("SELECT COUNT(*) AS n FROM cursos WHERE calendario_id = %s", (str(calendario_id),))
-            return int(cur.fetchone()["n"])
-
-=======
             cur.execute(
                 "SELECT COUNT(DISTINCT x.curso_id) AS n FROM (SELECT id AS curso_id FROM cursos WHERE calendario_id = %s "
                 "UNION SELECT curso_id FROM curso_modulos WHERE calendario_id = %s) x",
@@ -202,7 +176,6 @@ class PostgresCargaHorariaRepository:
             row = cur.fetchone()
             return int(row["semestres"]) if row and row["semestres"] else None
 
->>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
     def excluir_calendario(self, calendario_id: str) -> None:
         with get_db_cursor() as cur:
             cur.execute("DELETE FROM calendarios_academicos WHERE id = %s", (str(calendario_id),))
@@ -215,12 +188,8 @@ class PostgresCargaHorariaRepository:
                 """
                 SELECT t.id::text AS id, t.nome, t.curso_id::text AS curso_id, t.polo_id::text AS polo_id,
                        t.escola_id::text AS escola_id, t.data_inicio, t.data_fim, t.concluida_em,
-<<<<<<< HEAD
-                       t.cancelada_em, t.modalidade, cu.calendario_id::text AS calendario_id
-=======
                        t.cancelada_em, t.modalidade, t.modulo_atual,
                        public.calendario_do_modulo(t.curso_id, t.modulo_atual)::text AS calendario_id
->>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
                   FROM turmas t
                   LEFT JOIN cursos cu ON cu.id = t.curso_id
                  WHERE t.id = %s
@@ -261,34 +230,22 @@ class PostgresCargaHorariaRepository:
             row = cur.fetchone()
             return _com_status(row) if row else None
 
-<<<<<<< HEAD
-    def substituir_pendentes(self, turma_id: str, novas: Sequence[AulaPlanejada]) -> None:
-        """Remove as aulas pendentes (sem ata que as cumpra) e grava as novas, numa transação."""
-=======
     def substituir_pendentes(self, turma_id: str, novas: Sequence[AulaPlanejada],
                              disciplina_ids: Optional[Sequence[str]] = None) -> None:
         """Remove as aulas pendentes (sem ata que as cumpra) e grava as novas, numa transação.
         Com `disciplina_ids`, só as pendentes dessas disciplinas saem (as de outros módulos ficam)."""
->>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
         with get_db_cursor() as cur:
             cur.execute(
                 """
                 DELETE FROM aulas_previstas ap
                  WHERE ap.turma_id = %s
-<<<<<<< HEAD
-=======
                    AND (%s::uuid[] IS NULL OR ap.disciplina_id = ANY(%s::uuid[]))
->>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
                    AND NOT EXISTS (
                        SELECT 1 FROM aulas_ministradas ata
                         WHERE ata.aula_prevista_id = ap.id AND ata.tipo IN ('prevista', 'reposicao'))
                 """,
-<<<<<<< HEAD
-                (str(turma_id),),
-=======
                 (str(turma_id), list(disciplina_ids) if disciplina_ids is not None else None,
                  list(disciplina_ids) if disciplina_ids is not None else None),
->>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
             )
             for a in novas:
                 cur.execute(
@@ -392,27 +349,16 @@ class PostgresCargaHorariaRepository:
 
     # ---------- Vigência e turmas EAD ----------
 
-<<<<<<< HEAD
-    def vigencia_do_curso(self, curso_id: str) -> Optional[Dict[str, Any]]:
-=======
     def vigencia_do_curso(self, curso_id: str, modulo: int = 1) -> Optional[Dict[str, Any]]:
         """Vigência do calendário do módulo (ou do curso, se o módulo não tem o seu)."""
->>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
         with get_db_cursor() as cur:
             cur.execute(
                 """
                 SELECT ca.id::text AS calendario_id, ca.nome, ca.data_inicio, ca.data_fim, c.nome AS curso_nome
-<<<<<<< HEAD
-                  FROM cursos c JOIN calendarios_academicos ca ON ca.id = c.calendario_id
-                 WHERE c.id = %s
-                """,
-                (str(curso_id),),
-=======
                   FROM cursos c JOIN calendarios_academicos ca ON ca.id = public.calendario_do_modulo(c.id, %s)
                  WHERE c.id = %s
                 """,
                 (modulo, str(curso_id)),
->>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
             )
             return _limpar(cur.fetchone())
 
@@ -429,11 +375,7 @@ class PostgresCargaHorariaRepository:
                            ca.data_inicio, ca.data_fim
                       FROM turmas t
                       JOIN cursos c ON c.id = t.curso_id
-<<<<<<< HEAD
-                      JOIN calendarios_academicos ca ON ca.id = c.calendario_id
-=======
                       JOIN calendarios_academicos ca ON ca.id = public.calendario_do_modulo(t.curso_id, t.modulo_atual)
->>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
                      WHERE {filtro} AND t.concluida_em IS NULL AND t.cancelada_em IS NULL
                        AND (t.data_inicio IS DISTINCT FROM ca.data_inicio OR t.data_fim IS DISTINCT FROM ca.data_fim)
                      FOR UPDATE OF t
@@ -453,14 +395,9 @@ class PostgresCargaHorariaRepository:
         with get_db_cursor() as cur:
             cur.execute(
                 """
-<<<<<<< HEAD
-                SELECT COUNT(*) AS total FROM turmas t JOIN cursos c ON c.id = t.curso_id
-                 WHERE c.calendario_id = %s AND t.concluida_em IS NULL AND t.cancelada_em IS NULL
-=======
                 SELECT COUNT(*) AS total FROM turmas t
                  WHERE public.calendario_do_modulo(t.curso_id, t.modulo_atual) = %s
                    AND t.concluida_em IS NULL AND t.cancelada_em IS NULL
->>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
                 """,
                 (str(calendario_id),),
             )
@@ -528,10 +465,7 @@ class InMemoryCargaHorariaRepository:
     def __init__(self, aulas_repo: Any = None) -> None:
         self.calendarios: Dict[str, Dict[str, Any]] = {}
         self.cursos: Dict[str, Dict[str, Any]] = {}  # id -> {calendario_id}
-<<<<<<< HEAD
-=======
         self.modulos: Dict[str, Dict[int, str]] = {}  # curso_id -> {modulo: calendario_id}
->>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
         self.turmas: Dict[str, Dict[str, Any]] = {}
         self.disciplinas: Dict[str, Dict[str, Any]] = {}  # id -> {nome, carga_horaria, qtd_aulas_prevista, curso_id}
         self.aulas_previstas: Dict[str, Dict[str, Any]] = {}
@@ -542,11 +476,7 @@ class InMemoryCargaHorariaRepository:
     # ---------- Calendários ----------
 
     def _calendario(self, cal: Dict[str, Any]) -> Dict[str, Any]:
-<<<<<<< HEAD
-        total = sum(1 for c in self.cursos.values() if c.get("calendario_id") == cal["id"])
-=======
         total = len(self._cursos_do_calendario(cal["id"]))
->>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
         return {**cal, "total_cursos": total}
 
     def listar_calendarios(self) -> List[Dict[str, Any]]:
@@ -564,10 +494,6 @@ class InMemoryCargaHorariaRepository:
     def atualizar_calendario(self, calendario_id: str, dados: Dict[str, Any]) -> None:
         self.calendarios[str(calendario_id)].update(dados)
 
-<<<<<<< HEAD
-    def contar_cursos_do_calendario(self, calendario_id: str) -> int:
-        return sum(1 for c in self.cursos.values() if c.get("calendario_id") == str(calendario_id))
-=======
     def _cursos_do_calendario(self, calendario_id: str) -> set:
         return {k for k, c in self.cursos.items() if c.get("calendario_id") == str(calendario_id)} | {
             k for k, mapa in self.modulos.items() if str(calendario_id) in mapa.values()}
@@ -589,7 +515,6 @@ class InMemoryCargaHorariaRepository:
                  "carga_horaria": v.get("carga_horaria") or 0, "modulo": max(int(v.get("semestre") or 1), 1)}
                 for k, v in self.disciplinas.items()
                 if self._calendario_do_modulo(v.get("curso_id"), max(int(v.get("semestre") or 1), 1)) == str(calendario_id)]
->>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
 
     def excluir_calendario(self, calendario_id: str) -> None:
         self.calendarios.pop(str(calendario_id), None)
@@ -600,11 +525,7 @@ class InMemoryCargaHorariaRepository:
         turma = self.turmas.get(str(turma_id))
         if not turma:
             return None
-<<<<<<< HEAD
-        cal_id = (self.cursos.get(str(turma.get("curso_id"))) or {}).get("calendario_id")
-=======
         cal_id = self._calendario_do_modulo(turma.get("curso_id"), int(turma.get("modulo_atual") or 1))
->>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
         return {**turma, "calendario_id": cal_id, "calendario": self.obter_calendario(cal_id) if cal_id else None}
 
     def disciplinas_do_curso(self, curso_id: str) -> List[Dict[str, Any]]:
@@ -633,15 +554,10 @@ class InMemoryCargaHorariaRepository:
         ap = self.aulas_previstas.get(str(aula_prevista_id))
         return self._montar_prevista(ap) if ap else None
 
-<<<<<<< HEAD
-    def substituir_pendentes(self, turma_id: str, novas: Sequence[AulaPlanejada]) -> None:
-        for ap_id in [k for k, a in self.aulas_previstas.items() if a["turma_id"] == str(turma_id)]:
-=======
     def substituir_pendentes(self, turma_id: str, novas: Sequence[AulaPlanejada],
                              disciplina_ids: Optional[Sequence[str]] = None) -> None:
         for ap_id in [k for k, a in self.aulas_previstas.items() if a["turma_id"] == str(turma_id)
                       and (disciplina_ids is None or a["disciplina_id"] in {str(x) for x in disciplina_ids})]:
->>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
             if self._montar_prevista(self.aulas_previstas[ap_id])["status"] == "pendente":
                 del self.aulas_previstas[ap_id]
         for a in novas:
@@ -694,16 +610,11 @@ class InMemoryCargaHorariaRepository:
             cal_id = (_cursos_db.get(str(curso_id)) or {}).get("calendario_id")
         return str(cal_id) if cal_id else None
 
-<<<<<<< HEAD
-    def vigencia_do_curso(self, curso_id: str) -> Optional[Dict[str, Any]]:
-        cal_id = self._calendario_do_curso(curso_id)
-=======
     def _calendario_do_modulo(self, curso_id: Any, modulo: int) -> Optional[str]:
         return self.modulos.get(str(curso_id), {}).get(modulo) or self._calendario_do_curso(str(curso_id))
 
     def vigencia_do_curso(self, curso_id: str, modulo: int = 1) -> Optional[Dict[str, Any]]:
         cal_id = self._calendario_do_modulo(curso_id, modulo)
->>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
         cal = self.calendarios.get(cal_id) if cal_id else None
         if not cal:
             return None
@@ -723,11 +634,7 @@ class InMemoryCargaHorariaRepository:
                     continue
                 if curso_id and str(cid) != str(curso_id):
                     continue
-<<<<<<< HEAD
-                vig = self.vigencia_do_curso(str(cid))
-=======
                 vig = self.vigencia_do_curso(str(cid), int(t.get("modulo_atual") or 1))
->>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
                 if not vig or (calendario_id and vig["calendario_id"] != str(calendario_id)):
                     continue
                 if (t.get("data_inicio"), t.get("data_fim")) != (vig["data_inicio"], vig["data_fim"]):
@@ -742,12 +649,8 @@ class InMemoryCargaHorariaRepository:
 
         ids = {t["id"]: t for loja in (self.turmas, turmas_module._turmas_db) for t in loja.values()}
         return sum(1 for t in ids.values() if t.get("curso_id") and not t.get("concluida_em")
-<<<<<<< HEAD
-                   and not t.get("cancelada_em") and self._calendario_do_curso(t["curso_id"]) == str(calendario_id))
-=======
                    and not t.get("cancelada_em")
                    and self._calendario_do_modulo(t["curso_id"], int(t.get("modulo_atual") or 1)) == str(calendario_id))
->>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
 
     def turmas_ead_do_aluno(self, aluno_id: str) -> List[Dict[str, Any]]:
         saida = []

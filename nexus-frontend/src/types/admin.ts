@@ -91,8 +91,6 @@ export interface ProfessorVinculoFicha {
   chave_pix?: string | null;
   status?: string | null;
   tipo?: 'polo' | 'ead';
-<<<<<<< HEAD
-=======
   polo_id?: string | null;
   escola_id?: string | null;
   polo_nome?: string | null;
@@ -143,42 +141,8 @@ export interface PapelUsuario {
 
 export interface PapelEntrada {
   perfil_nome: string;
->>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
   polo_id?: string | null;
   escola_id?: string | null;
-  polo_nome?: string | null;
-  escola_nome?: string | null;
-  vinculos: VinculoDocenteItem[];
-}
-
-export interface DadosCadastraisFicha {
-  data_nascimento?: string | null;
-  rg?: string | null;
-  rg_orgao_emissor?: string | null;
-  rg_uf?: string | null;
-  sexo?: string | null;
-  estado_civil?: string | null;
-  naturalidade_cidade?: string | null;
-  naturalidade_uf?: string | null;
-  nacionalidade?: string | null;
-  cep?: string | null;
-  logradouro?: string | null;
-  numero?: string | null;
-  complemento?: string | null;
-  bairro?: string | null;
-  cidade?: string | null;
-  uf?: string | null;
-  /** ISO 3166-1 alfa-2; BR quando ausente. */
-  pais?: string | null;
-  doc_internacional_tipo?: TipoDocInternacional | null;
-  doc_internacional_numero?: string | null;
-  doc_internacional_pais?: string | null;
-  contato_emergencia_nome?: string | null;
-  contato_emergencia_parentesco?: string | null;
-  contato_emergencia_telefone?: string | null;
-  inativado_em?: string | null;
-  inativado_por_nome?: string | null;
-  motivo_inativacao?: string | null;
 }
 
 export interface UsuarioFicha extends UsuarioAdmin {

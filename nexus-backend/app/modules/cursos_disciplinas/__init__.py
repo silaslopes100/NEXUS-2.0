@@ -526,12 +526,8 @@ async def update_curso(curso_id: uuid.UUID, dados: CursoUpdateSchema):
                     """
                     WITH alvo AS (
                         SELECT t.id, t.data_inicio AS inicio_antes, t.data_fim AS fim_antes, ca.data_inicio, ca.data_fim
-<<<<<<< HEAD
-                          FROM turmas t JOIN calendarios_academicos ca ON ca.id = %s
-=======
                           FROM turmas t
                           JOIN calendarios_academicos ca ON ca.id = public.calendario_do_modulo(t.curso_id, t.modulo_atual)
->>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
                          WHERE t.curso_id = %s AND t.concluida_em IS NULL AND t.cancelada_em IS NULL
                            AND (t.data_inicio IS DISTINCT FROM ca.data_inicio OR t.data_fim IS DISTINCT FROM ca.data_fim)
                     ), alteradas AS (
@@ -546,11 +542,7 @@ async def update_curso(curso_id: uuid.UUID, dados: CursoUpdateSchema):
                            now(), now()
                       FROM alteradas a
                     """,
-<<<<<<< HEAD
-                    (_calendario_str(dados.calendario_id), uid),
-=======
                     (uid,),
->>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
                 )
     except ForeignKeyViolation as exc:
         raise _calendario_inexistente() from exc

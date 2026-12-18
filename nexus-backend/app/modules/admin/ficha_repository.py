@@ -47,8 +47,6 @@ def _limpar(row: Any) -> Dict[str, Any]:
 
 
 class PostgresFichaMixin:
-<<<<<<< HEAD
-=======
     def list_papeis(self, user_id: str) -> List[Dict[str, Any]]:
         """Papéis do usuário em usuario_perfis (o principal primeiro)."""
         with get_db_cursor() as cur:
@@ -77,7 +75,6 @@ class PostgresFichaMixin:
                      str(actor_id) if actor_id else None),
                 )
 
->>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
     def nomes_unidade(self, polo_id: Optional[str], escola_id: Optional[str]) -> Dict[str, Optional[str]]:
         with get_db_cursor() as cur:
             cur.execute(
@@ -382,8 +379,6 @@ class PostgresFichaMixin:
 class InMemoryFichaMixin:
     """Paridade em memória. As tabelas extras ficam em `self.tabelas[nome]` (listas de dicts)."""
 
-<<<<<<< HEAD
-=======
     def list_papeis(self, user_id: str) -> List[Dict[str, Any]]:
         """Principal (do perfil do usuário) + papéis manuais; sem gatilhos, o legado derivado não é simulado."""
         u = self.usuarios.get(str(user_id)) or {}
@@ -407,7 +402,6 @@ class InMemoryFichaMixin:
                            "polo_id": p.get("polo_id"), "escola_id": p.get("escola_id"), "principal": False,
                            "origem": "manual"})
 
->>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
     def _tab(self, nome: str) -> List[Dict[str, Any]]:
         atributo = getattr(self, nome, None)
         if isinstance(atributo, list):

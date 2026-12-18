@@ -14,12 +14,9 @@ from app.modules.carga_horaria.schemas import (
     AndamentoResponse,
     CalendarioResponse,
     CalendarioWrite,
-<<<<<<< HEAD
-=======
     DisciplinaDoCalendario,
     ModulosCalendario,
     ModulosCalendarioResponse,
->>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
     ConclusaoResponse,
     CronogramaResponse,
     DatasLetivasResponse,
@@ -113,8 +110,6 @@ async def datas_letivas(
     return service.datas_letivas(str(calendario_id), inicio, fim)
 
 
-<<<<<<< HEAD
-=======
 @router.get("/calendarios-academicos/{calendario_id}/disciplinas", response_model=List[DisciplinaDoCalendario],
             dependencies=[Depends(require_role(_LEITURA))])
 async def disciplinas_do_calendario(
@@ -146,7 +141,6 @@ async def salvar_calendarios_dos_modulos(
     return service.salvar_modulos_do_curso(current_user, str(curso_id), dados, ip)
 
 
->>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
 @router.get("/calendarios-academicos/{calendario_id}/turmas-afetadas",
             dependencies=[Depends(require_role(_ADMIN))])
 async def turmas_afetadas(

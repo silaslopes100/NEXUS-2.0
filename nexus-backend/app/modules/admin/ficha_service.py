@@ -11,10 +11,7 @@ from typing import Any, Dict, List, Optional, Sequence
 from fastapi import HTTPException, status
 
 from app.core.documentos import cpf_valido
-<<<<<<< HEAD
-=======
 from app.modules.auth.roles import PERFIS_COMBINAVEIS, PERFIS_EXCLUSIVOS, nomes_equivalentes, perfil_canonico
->>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
 from app.modules.admin.ficha_schemas import (
     AbaHistorico,
     AcessoUpdate,
@@ -25,13 +22,10 @@ from app.modules.admin.ficha_schemas import (
     HistoricoResponse,
     IdentificacaoUpdate,
     InativarRequest,
-<<<<<<< HEAD
-=======
     PapeisResponse,
     PapeisUpdate,
     PapelEntrada,
     PapelResponse,
->>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
     PodeExcluirResponse,
     VinculoAlunoUpdate,
     VinculoProfessorUpdate,
@@ -217,8 +211,6 @@ class FichaServiceMixin:
             client_ip=client_ip,
         )
 
-<<<<<<< HEAD
-=======
     # ---------- Papéis (perfis acumulados) ----------
 
     def listar_papeis(self, user_id: str) -> PapeisResponse:
@@ -297,7 +289,6 @@ class FichaServiceMixin:
             )
         return self.listar_papeis(user_id)
 
->>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
     def atualizar_vinculo_aluno(
         self, user_id: str, dados: VinculoAlunoUpdate, actor_user_id: Optional[str], client_ip: Optional[str]
     ) -> UsuarioAdminResponse:

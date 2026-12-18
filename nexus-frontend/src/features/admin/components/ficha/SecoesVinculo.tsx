@@ -7,11 +7,7 @@ import { adminApi } from '@/features/admin/api';
 import { PERMISSOES_LABELS } from '@/features/admin/components/UsuarioFormModal';
 import { polosEscolasApi } from '@/features/polos_escolas/api';
 import { tipoLabel, TipoTransferencia } from '@/features/transferencias/api';
-<<<<<<< HEAD
-import { EscolaExtra, ResumoMetricasUsuario, UsuarioFicha } from '@/types/admin';
-=======
 import { EscolaExtra, PapelUsuario, ResumoMetricasUsuario, UsuarioFicha } from '@/types/admin';
->>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
 import { EscolasExtrasPicker } from '@/features/admin/components/EscolasExtrasPicker';
 import { Campo, DadoItem, MetricaCard, SecaoEditavel } from './SecaoEditavel';
 import { MODALIDADE, fmtBRL, fmtNum, formatarData, inputCls, ouNull, rotuloStatus, statusBadge, vazio } from './fichaUtils';
@@ -42,16 +38,10 @@ function usePolosEscolas(ativo: boolean, poloId: string) {
   return { polos, escolas };
 }
 
-<<<<<<< HEAD
-const SelectsUnidade: React.FC<{
-  poloId: string; escolaId: string; onChange: (polo: string, escola: string) => void; ativo: boolean;
-}> = ({ poloId, escolaId, onChange, ativo }) => {
-=======
 export const SelectsUnidade: React.FC<{
   poloId: string; escolaId: string; onChange: (polo: string, escola: string) => void; ativo: boolean;
   semEscola?: boolean;
 }> = ({ poloId, escolaId, onChange, ativo, semEscola }) => {
->>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
   const { polos, escolas } = usePolosEscolas(ativo, poloId);
   return (
     <>
@@ -61,20 +51,12 @@ export const SelectsUnidade: React.FC<{
           {polos.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}
         </select>
       </Campo>
-<<<<<<< HEAD
-      <Campo label="Escola">
-=======
       {!semEscola && <Campo label="Escola">
->>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
         <select className={inputCls} value={escolaId} disabled={!poloId} onChange={(e) => onChange(poloId, e.target.value)}>
           <option value="">Sem escola</option>
           {escolas.map((e) => <option key={e.id} value={e.id}>{e.nome}</option>)}
         </select>
-<<<<<<< HEAD
-      </Campo>
-=======
       </Campo>}
->>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
     </>
   );
 };
@@ -186,8 +168,6 @@ const SecaoAcesso: React.FC<{ ficha: UsuarioFicha; aoSalvar: (m: string) => void
   );
 };
 
-<<<<<<< HEAD
-=======
 // ---------- Papéis (multiperfil) ----------
 
 const PAPEIS_ADICIONAIS = ['admin', 'polo', 'escola'] as const;
@@ -288,7 +268,6 @@ const SecaoPapeis: React.FC<{ ficha: UsuarioFicha; aoSalvar: (m: string) => void
   );
 };
 
->>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
 // ---------- Vínculo de aluno ----------
 
 const SecaoAluno: React.FC<{
@@ -544,10 +523,7 @@ export const SecoesVinculo: React.FC<{
 }> = ({ ficha, resumo, aoSalvar, aoSolicitarTransferencia }) => (
   <>
     <SecaoAcesso ficha={ficha} aoSalvar={aoSalvar} />
-<<<<<<< HEAD
-=======
     <SecaoPapeis ficha={ficha} aoSalvar={aoSalvar} />
->>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
     {ficha.aluno && (
       <SecaoAluno ficha={ficha} resumo={resumo} aoSalvar={aoSalvar} aoSolicitarTransferencia={aoSolicitarTransferencia} />
     )}

@@ -15,11 +15,8 @@ from app.modules.admin.ficha_schemas import (
     HistoricoResponse,
     IdentificacaoUpdate,
     InativarRequest,
-<<<<<<< HEAD
-=======
     PapeisResponse,
     PapeisUpdate,
->>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
     PodeExcluirResponse,
     VinculoAlunoUpdate,
     VinculoProfessorUpdate,
@@ -92,8 +89,6 @@ async def atualizar_acesso(
     return service.atualizar_acesso(usuario_id, dados, admin.id, ip)
 
 
-<<<<<<< HEAD
-=======
 @router.get("/papeis", response_model=PapeisResponse, summary="Perfis que o usuário acumula (principal, derivados e manuais)")
 async def listar_papeis(
     usuario_id: str,
@@ -114,7 +109,6 @@ async def atualizar_papeis(
     return service.atualizar_papeis(usuario_id, dados, admin.id, ip)
 
 
->>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
 @router.put("/vinculo-aluno", response_model=UsuarioAdminResponse,
             summary="Matrícula e nascimento do aluno (polo/escola: via transferência)")
 async def atualizar_vinculo_aluno(

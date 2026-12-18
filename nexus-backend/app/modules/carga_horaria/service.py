@@ -26,10 +26,7 @@ from app.modules.carga_horaria.schemas import (
     CronogramaResponse,
     DatasLetivasResponse,
     DisciplinaCronograma,
-<<<<<<< HEAD
-=======
     DisciplinaDoCalendario,
->>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
     FrequenciaResponse,
     HistoricoAluno,
     HistoricoDisciplina,
@@ -37,12 +34,9 @@ from app.modules.carga_horaria.schemas import (
     HistoricoResumo,
     HistoricoTurmaResponse,
     MesLetivo,
-<<<<<<< HEAD
-=======
     ModuloCalendario,
     ModulosCalendario,
     ModulosCalendarioResponse,
->>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
     PrazoDisciplinaEad,
     PrazosAlunoEad,
     PrazosEadResponse,
@@ -67,8 +61,6 @@ def datas_do_calendario(calendario: Dict[str, Any], inicio: date, fim: date) -> 
     )
 
 
-<<<<<<< HEAD
-=======
 def datas_por_periodo(
     calendario: Dict[str, Any], inicio: date, fim: date, limite_aulas: Dict[str, int],
 ) -> Dict[str, List[date]]:
@@ -88,7 +80,6 @@ def datas_por_periodo(
     return resultado
 
 
->>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
 def _planos(disciplinas: List[Dict[str, Any]]) -> List[cr.DisciplinaPlano]:
     return [
         cr.DisciplinaPlano(
@@ -99,8 +90,6 @@ def _planos(disciplinas: List[Dict[str, Any]]) -> List[cr.DisciplinaPlano]:
     ]
 
 
-<<<<<<< HEAD
-=======
 def modulo_da_disciplina(disciplina: Dict[str, Any]) -> int:
     """O módulo da disciplina é o campo semestre (vazio ou 0 contam como módulo 1)."""
     return max(int(disciplina.get("semestre") or 1), 1)
@@ -113,7 +102,6 @@ def disciplinas_do_modulo(
     return [d for d in disciplinas if modulo_da_disciplina(d) == modulo or str(d["id"]) in (com_aulas or set())]
 
 
->>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
 def chave_aula(professor_disciplina_id: Any, data_aula: Any, numero_aula: Any) -> str:
     """Liga presença e ata: mesmo vínculo docente, data e número da aula."""
     return f"{professor_disciplina_id}|{data_aula}|{numero_aula}"
@@ -138,8 +126,6 @@ class CargaHorariaService:
             raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Calendário não encontrado")
         return CalendarioResponse(**cal)
 
-<<<<<<< HEAD
-=======
     def disciplinas_do_calendario(self, calendario_id: str) -> List[DisciplinaDoCalendario]:
         self.obter_calendario(calendario_id)
         return [DisciplinaDoCalendario(**d) for d in self.repo.disciplinas_do_calendario(calendario_id)]
@@ -170,7 +156,6 @@ class CargaHorariaService:
         self.sincronizar_turmas(user, ip, curso_id=curso_id)
         return self.modulos_do_curso(curso_id)
 
->>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
     def criar_calendario(self, user: UserResponse, dados: CalendarioWrite, ip: Optional[str]) -> CalendarioResponse:
         valores = dados.model_dump(mode="json")
         valores.update(data_inicio=dados.data_inicio, data_fim=dados.data_fim,
@@ -276,12 +261,8 @@ class CargaHorariaService:
     def _montar_cronograma(self, turma: Dict[str, Any], alertas: List[str]) -> CronogramaResponse:
         previstas = self.repo.listar_aulas_previstas(turma["id"])
         disciplinas = self.repo.disciplinas_do_curso(turma["curso_id"]) if turma.get("curso_id") else []
-<<<<<<< HEAD
-        grupos: "OrderedDict[str, List[AulaPrevistaResponse]]" = OrderedDict((d["id"], []) for d in disciplinas)
-=======
         do_modulo = disciplinas_do_modulo(disciplinas, int(turma.get("modulo_atual") or 1))
         grupos: "OrderedDict[str, List[AulaPrevistaResponse]]" = OrderedDict((d["id"], []) for d in do_modulo)
->>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
         for a in previstas:
             grupos.setdefault(a["disciplina_id"], []).append(AulaPrevistaResponse(**a))
         nomes = {d["id"]: d for d in disciplinas}
@@ -311,12 +292,8 @@ class CargaHorariaService:
         exigir_turma_editavel(turma)
         calendario = self._exigir_calendario(turma)
         regras = regras_do_calendario(calendario)
-<<<<<<< HEAD
-        disciplinas = self.repo.disciplinas_do_curso(turma["curso_id"])
-=======
         modulo = int(turma.get("modulo_atual") or 1)
         disciplinas = disciplinas_do_modulo(self.repo.disciplinas_do_curso(turma["curso_id"]), modulo)
->>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
         invalidas = [d["nome"] for d in disciplinas
                      if not d.get("carga_horaria") or (regras.fonte_qtd_aulas == "disciplina"
                                                        and not d.get("qtd_aulas_prevista"))]
@@ -326,12 +303,6 @@ class CargaHorariaService:
                 detail=f"Disciplinas sem carga horária ou quantidade de aulas (RN01): {', '.join(invalidas)}",
             )
         if not disciplinas:
-<<<<<<< HEAD
-            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, detail="O curso da turma não tem disciplinas ativas.")
-
-        datas = datas_do_calendario(calendario, turma["data_inicio"], turma["data_fim"])
-        resultado = cr.gerar_cronograma(_planos(disciplinas), datas, regras)
-=======
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY,
                                 detail=f"O módulo {modulo} do curso não tem disciplinas ativas.")
 
@@ -340,18 +311,13 @@ class CargaHorariaService:
                   if regras.fonte_qtd_aulas == "disciplina" and d.get("qtd_aulas_prevista")}
         manuais = datas_por_periodo(calendario, turma["data_inicio"], turma["data_fim"], limite)
         resultado = cr.gerar_cronograma(_planos(disciplinas), datas, regras, manuais)
->>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
         if not resultado.capacidade["cabe"] and regras.capacidade_insuficiente == "bloquear":
             raise HTTPException(status.HTTP_409_CONFLICT, detail=resultado.alertas[0])
 
         realizadas = [a for a in self.repo.listar_aulas_previstas(turma_id) if a["status"] != "pendente"]
         cargas = {str(d["id"]): float(d["carga_horaria"]) for d in disciplinas}
         novas = cr.mesclar_com_realizadas(resultado.aulas, realizadas, cargas, regras)
-<<<<<<< HEAD
-        self.repo.substituir_pendentes(turma_id, novas)
-=======
         self.repo.substituir_pendentes(turma_id, novas, [str(d["id"]) for d in disciplinas])
->>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
         self.repo.auditar(user.id, "cronograma_gerado", "turmas", turma_id,
                           depois={"aulas_pendentes": len(novas), "aulas_realizadas": len(realizadas),
                                   "alertas": resultado.alertas}, ip=ip)
@@ -362,15 +328,10 @@ class CargaHorariaService:
     def _dados_calculo(self, turma: Dict[str, Any]) -> Tuple[RegrasCalendario, List[cr.DisciplinaPlano],
                                                               List[Dict[str, Any]], List[Dict[str, Any]]]:
         regras = regras_do_calendario(turma.get("calendario"))
-<<<<<<< HEAD
-        disciplinas = _planos(self.repo.disciplinas_do_curso(turma["curso_id"])) if turma.get("curso_id") else []
-        previstas = self.repo.listar_aulas_previstas(turma["id"])
-=======
         previstas = self.repo.listar_aulas_previstas(turma["id"])
         todas = self.repo.disciplinas_do_curso(turma["curso_id"]) if turma.get("curso_id") else []
         disciplinas = _planos(disciplinas_do_modulo(
             todas, int(turma.get("modulo_atual") or 1), {str(a["disciplina_id"]) for a in previstas}))
->>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
         atas = []
         for ata in self.repo.listar_atas_turma(turma["id"]):
             atas.append({

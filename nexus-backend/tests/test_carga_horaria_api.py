@@ -16,10 +16,7 @@ from app.modules.carga_horaria.repository import InMemoryCargaHorariaRepository,
 V_ANA = "11111111-1111-1111-1111-111111111111"
 TURMA = "33333333-3333-3333-3333-333333333333"
 CURSO = "curso-1"
-<<<<<<< HEAD
-=======
 CURSO_UUID = "44444444-4444-4444-4444-444444444444"
->>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
 DISC = "disc-1"
 
 CALENDARIO = {
@@ -126,8 +123,6 @@ async def test_calendario_crud_permissoes_e_previa_de_datas(client, repos):
 
 
 @pytest.mark.asyncio
-<<<<<<< HEAD
-=======
 async def test_periodo_da_disciplina_no_calendario_vale_no_cronograma(client, repos):
     _, carga = repos
     carga.disciplinas["disc-2"] = {"nome": "Hermeneutica", "carga_horaria": 40, "qtd_aulas_prevista": 2, "curso_id": CURSO}
@@ -199,7 +194,6 @@ async def test_calendario_por_modulo_lista_so_as_disciplinas_do_modulo_e_o_crono
 
 
 @pytest.mark.asyncio
->>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
 async def test_cronograma_respeita_calendario_e_escopo(client, repos):
     _, carga = repos
     sem_calendario = await client.post(f"/turmas/{TURMA}/cronograma/gerar", headers=_h("admin-1"))

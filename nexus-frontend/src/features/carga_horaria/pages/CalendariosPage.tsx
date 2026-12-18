@@ -5,10 +5,7 @@ import {
   CalendarioInput,
   DIAS_SEMANA,
   DatasLetivas,
-<<<<<<< HEAD
-=======
   DisciplinaDoCalendario,
->>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
   MESES,
   RegrasCalendario,
   cargaHorariaApi,
@@ -95,10 +92,7 @@ const novoCalendario = (regras: RegrasCalendario): CalendarioInput => ({
   feriados: [],
   datas_excluidas: [],
   datas_extras: [],
-<<<<<<< HEAD
-=======
   periodos_disciplinas: {},
->>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
   regras,
   ativo: true,
 });
@@ -136,10 +130,7 @@ export const CalendariosPage: React.FC = () => {
   const [salvando, setSalvando] = useState(false);
   const [erroForm, setErroForm] = useState('');
   const [previa, setPrevia] = useState<{ calendario: Calendario; datas: DatasLetivas } | null>(null);
-<<<<<<< HEAD
-=======
   const [disciplinas, setDisciplinas] = useState<DisciplinaDoCalendario[]>([]);
->>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
   const [novoFeriado, setNovoFeriado] = useState({ data: '', descricao: '' });
 
   const carregar = useCallback(async () => {
@@ -161,13 +152,9 @@ export const CalendariosPage: React.FC = () => {
   const abrirNovo = () => { if (regrasPadrao) { setForm(novoCalendario(regrasPadrao)); setEditandoId(null); setErroForm(''); } };
   const abrirEdicao = (c: Calendario) => {
     const { id, total_cursos: _total, ...dados } = c;
-<<<<<<< HEAD
-    setForm({ ...dados, regras: { ...(regrasPadrao || {}), ...dados.regras } as RegrasCalendario });
-=======
     setDisciplinas([]);
     cargaHorariaApi.disciplinasDoCalendario(id).then(setDisciplinas).catch(() => setDisciplinas([]));
     setForm({ ...dados, periodos_disciplinas: dados.periodos_disciplinas ?? {}, regras: { ...(regrasPadrao || {}), ...dados.regras } as RegrasCalendario });
->>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
     setEditandoId(id);
     setErroForm('');
   };
@@ -218,15 +205,12 @@ export const CalendariosPage: React.FC = () => {
     }
   };
 
-<<<<<<< HEAD
-=======
   const setPeriodo = (disciplinaId: string, parte: Partial<{ inicio: string; fim: string }>) => {
     if (!form) return;
     const { [disciplinaId]: atual, ...resto } = form.periodos_disciplinas;
     const novo = { ...(atual ?? { inicio: '', fim: '' }), ...parte };
     setForm({ ...form, periodos_disciplinas: novo.inicio || novo.fim ? { ...resto, [disciplinaId]: novo } : resto });
   };
->>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
   const setRegra = (chave: keyof RegrasCalendario, valor: unknown) =>
     form && setForm({ ...form, regras: { ...form.regras, [chave]: valor } });
   const alternar = (lista: number[], valor: number) =>
@@ -354,8 +338,6 @@ export const CalendariosPage: React.FC = () => {
                 <ListaDatas rotulo="Datas extras de aula" datas={form.datas_extras} onChange={(d) => setForm({ ...form, datas_extras: d })} />
               </section>
 
-<<<<<<< HEAD
-=======
               {editandoId && (
                 <section>
                   <h3 className="mb-1 text-sm font-bold text-white">Período por disciplina</h3>
@@ -391,7 +373,6 @@ export const CalendariosPage: React.FC = () => {
                 </section>
               )}
 
->>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
               {CAMPOS_REGRAS.map((g) => (
                 <section key={g.grupo}>
                   <h3 className="mb-2 text-sm font-bold text-white">{g.grupo}</h3>

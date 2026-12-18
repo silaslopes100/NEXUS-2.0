@@ -364,11 +364,7 @@ export const DisciplinasPage: React.FC = () => {
                 <tr>
                   <th className="p-4">Disciplina</th>
                   <th className="p-4">SKU</th>
-<<<<<<< HEAD
-                  <th className="p-4">Curso / semestre</th>
-=======
                   <th className="p-4">Curso / módulo</th>
->>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
                   <th className="p-4">Carga horária</th>
                   <th className="p-4">Aulas previstas</th>
                   <th className="p-4">Tipo</th>

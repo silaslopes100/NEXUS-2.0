@@ -67,17 +67,6 @@ async def get_current_user(
     exigir_perfil_disponivel(user.get("perfil_nome"))
 
     permissoes = service.repo.get_usuario_permissoes(user_id)
-<<<<<<< HEAD
-    resposta = service._build_user_response(user, permissoes)
-    # Polo/Escola que também é professor age como professor quando o frontend pede; sem o
-    # cadastro docente ativo o header é ignorado e o usuário segue com o perfil principal.
-    if (x_perfil_ativo or "").strip().lower() == "professor" and resposta.tambem_professor:
-        resposta = service._build_user_response(
-            {**user, "perfil_principal": user.get("perfil_nome"), "perfil_nome": "professor",
-             "perfil_id": None, "perfil_descricao": "Professor"},
-            permissoes,
-        )
-=======
     perfis = service.repo.get_usuario_perfis(user_id)
     # X-Perfil-Ativo só vale para um papel que o usuário possui (usuario_perfis); o escopo (polo/escola)
     # passa a ser o do papel escolhido, então ele não herda os poderes do perfil principal.
@@ -108,7 +97,6 @@ async def get_current_user(
                 permissoes,
             )
     resposta.perfis_disponiveis = perfis_atribuidos(perfis, ativo)
->>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
     return resposta
 
 

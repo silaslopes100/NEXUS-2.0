@@ -81,11 +81,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 }) => {
   const navigate = useNavigate();
   const location = useLocation();
-<<<<<<< HEAD
-  const { user, perfil, logout, refreshToken, viaLicenca, setModoProfessor, setUser } = useAuthStore();
-=======
   const { user, perfil, logout, refreshToken, viaLicenca, setPerfilAtivo, setUser } = useAuthStore();
->>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
   // Na gaveta do celular o menu aparece sempre completo.
   const collapsed = recolhido && !isMobileOpen;
 
@@ -149,21 +145,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
   // Usuário Polo que também atua como Escola: um atalho para o painel de cada escola extra.
   const escolasExtras = user?.tambem_escola && !viaLicenca ? user.escolas_extras ?? [] : [];
 
-<<<<<<< HEAD
-  // Polo/Escola que também é professor: alterna o perfil ativo (o backend confere o cadastro docente).
-  const trocaDePerfil = viaLicenca
-    ? null
-    : user?.perfil_principal
-      ? `Voltar ao painel ${normalizeUserRole(user.perfil_principal) === 'escola' ? 'da Escola' : 'do Polo'}`
-      : user?.tambem_professor
-        ? 'Entrar como Professor'
-        : null;
-  const [trocandoPerfil, setTrocandoPerfil] = useState(false);
-  const alternarPerfil = async () => {
-    const paraProfessor = !user?.perfil_principal;
-    setTrocandoPerfil(true);
-    setModoProfessor(paraProfessor);
-=======
   // Usuário com mais de um perfil (polo, escola, professor, admin): alterna o perfil ativo. O backend só
   // aceita um papel que o usuário possui e passa a valer o polo/escola dele.
   const opcoesPerfil = viaLicenca ? [] : opcoesDePerfil(user);
@@ -172,18 +153,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
     const anterior = useAuthStore.getState().perfilAtivo;
     setTrocandoPerfil(true);
     setPerfilAtivo(opcao.chave);
->>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
     try {
       const me = await authApi.getMe();
       setUser(me);
       onCloseMobile?.();
       navigate(dashboardDoPerfil(me.perfil?.nome), { replace: true });
     } catch {
-<<<<<<< HEAD
-      setModoProfessor(!paraProfessor);
-=======
       setPerfilAtivo(anterior);
->>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
     } finally {
       setTrocandoPerfil(false);
     }
@@ -376,22 +352,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
             </div>
           )}
 
-<<<<<<< HEAD
-          {trocaDePerfil && (
-            <div className="border-t border-slate-800/80 pt-4">
-              <button
-                type="button"
-                disabled={trocandoPerfil}
-                title={collapsed ? trocaDePerfil : undefined}
-                onClick={alternarPerfil}
-                className={`flex w-full items-center gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5 text-sm font-semibold text-amber-300 transition-colors hover:bg-amber-500/20 disabled:opacity-60 ${
-                  collapsed ? 'justify-center px-0' : ''
-                }`}
-              >
-                <ArrowLeftRight className="w-4 h-4 shrink-0" />
-                {!collapsed && <span className="flex-1 truncate text-left">{trocaDePerfil}</span>}
-              </button>
-=======
           {opcoesPerfil.length > 0 && (
             <div className="space-y-2 border-t border-slate-800/80 pt-4">
               {opcoesPerfil.map((opcao) => (
@@ -409,7 +369,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   {!collapsed && <span className="flex-1 truncate text-left">{opcao.rotulo}</span>}
                 </button>
               ))}
->>>>>>> 97711bcc462b9e0555865c4212ec66354f2d7cc8
             </div>
           )}
 
