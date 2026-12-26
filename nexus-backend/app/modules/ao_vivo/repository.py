@@ -122,6 +122,19 @@ class AoVivoRepositoryInterface(Protocol):
 
     def excluir_slide(self, slide_id: str) -> None: ...
 
+    def reservar_sync_chat(self, aula_id: str, intervalo_s: int) -> Optional[Linha]:
+        """Marca "agora" como a última consulta ao chat do YouTube, se a janela de ``intervalo_s`` já passou.
+
+        Devolve ``{chat_id, token}`` para quem ganhou a reserva e ``None`` para as demais requisições.
+        """
+        ...
+
+    def salvar_estado_chat(self, aula_id: str, chat_id: Optional[str], token: Optional[str]) -> None: ...
+
+    def gravar_chat_youtube(self, aula_id: str, itens: List[Linha]) -> None: ...
+
+    def listar_chat_youtube(self, aula_id: str, depois: int, limite: int) -> List[Linha]: ...
+
 
 class PostgresAoVivoRepository:
     def vinculos(self, usuario_id: Optional[str], busca: Optional[str], limite: int) -> List[Linha]:
@@ -270,6 +283,40 @@ class PostgresAoVivoRepository:
         with get_db_cursor() as cur:
             cur.execute("DELETE FROM ao_vivo_slides WHERE id = %s", (slide_id,))
 
+    def reservar_sync_chat(self, aula_id: str, intervalo_s: int) -> Optional[Linha]:
+        with get_db_cursor() as cur:
+            cur.execute("""UPDATE aulas_ao_vivo SET youtube_chat_sync_em = now()
+                            WHERE id = %s AND (youtube_chat_sync_em IS NULL
+                                               OR youtube_chat_sync_em < now() - make_interval(secs => %s))
+                        RETURNING youtube_chat_id AS chat_id, youtube_chat_token AS token""",
+                        (aula_id, intervalo_s))
+            r = cur.fetchone()
+            return dict(r) if r else None
+
+    def salvar_estado_chat(self, aula_id: str, chat_id: Optional[str], token: Optional[str]) -> None:
+        with get_db_cursor() as cur:
+            cur.execute("UPDATE aulas_ao_vivo SET youtube_chat_id = %s, youtube_chat_token = %s WHERE id = %s",
+                        (chat_id, token, aula_id))
+
+    def gravar_chat_youtube(self, aula_id: str, itens: List[Linha]) -> None:
+        with get_db_cursor() as cur:
+            for i in itens:
+                cur.execute("""INSERT INTO ao_vivo_chat_youtube (aula_id, yt_id, autor_nome, autor_imagem,
+                                                                 autor_e_dono, texto, publicado_em)
+                               VALUES (%s, %s, %s, %s, %s, %s, %s) ON CONFLICT (aula_id, yt_id) DO NOTHING""",
+                            (aula_id, i["yt_id"], i["autor_nome"], i.get("autor_imagem"), bool(i.get("autor_e_dono")),
+                             i["texto"], i["publicado_em"]))
+
+    def listar_chat_youtube(self, aula_id: str, depois: int, limite: int) -> List[Linha]:
+        # Primeira carga (depois = 0): as últimas ``limite``; depois disso, só o que chegou depois do cursor.
+        ordem = "DESC" if depois <= 0 else "ASC"
+        with get_db_cursor() as cur:
+            cur.execute(f"""SELECT ordem, yt_id, autor_nome, autor_imagem, autor_e_dono, texto, publicado_em
+                              FROM ao_vivo_chat_youtube WHERE aula_id = %s AND ordem > %s
+                             ORDER BY ordem {ordem} LIMIT %s""", (aula_id, max(depois, 0), limite))  # noqa: S608 — ASC/DESC fixos
+            linhas = [dict(r) for r in cur.fetchall()]
+        return linhas[::-1] if ordem == "DESC" else linhas
+
 
 class InMemoryAoVivoRepository:
     """Implementação em memória para testes.
@@ -285,6 +332,9 @@ class InMemoryAoVivoRepository:
         self.slides: Dict[str, Linha] = {}
         self.disciplinas: Dict[str, Linha] = {}
         self.canal: Optional[Linha] = None
+        self.chat_estado: Dict[str, Linha] = {}   # aula_id -> {chat_id, token, sync_em}
+        self.chat_msgs: Dict[str, List[Linha]] = {}  # aula_id -> mensagens (com ``ordem``)
+        self._ordem_chat = 0
 
     def vinculos(self, usuario_id: Optional[str], busca: Optional[str], limite: int) -> List[Linha]:
         termo = (busca or "").strip().lower()
@@ -350,6 +400,8 @@ class InMemoryAoVivoRepository:
 
     def excluir_aula(self, aula_id: str) -> None:
         self.aulas.pop(str(aula_id), None)
+        self.chat_estado.pop(str(aula_id), None)
+        self.chat_msgs.pop(str(aula_id), None)
 
     def aulas_no_ar(self, usuario_id: str, aluno: bool) -> List[Linha]:
         return [self._completar(a) for a in self.aulas.values()
@@ -393,6 +445,32 @@ class InMemoryAoVivoRepository:
 
     def excluir_slide(self, slide_id: str) -> None:
         self.slides.pop(str(slide_id), None)
+
+    def reservar_sync_chat(self, aula_id: str, intervalo_s: int) -> Optional[Linha]:
+        est = self.chat_estado.setdefault(str(aula_id), {"chat_id": None, "token": None, "sync_em": None})
+        agora = datetime.now(timezone.utc)
+        if est["sync_em"] and (agora - est["sync_em"]).total_seconds() < intervalo_s:
+            return None
+        est["sync_em"] = agora
+        return {"chat_id": est["chat_id"], "token": est["token"]}
+
+    def salvar_estado_chat(self, aula_id: str, chat_id: Optional[str], token: Optional[str]) -> None:
+        est = self.chat_estado.setdefault(str(aula_id), {"chat_id": None, "token": None, "sync_em": None})
+        est.update(chat_id=chat_id, token=token)
+
+    def gravar_chat_youtube(self, aula_id: str, itens: List[Linha]) -> None:
+        msgs = self.chat_msgs.setdefault(str(aula_id), [])
+        vistos = {m["yt_id"] for m in msgs}
+        for i in itens:
+            if i["yt_id"] in vistos:
+                continue
+            self._ordem_chat += 1
+            msgs.append({**i, "ordem": self._ordem_chat})
+            vistos.add(i["yt_id"])
+
+    def listar_chat_youtube(self, aula_id: str, depois: int, limite: int) -> List[Linha]:
+        msgs = [dict(m) for m in self.chat_msgs.get(str(aula_id), []) if m["ordem"] > depois]
+        return msgs[-limite:] if depois <= 0 else msgs[:limite]
 
 
 _repo_instance: Optional[AoVivoRepositoryInterface] = None

@@ -156,3 +156,25 @@ class ConectarYoutubeIn(BaseModel):
 
 class ConectarYoutubeOut(BaseModel):
     url: str
+
+
+class MensagemYoutubeOut(BaseModel):
+    ordem: int
+    yt_id: str
+    autor_nome: str
+    autor_imagem: Optional[str] = None
+    autor_e_dono: bool = False
+    texto: str
+    publicado_em: datetime
+
+
+class ChatYoutubeOut(BaseModel):
+    items: List[MensagemYoutubeOut]
+    # Cursor para a próxima chamada (``depois``).
+    ultimo: int
+    # Problema ao falar com o YouTube que não impede de mostrar o que já foi recebido.
+    aviso: Optional[str] = None
+
+
+class EnviarChatYoutubeIn(BaseModel):
+    texto: str = Field(min_length=1, max_length=200)

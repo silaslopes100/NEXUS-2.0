@@ -55,6 +55,23 @@ export interface AulaAoVivo {
   ava_aula_id?: string | null;
 }
 
+export interface MensagemYoutube {
+  /** Cursor crescente: a próxima chamada pede só o que veio depois. */
+  ordem: number;
+  yt_id: string;
+  autor_nome: string;
+  autor_imagem?: string | null;
+  autor_e_dono: boolean;
+  texto: string;
+  publicado_em: string;
+}
+
+export interface ChatYoutube {
+  items: MensagemYoutube[];
+  ultimo: number;
+  aviso?: string | null;
+}
+
 export interface CanalYoutube {
   configurado: boolean;
   conectado: boolean;
@@ -122,6 +139,10 @@ export const aoVivoApi = {
   iniciar: (id: string) => apiClient.post<AulaAoVivo>(`${B}/${id}/iniciar`).then((r) => r.data),
   encerrar: (id: string) => apiClient.post<AulaAoVivo>(`${B}/${id}/encerrar`).then((r) => r.data),
   excluir: (id: string) => apiClient.delete(`${B}/${id}`).then(() => undefined),
+  chatYoutube: (id: string, depois: number) =>
+    apiClient.get<ChatYoutube>(`${B}/${id}/chat-youtube`, { params: { depois } }).then((r) => r.data),
+  enviarChatYoutube: (id: string, texto: string) =>
+    apiClient.post(`${B}/${id}/chat-youtube`, { texto }).then(() => undefined),
   agendarYoutube: (id: string) => apiClient.post<AulaAoVivo>(`${B}/${id}/youtube`).then((r) => r.data),
   enviarCapa: (arquivo: File, onProgresso?: (pct: number) => void) =>
     enviarArquivoDireto(`${B}/capas/upload`, arquivo, arquivo.name, onProgresso),

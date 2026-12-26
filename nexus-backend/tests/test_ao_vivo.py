@@ -53,6 +53,7 @@ class GoogleFalso:
         self.chamadas: list[tuple[str, str, dict, bytes]] = []
         self.falhas: dict[str, tuple[int, dict]] = {}  # "MÉTODO caminho" -> resposta de erro
         self.contador = 0
+        self.chat_novas: list[dict] = []  # mensagens que a próxima leitura do chat devolve
 
     def __call__(self, req: httpx.Request) -> httpx.Response:
         chave = f"{req.method} {req.url.path}"
@@ -79,6 +80,12 @@ class GoogleFalso:
         if chave == "GET /youtube/v3/liveStreams":
             return httpx.Response(200, json={"items": [{"cdn": {"ingestionInfo": {
                 "ingestionAddress": RTMP, "streamName": CHAVE_ESCOLA}}}]})
+        if chave == "GET /youtube/v3/liveBroadcasts":
+            return httpx.Response(200, json={"items": [{"snippet": {"liveChatId": "CHAT1"}}]})
+        if chave == "GET /youtube/v3/liveChat/messages":
+            novas, self.chat_novas = self.chat_novas, []
+            return httpx.Response(200, json={"items": novas, "nextPageToken": f"TOKEN{len(self.chamadas)}",
+                                             "pollingIntervalMillis": 5000})
         if req.method == "DELETE":
             return httpx.Response(204)
         if req.method in ("POST", "PUT"):
@@ -484,3 +491,93 @@ async def test_aula_aberta_tambem_nasce_no_canal_da_escola(client, repo, google)
     assert token.status_code == 200
     claims = jwt.decode(token.json()["token"], settings.RELAY_SECRET, algorithms=["HS256"], audience="nexus-relay")
     assert _abrir_destino(claims["dst"], settings.RELAY_SECRET)["streamKey"] == CHAVE_ESCOLA
+
+
+# ---------------------------------------------------------------------------
+# Chat da live no YouTube
+# ---------------------------------------------------------------------------
+
+def _msg_yt(yt_id: str, texto: str, autor: str = "Maria") -> dict:
+    return {"id": yt_id, "snippet": {"type": "textMessageEvent", "displayMessage": texto,
+                                      "publishedAt": "2026-12-26T12:00:00Z"},
+            "authorDetails": {"displayName": autor, "profileImageUrl": "https://yt3.ggpht.com/m"}}
+
+
+async def _no_ar(client, notificacoes_mem) -> dict:
+    notificacoes_mem.grupos[f"turma:{TURMA_A}"] = ["u-aluno-a"]
+    aula = (await _criar(client)).json()
+    assert (await client.post(f"/ao-vivo/{aula['id']}/iniciar", headers=_h("ana"))).status_code == 200
+    return aula
+
+
+@pytest.mark.asyncio
+async def test_chat_youtube_traz_mensagens_uma_vez_e_respeita_a_janela(client, repo, google, notificacoes_mem):
+    aula = await _no_ar(client, notificacoes_mem)
+    url = f"/ao-vivo/{aula['id']}/chat-youtube"
+    google.chat_novas = [_msg_yt("m1", "Olá, professor!"), _msg_yt("m2", "Boa noite")]
+
+    res = await client.get(url, headers=_h("aluno-a"))  # aluno da turma lê
+    assert res.status_code == 200, res.text
+    corpo = res.json()
+    assert [m["texto"] for m in corpo["items"]] == ["Olá, professor!", "Boa noite"] and corpo["aviso"] is None
+    assert corpo["items"][0]["autor_nome"] == "Maria"
+
+    # Dentro da janela de 10 s ninguém fala com o Google de novo, mas o cursor devolve só o que é novo.
+    google.chat_novas = [_msg_yt("m3", "Nova")]
+    for quem in ("ana", "aluno-a", "admin-1"):
+        assert len(google.feitas("GET", "/youtube/v3/liveChat/messages")) == 1
+        assert (await client.get(f"{url}?depois={corpo['ultimo']}", headers=_h(quem))).json()["items"] == []
+
+    # Janela vencida: busca de novo, guarda o token da página e não duplica o que já veio.
+    repo.chat_estado[aula["id"]]["sync_em"] -= timedelta(seconds=11)
+    google.chat_novas = [_msg_yt("m2", "Boa noite"), _msg_yt("m3", "Nova")]
+    novo = (await client.get(f"{url}?depois={corpo['ultimo']}", headers=_h("ana"))).json()
+    assert [m["texto"] for m in novo["items"]] == ["Nova"] and novo["ultimo"] > corpo["ultimo"]
+    assert len(google.feitas("GET", "/youtube/v3/liveChat/messages")) == 2
+    assert google.feitas("GET", "/youtube/v3/liveChat/messages")[1][2].get("pageToken", "").startswith("TOKEN")
+
+
+@pytest.mark.asyncio
+async def test_chat_youtube_so_para_quem_assiste_ou_dirige_a_aula(client, google, notificacoes_mem):
+    aula = await _no_ar(client, notificacoes_mem)
+    url = f"/ao-vivo/{aula['id']}/chat-youtube"
+    assert (await client.get(url, headers=_h("aluno-b"))).status_code == 404   # turma B
+    assert (await client.get(url, headers=_h("bruno"))).status_code == 404     # outro professor
+    assert (await client.get(url, headers=_h("aluno-a"))).status_code == 200
+    assert (await client.get(url, headers=_h("admin-1"))).status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_chat_youtube_aula_fora_do_ar_nao_consulta_o_google(client, google):
+    aula = (await _criar(client)).json()  # preparando
+    res = await client.get(f"/ao-vivo/{aula['id']}/chat-youtube", headers=_h("ana"))
+    assert res.status_code == 200 and res.json()["items"] == []
+    assert google.feitas("GET", "/youtube/v3/liveChat/messages") == []
+
+
+@pytest.mark.asyncio
+async def test_chat_youtube_erro_do_google_vira_aviso(client, google, notificacoes_mem):
+    aula = await _no_ar(client, notificacoes_mem)
+    google.falhas["GET /youtube/v3/liveChat/messages"] = (403, {"error": {"message": "x", "errors": [
+        {"reason": "liveChatEnded"}]}})
+    res = await client.get(f"/ao-vivo/{aula['id']}/chat-youtube", headers=_h("aluno-a"))
+    assert res.status_code == 200
+    assert res.json()["items"] == [] and "encerrado" in res.json()["aviso"]
+
+
+@pytest.mark.asyncio
+async def test_professor_posta_no_chat_do_youtube_e_aluno_nao(client, google, notificacoes_mem):
+    aula = await _no_ar(client, notificacoes_mem)
+    url = f"/ao-vivo/{aula['id']}/chat-youtube"
+    assert (await client.post(url, json={"texto": "oi"}, headers=_h("aluno-a"))).status_code == 403
+    assert (await client.post(url, json={"texto": "oi"}, headers=_h("bruno"))).status_code == 403
+
+    assert (await client.post(url, json={"texto": "Bem-vindos à aula"}, headers=_h("ana"))).status_code == 204
+    enviado = json.loads(google.feitas("POST", "/youtube/v3/liveChat/messages")[0][3])
+    assert enviado["snippet"]["liveChatId"] == "CHAT1"
+    assert enviado["snippet"]["textMessageDetails"]["messageText"] == "[ana] Bem-vindos à aula"
+
+    longo = await client.post(url, json={"texto": "x" * 201}, headers=_h("ana"))
+    assert longo.status_code == 422
+    await client.post(f"/ao-vivo/{aula['id']}/encerrar", headers=_h("ana"))
+    assert (await client.post(url, json={"texto": "oi"}, headers=_h("ana"))).status_code == 409

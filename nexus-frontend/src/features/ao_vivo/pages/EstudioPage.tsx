@@ -4,6 +4,7 @@ import { ArrowLeft, CheckCircle2, Layers, Loader2 } from 'lucide-react';
 import { erroApi } from '@/features/chat/api';
 import { useAuthStore } from '@/stores/authStore';
 import { AulaAoVivo, SlideArquivo, aoVivoApi, baseAoVivo, urlDoRelay } from '../api';
+import { ChatAoVivo } from '../components/ChatAoVivo';
 import { ControlesAoVivo } from '../components/ControlesAoVivo';
 import { PainelCenas } from '../components/PainelCenas';
 import { PainelFontes } from '../components/PainelFontes';
@@ -32,6 +33,7 @@ const digitando = (alvo: EventTarget | null) =>
 
 export const EstudioPage: React.FC = () => {
   const { id = '' } = useParams();
+  const meuId = useAuthStore((s) => s.user?.id ?? '');
   const ehAdmin = useAuthStore((s) => s.hasRole(['admin']));
   // Incluir a aula finalizada no AVA: Admin e professor EAD (editores do AVA).
   const podeIncluirAva = useAuthStore((s) => s.hasRole(['admin']) || s.user?.professor_tipo === 'ead');
@@ -472,6 +474,11 @@ export const EstudioPage: React.FC = () => {
               onEncerrar={() => void encerrar()}
               onGravar={() => void alternarGravacao()}
             />
+          )}
+          {aula && (
+            <div className="h-[460px] overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/60">
+              <ChatAoVivo aula={aula} meuId={meuId} professor />
+            </div>
           )}
           {aula && (
             <PainelSlides

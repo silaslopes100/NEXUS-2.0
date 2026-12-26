@@ -20,9 +20,11 @@ from app.modules.ao_vivo.schemas import (
     AulaListOut,
     AulaOut,
     AulaUpdate,
+    ChatYoutubeOut,
     CanalYoutubeOut,
     ConectarYoutubeIn,
     ConectarYoutubeOut,
+    EnviarChatYoutubeIn,
     IncluirAvaIn,
     IncluirAvaOut,
     SlideCreate,
@@ -240,3 +242,22 @@ async def token_relay(aula_id: uuid.UUID, user: UserResponse = Depends(get_curre
     escolhe para onde transmitir nem vê a chave.
     """
     return await service.token_relay(user, str(aula_id))
+
+
+@router.get("/{aula_id}/chat-youtube", response_model=ChatYoutubeOut)
+async def chat_youtube(aula_id: uuid.UUID, depois: int = Query(default=0, ge=0),
+                       user: UserResponse = Depends(get_current_user), service: AoVivoService = Depends(get_service)):
+    """Mensagens do chat da live no YouTube (espelhadas; o Google é consultado no máximo a cada 10 s por aula).
+
+    Quem pode ver: o professor da aula, o Admin e quem assiste a aula no ar.
+    """
+    return await service.chat_youtube(user, str(aula_id), depois)
+
+
+@router.post("/{aula_id}/chat-youtube", status_code=status.HTTP_204_NO_CONTENT, dependencies=_docente)
+async def enviar_chat_youtube(aula_id: uuid.UUID, dados: EnviarChatYoutubeIn,
+                              user: UserResponse = Depends(get_current_user),
+                              service: AoVivoService = Depends(get_service)):
+    """Posta no chat da live (sai como o canal da escola, com o nome de quem escreveu)."""
+    await service.enviar_chat_youtube(user, str(aula_id), dados.texto)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

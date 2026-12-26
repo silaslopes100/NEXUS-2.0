@@ -38,6 +38,10 @@ _MENSAGENS = {
     "redundantTransition": "A transmissão já está nesse estado no YouTube.",
     "invalidTransition": "O YouTube não permite essa mudança de estado agora.",
     "liveBroadcastNotFound": "A transmissão não existe mais no YouTube.",
+    "liveChatEnded": "O chat desta transmissão já foi encerrado no YouTube.",
+    "liveChatDisabled": "O chat está desativado nesta transmissão do YouTube.",
+    "liveChatNotFound": "O chat desta transmissão não existe no YouTube.",
+    "forbidden": "O YouTube não permitiu esta ação no chat da transmissão.",
 }
 _CAPA_RECUSADA = ("O YouTube recusou a capa. Para usar capas personalizadas o canal precisa ser verificado "
                   "(YouTube Studio → Configurações → Canal → Qualificação de recursos).")
@@ -235,3 +239,35 @@ class YouTubeApi:
                 await self._chamar("DELETE", f"{API}/liveStreams", access, params={"id": stream_id})
             except YouTubeErro:
                 pass
+
+    # ------------------------------------------------------------------ chat da live
+
+    async def chat_id(self, access: str, broadcast_id: str) -> Optional[str]:
+        dados = await self._chamar("GET", f"{API}/liveBroadcasts", access, params={"part": "snippet", "id": broadcast_id})
+        itens = dados.get("items") or []
+        return ((itens[0].get("snippet") or {}).get("liveChatId")) if itens else None
+
+    async def ler_chat(self, access: str, chat_id: str, page_token: Optional[str]) -> Dict[str, Any]:
+        """Mensagens novas desde ``page_token`` (5 un. de cota por chamada)."""
+        params = {"liveChatId": chat_id, "part": "snippet,authorDetails", "maxResults": 200}
+        if page_token:
+            params["pageToken"] = page_token
+        dados = await self._chamar("GET", f"{API}/liveChat/messages", access, params=params)
+        itens = []
+        for m in dados.get("items") or []:
+            snippet, autor = m.get("snippet") or {}, m.get("authorDetails") or {}
+            # Só texto comum e Super Chat com texto; eventos (entrada, banimento…) são ignorados.
+            texto = snippet.get("displayMessage") or (snippet.get("textMessageDetails") or {}).get("messageText")
+            if snippet.get("type") not in ("textMessageEvent", "superChatEvent") or not texto or not m.get("id"):
+                continue
+            itens.append({"yt_id": m["id"], "autor_nome": autor.get("displayName") or "YouTube",
+                          "autor_imagem": autor.get("profileImageUrl"), "autor_e_dono": bool(autor.get("isChatOwner")),
+                          "texto": texto,
+                          "publicado_em": snippet.get("publishedAt") or datetime.now(timezone.utc).isoformat()})
+        return {"items": itens, "next_token": dados.get("nextPageToken"),
+                "intervalo_ms": int(dados.get("pollingIntervalMillis") or 0)}
+
+    async def enviar_chat(self, access: str, chat_id: str, texto: str) -> None:
+        await self._chamar("POST", f"{API}/liveChat/messages", access, params={"part": "snippet"},
+                           json={"snippet": {"liveChatId": chat_id, "type": "textMessageEvent",
+                                             "textMessageDetails": {"messageText": texto}}})

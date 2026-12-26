@@ -40,6 +40,10 @@ RELAY_VALIDADE_S = 120
 OAUTH_AUDIENCIA = "nexus-youtube-oauth"
 OAUTH_VALIDADE = timedelta(minutes=10)
 _LIMITE_LISTA = 100
+# Chat do YouTube: uma consulta ao Google por aula a cada 10 s (5 un. de cota cada), seja quem for que peça.
+_CHAT_INTERVALO_S = 10
+_CHAT_PAGINA = 100
+_CHAT_TEXTO_MAX = 200  # limite do YouTube por mensagem
 # Aulas agendadas continuam na lista do aluno até 3 h depois do horário (atrasos).
 _TOLERANCIA_AGENDADA = timedelta(hours=3)
 
@@ -569,3 +573,59 @@ class AoVivoService:
     def agendadas_do_aluno(self, user: UserResponse) -> List[Dict[str, Any]]:
         desde = _agora() - _TOLERANCIA_AGENDADA
         return [_saida(a) for a in self.repo.aulas_agendadas_do_aluno(str(user.id), desde)]
+
+    # ------------------------------------------------------------------ chat do YouTube
+
+    def _aula_visivel(self, user: UserResponse, aula_id: str) -> Dict[str, Any]:
+        """Aula que o usuário pode ver: a que ele gerencia (ou Admin) ou uma no ar para ele."""
+        aula = self.repo.obter_aula(aula_id)
+        if aula and (_eh_admin(user) or aula.get("professor_usuario_id") == str(user.id)
+                     or any(a["id"] == str(aula_id) for a in self.aulas_no_ar(user))):
+            return aula
+        raise _nao_encontrada()
+
+    async def _sincronizar_chat(self, aula: Dict[str, Any]) -> Optional[str]:
+        """Traz do YouTube as mensagens novas. Devolve um aviso se não deu; nunca levanta."""
+        estado = self.repo.reservar_sync_chat(aula["id"], _CHAT_INTERVALO_S)
+        if estado is None:  # outra requisição já consultou o Google nesta janela
+            return None
+        try:
+            access = await self._access()
+            chat_id = estado["chat_id"] or await self.youtube.chat_id(access, aula["youtube_broadcast_id"])
+            if not chat_id:
+                return "O YouTube ainda não abriu o chat desta transmissão."
+            lido = await self.youtube.ler_chat(access, chat_id, estado["token"])
+        except YouTubeErro as e:
+            return e.mensagem
+        except HTTPException as e:
+            return str(e.detail)
+        self.repo.gravar_chat_youtube(aula["id"], lido["items"])
+        self.repo.salvar_estado_chat(aula["id"], chat_id, lido["next_token"] or estado["token"])
+        return None
+
+    async def chat_youtube(self, user: UserResponse, aula_id: str, depois: int) -> Dict[str, Any]:
+        aula = self._aula_visivel(user, aula_id)
+        aviso = None
+        if aula["status"] == "ao_vivo" and aula.get("youtube_broadcast_id"):
+            aviso = await self._sincronizar_chat(aula)
+        itens = self.repo.listar_chat_youtube(aula["id"], depois, _CHAT_PAGINA)
+        return {"items": itens, "ultimo": itens[-1]["ordem"] if itens else max(depois, 0), "aviso": aviso}
+
+    async def enviar_chat_youtube(self, user: UserResponse, aula_id: str, texto: str) -> None:
+        aula = self._aula_do_docente(user, aula_id)
+        if aula["status"] != "ao_vivo" or not aula.get("youtube_broadcast_id"):
+            raise HTTPException(status.HTTP_409_CONFLICT, detail="A aula não está no ar no YouTube.")
+        limpo = _texto(texto)
+        if not limpo:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Escreva a mensagem.")
+        # Sai como o canal da escola: o prefixo diz quem falou.
+        prefixo = f"[{(user.nome or '').strip() or 'Professor'}] "
+        mensagem = (prefixo + limpo)[:_CHAT_TEXTO_MAX]
+        access = await self._access()
+        try:
+            chat_id = await self.youtube.chat_id(access, aula["youtube_broadcast_id"])
+            if not chat_id:
+                raise HTTPException(status.HTTP_409_CONFLICT, detail="O YouTube ainda não abriu o chat desta transmissão.")
+            await self.youtube.enviar_chat(access, chat_id, mensagem)
+        except YouTubeErro as e:
+            raise _http(e) from e

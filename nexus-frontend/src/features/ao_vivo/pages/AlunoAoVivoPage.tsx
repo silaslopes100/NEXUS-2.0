@@ -1,14 +1,14 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { CalendarClock, ExternalLink, Loader2, Radio } from 'lucide-react';
 import type { ItemAula } from '@/features/ava/api';
 import { VideoEmbed } from '@/features/ava/components/player/VideoEmbed';
-import { chatApi, erroApi } from '@/features/chat/api';
-import { ConversaJanela } from '@/features/chat/components/ConversaJanela';
+import { erroApi } from '@/features/chat/api';
 import { useIntervalo } from '@/features/chat/hooks/useIntervalo';
 import { useAuthStore } from '@/stores/authStore';
 import { urlArquivo } from '@/lib/uploadDireto';
 import { useModuloAtivo } from '@/stores/instalacaoStore';
 import { AulaAoVivo, aoVivoApi } from '../api';
+import { ChatAoVivo } from '../components/ChatAoVivo';
 
 const INTERVALO_MS = 30_000;
 
@@ -70,37 +70,10 @@ const ProximasAulas: React.FC<{ aulas: AulaAoVivo[] }> = ({ aulas }) => (
   </section>
 );
 
-const ChatDaTurma: React.FC<{ turmaId: string }> = ({ turmaId }) => {
-  const meuId = useAuthStore((s) => s.user?.id ?? '');
-  const [conversaId, setConversaId] = useState<string | null>(null);
-  const [erro, setErro] = useState<string | null>(null);
-
-  useEffect(() => {
-    setConversaId(null);
-    setErro(null);
-    chatApi
-      .abrirGrupoTurma(turmaId)
-      .then((c) => setConversaId(c.id))
-      .catch((e) => setErro(erroApi(e, 'Chat da turma indisponível.')));
-  }, [turmaId]);
-
-  if (erro) return <p className="p-4 text-sm text-slate-400">{erro}</p>;
-  if (!conversaId) return <Loader2 className="m-4 h-5 w-5 animate-spin text-slate-400" />;
-  return (
-    <ConversaJanela
-      conversaId={conversaId}
-      meuId={meuId}
-      isAdmin={false}
-      onVoltar={() => undefined}
-      onMudou={() => undefined}
-      onOcultada={() => undefined}
-    />
-  );
-};
-
 /** Quem assiste: aluno (aulas da turma + abertas) e, em /ao-vivo, qualquer usuário logado (aulas abertas). */
 export const AlunoAoVivoPage: React.FC = () => {
   const chatLigado = useModuloAtivo('chat');
+  const meuId = useAuthStore((s) => s.user?.id ?? '');
   const [aulas, setAulas] = useState<AulaAoVivo[] | null>(null);
   const [agendadas, setAgendadas] = useState<AulaAoVivo[]>([]);
   const [selecionadaId, setSelecionadaId] = useState<string | null>(null);
@@ -124,6 +97,8 @@ export const AlunoAoVivoPage: React.FC = () => {
   useIntervalo(carregar, INTERVALO_MS);
 
   const aula = aulas?.find((a) => a.id === selecionadaId) ?? null;
+  // Chat da turma (só em aula de turma, com o módulo ligado) e/ou o chat do YouTube da transmissão.
+  const temChat = !!aula && ((chatLigado && !!aula.turma_id) || !!aula.youtube_broadcast_id);
 
   return (
     <div className="space-y-4 p-4 md:p-6">
@@ -157,7 +132,7 @@ export const AlunoAoVivoPage: React.FC = () => {
             </div>
           )}
           {aula && (
-            <div className={`grid gap-4 ${chatLigado && aula.turma_id ? 'xl:grid-cols-[minmax(0,1fr)_380px]' : ''}`}>
+            <div className={`grid gap-4 ${temChat ? 'xl:grid-cols-[minmax(0,1fr)_380px]' : ''}`}>
               <div className="space-y-3">
                 {aula.embed?.embed_id ? (
                   <VideoEmbed key={aula.id} item={itemDoPlayer(aula)} />
@@ -177,10 +152,9 @@ export const AlunoAoVivoPage: React.FC = () => {
                   </p>
                 </div>
               </div>
-              {/* Chat da turma só nas aulas de turma (a aula aberta não tem turma). */}
-              {chatLigado && aula.turma_id && (
+              {temChat && (
                 <div className="h-[70vh] min-h-[420px] overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/60">
-                  <ChatDaTurma turmaId={aula.turma_id} />
+                  <ChatAoVivo key={aula.id} aula={aula} meuId={meuId} />
                 </div>
               )}
             </div>
