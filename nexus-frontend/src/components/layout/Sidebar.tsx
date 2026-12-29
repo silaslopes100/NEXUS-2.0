@@ -15,6 +15,7 @@ import {
   BookOpen,
   School,
   ArrowLeftRight,
+  GraduationCap,
 } from 'lucide-react';
 import { authApi } from '@/features/auth/api';
 import { UsuarioAvatarProprio } from '@/components/layout/UsuarioAvatarProprio';
@@ -104,6 +105,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const [areaEscolaAberta, setAreaEscolaAberta] = useState(() =>
     location.pathname.startsWith('/escola/')
   );
+  const [areaProfessorAberta, setAreaProfessorAberta] = useState(false);
 
   const activeRole: UserRole =
     normalizeUserRole(perfil?.nome || user?.perfil?.nome) || 'aluno';
@@ -149,7 +151,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   // aceita um papel que o usuário possui e passa a valer o polo/escola dele.
   const opcoesPerfil = viaLicenca ? [] : opcoesDePerfil(user);
   const [trocandoPerfil, setTrocandoPerfil] = useState(false);
-  const alternarPerfil = async (opcao: OpcaoPerfil) => {
+  const alternarPerfil = async (opcao: OpcaoPerfil, destino?: string) => {
     const anterior = useAuthStore.getState().perfilAtivo;
     setTrocandoPerfil(true);
     setPerfilAtivo(opcao.chave);
@@ -157,13 +159,25 @@ export const Sidebar: React.FC<SidebarProps> = ({
       const me = await authApi.getMe();
       setUser(me);
       onCloseMobile?.();
-      navigate(dashboardDoPerfil(me.perfil?.nome), { replace: true });
+      navigate(destino ?? dashboardDoPerfil(me.perfil?.nome), { replace: true });
     } catch {
       setPerfilAtivo(anterior);
     } finally {
       setTrocandoPerfil(false);
     }
   };
+
+  // Polo/Escola/Admin que também é professor: as telas do docente numa seção do próprio menu. O clique troca
+  // o perfil ativo para professor (as telas só filtram pelas turmas dele nesse perfil) e abre a tela escolhida.
+  // Itens só do professor EAD ficam de fora: o tipo do professor só é conhecido dentro do modo professor.
+  const opcaoProfessor = activeRole !== 'professor' ? opcoesPerfil.find((o) => o.chave === 'professor') : undefined;
+  const itensAreaProfessor: MenuItem[] = opcaoProfessor
+    ? menuByRole.professor
+        .flatMap((group) => group.items)
+        .filter((item) => item.path.startsWith('/professor/') && !item.somenteProfessorEad && rotaDisponivel(item.path, moduloAtivo))
+    : [];
+  // Com a seção visível, o botão "Entrar como Professor" seria repetido.
+  const opcoesTroca = itensAreaProfessor.length ? opcoesPerfil.filter((o) => o !== opcaoProfessor) : opcoesPerfil;
 
   const contadores = useContadoresMenu(activeRole, !!user?.tambem_aluno, !!user && !viaLicenca);
 
@@ -352,9 +366,52 @@ export const Sidebar: React.FC<SidebarProps> = ({
             </div>
           )}
 
-          {opcoesPerfil.length > 0 && (
+          {opcaoProfessor && itensAreaProfessor.length > 0 && (
+            <div className="space-y-1 border-t border-slate-800/80 pt-4">
+              <button
+                type="button"
+                aria-expanded={areaProfessorAberta}
+                title={collapsed ? 'Área do Professor' : undefined}
+                onClick={() => setAreaProfessorAberta((aberta) => !aberta)}
+                className={`flex w-full items-center gap-3 rounded-xl border border-violet-500/30 bg-violet-500/10 px-3.5 py-2.5 text-sm font-semibold text-violet-300 transition-colors hover:bg-violet-500/20 ${
+                  collapsed ? 'justify-center px-0' : ''
+                }`}
+              >
+                <GraduationCap className="w-4 h-4 shrink-0" />
+                {!collapsed && (
+                  <>
+                    <span className="flex-1 truncate text-left">Área do Professor</span>
+                    <ChevronDown
+                      className={`w-4 h-4 shrink-0 transition-transform ${areaProfessorAberta ? 'rotate-180' : ''}`}
+                    />
+                  </>
+                )}
+              </button>
+              {areaProfessorAberta &&
+                itensAreaProfessor.map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <button
+                      key={item.path}
+                      type="button"
+                      disabled={trocandoPerfil}
+                      title={collapsed ? item.title : undefined}
+                      onClick={() => alternarPerfil(opcaoProfessor, item.path)}
+                      className={`group flex w-full items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-400 hover:text-slate-100 hover:bg-slate-900/80 border border-transparent transition-all duration-150 disabled:opacity-60 ${
+                        collapsed ? 'justify-center px-0' : ''
+                      }`}
+                    >
+                      <Icon className="w-4 h-4 shrink-0 text-slate-400 group-hover:text-slate-200" />
+                      {!collapsed && <span className="flex-1 truncate text-left">{item.title}</span>}
+                    </button>
+                  );
+                })}
+            </div>
+          )}
+
+          {opcoesTroca.length > 0 && (
             <div className="space-y-2 border-t border-slate-800/80 pt-4">
-              {opcoesPerfil.map((opcao) => (
+              {opcoesTroca.map((opcao) => (
                 <button
                   key={opcao.chave ?? 'principal'}
                   type="button"
